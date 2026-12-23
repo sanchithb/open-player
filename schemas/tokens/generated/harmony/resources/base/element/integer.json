@@ -1,0 +1,24 @@
+{
+  "integer": [
+    {
+      "name": "op_font_weight_regular",
+      "value": 400
+    },
+    {
+      "name": "op_font_weight_bold",
+      "value": 700
+    },
+    {
+      "name": "op_motion_duration_fast",
+      "value": 100
+    },
+    {
+      "name": "op_motion_duration_normal",
+      "value": 200
+    },
+    {
+      "name": "op_motion_duration_slow",
+      "value": 300
+    }
+  ]
+}

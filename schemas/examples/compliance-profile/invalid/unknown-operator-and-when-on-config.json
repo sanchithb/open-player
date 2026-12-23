@@ -1,0 +1,14 @@
+{ "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "xx-invalid", "version": "2026.1",
+  "title": "Invalid: an unknown guard operator, a when on a config guard and an unknown evidence kind",
+  "binds": ["app"],
+  "platforms": ["web"],
+  "preset": {},
+  "locks": ["overlays/fingerprint/enabled"],
+  "guards": [
+    { "id": "bad-op", "target": "config", "message": "regex is not an operator of the guard language",
+      "when": { "eq": [1, 1] },
+      "rule": { "regex": [{ "ptr": "/app/id" }, "^com\\."] } }
+  ],
+  "tests": ["conformance/vectors/compliance/xx-invalid/*"],
+  "evidence": ["selfie"] }

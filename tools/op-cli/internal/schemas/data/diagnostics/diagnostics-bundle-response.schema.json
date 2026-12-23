@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/diagnostics-bundle-response/v1.json",
+  "title": "DiagnosticsBundleResponse",
+  "description": "Response of logging.remote.url to a DiagnosticsBundle (§S11): HTTP 200 with this body. camelCase like every service API object (§S1). The player shows ticketId to the viewer (Report a problem) and returns it from uploadLogs(); a logs.upload ack carries it in details.ticketId (§S12.4).",
+  "x-spec": "S11",
+  "type": "object",
+  "properties": {
+    "ticketId": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9-]{4,64}$", "description": "Support ticket ID, short enough to read out to support." }
+  },
+  "required": ["ticketId"],
+  "additionalProperties": false
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.autoplay-on.001",
+  "title": "playback.autoplay on: the intent is registered at load(), buffering (startup) at ready, playing at the first frame",
+  "spec": ["S3", "S10.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json", "playback": { "autoplay": true } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    {
+      "assert": { "state": { "state": "loading", "isStarting": true } },
+      "comment": "autoplay registers the play intent at load()"
+    },
+    { "advanceMs": 120 },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ]
+    },
+    { "waitFor": { "call": "load1" } },
+    { "advanceMs": 180 },
+    { "emit": { "type": "firstframe" } }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["statechange", "loadstart", "play", "loaded", "buffering", "firstframe", "bufferingend", "playing"],
+      "items": [
+        { "type": "statechange", "match": { "from": "idle", "to": "loading" } },
+        "loadstart",
+        { "type": "play", "match": { "intent": "auto" } },
+        { "type": "statechange", "match": { "from": "loading", "to": "ready" } },
+        "loaded",
+        { "type": "statechange", "match": { "from": "ready", "to": "buffering" } },
+        { "type": "buffering", "match": { "cause": "startup" } },
+        { "type": "firstframe", "match": { "startupMs": 300 } },
+        { "type": "bufferingend", "match": { "durationMs": 180, "cause": "startup" } },
+        { "type": "statechange", "match": { "from": "buffering", "to": "playing" } },
+        "playing"
+      ]
+    },
+    "results": [{ "pointer": "/load1/status", "match": "fulfilled" }],
+    "state": { "state": "playing", "isStarting": false },
+    "errors": []
+  },
+  "notes": [
+    "Derivation: the play intent is at t = 0 (load() with autoplay), ready at t = 120, first frame at t = 300 (virtual ms).",
+    "firstframe.startupMs = mono(first frame) − mono(play intent) = 300 − 0 = 300 (§S10.4 Startup time).",
+    "bufferingend.durationMs = 300 − 120 = 180: startup buffering began when ready was reached.",
+    "Event order rule (conformance/README.md): events describing what ended (firstframe, bufferingend) precede statechange, events describing what began follow it."
+  ]
+}

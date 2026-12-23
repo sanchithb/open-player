@@ -1,0 +1,20 @@
+{
+  "name": "@openplayer/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Design-token build (Style Dictionary) and default icon import (G0.8).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node src/build.mjs",
+    "check": "node src/build.mjs --check && node import-icons.mjs --check",
+    "test": "vitest run --root .",
+    "contrast": "node src/contrast-report.mjs",
+    "color": "node src/color-cli.mjs",
+    "icons": "node import-icons.mjs"
+  },
+  "dependencies": {
+    "@material-symbols/svg-400": "^0.51.0",
+    "style-dictionary": "^5.8.1"
+  }
+}

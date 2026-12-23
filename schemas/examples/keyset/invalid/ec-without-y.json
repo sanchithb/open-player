@@ -1,0 +1,23 @@
+{
+  "keys": [
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "ZpzInvcu2PEjcXIxxv8l8WkQIUDWIGpvJhDGpGmOda4",
+      "kid": "ovl-2026-1",
+      "alg": "ES256",
+      "use": "sig",
+      "nbf": 1796083200,
+      "exp": 1811808000,
+      "op": {
+        "purposes": [
+          "overlay"
+        ],
+        "tenants": [
+          "example-in",
+          "example-dpo"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "engine.emit",
+  "params": {
+    "events": [
+      { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+      { "type": "tracks", "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }], "audio": [{ "id": "a-en", "language": "en" }], "text": [] },
+      { "type": "variantchange", "from": null, "to": { "id": "v1080", "width": 1920, "height": 1080 }, "reason": "startup" },
+      { "type": "firstframe" },
+      { "type": "timeupdate", "position": 0.25 },
+      { "type": "waiting" },
+      { "type": "error", "code": 2009, "platformCode": "media3:2004", "httpStatus": 404, "fatal": true, "generation": 1 }
+    ]
+  }
+}

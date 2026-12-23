@@ -1,0 +1,1 @@
+{ "id": "fp-bad-points", "kind": "fingerprint", "content": { "text": "${device.idShort}", "covertPoints": [{ "x": 0.5, "y": 0.5, "bit": 1 }] } }

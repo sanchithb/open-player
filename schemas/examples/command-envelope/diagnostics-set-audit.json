@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQARFS7T9V1W3X5Y7Z9A1B3", "seq": 1281, "issuer": "sms.example-dpo.in", "type": "diagnostics.set",
+  "issuedAt": "2026-12-18T15:10:00.000Z", "expiresAt": "2026-12-18T16:00:00.000Z",
+  "target": { "devices": ["stb-7f3a9c21"] },
+  "payload": { "logLevel": "debug", "statsOverlay": true, "durationMin": 120, "auditMode": true },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..Gt_YARVd4cFVPCBWuvJ6n5oqt4TX9uoiC2Y-0ejQIwM6EeB-xJmTvItCK0fE9nBhd8WzvxlQ7QVmKnkk8STsAA" }

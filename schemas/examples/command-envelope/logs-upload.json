@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAQER6S8T0V2W4X6Y8Z0A2", "seq": 1280, "issuer": "support.example.com", "type": "logs.upload",
+  "issuedAt": "2026-12-18T15:00:00.000Z", "expiresAt": "2026-12-18T16:00:00.000Z",
+  "target": { "devices": ["stb-7f3a9c21"] },
+  "payload": { "since": "2026-12-18T13:00:00.000Z", "level": "info", "ticket": "SUP-2026-48815" },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..RrgNx-6hY7v13G_FB6PgRuEezYR1CrKVn4jj7jlB7n8nB8LgdXvBcP2RDjLKk1BKpYyCr3s9NA3sQ6CCikVACw" }

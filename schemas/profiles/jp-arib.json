@@ -1,0 +1,54 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "jp-arib",
+  "version": "2026.1",
+  "title": "Japan — ARIB broadcast specifications and MIC guidelines for broadcasters' player applications",
+  "binds": ["broadcaster", "stb"],
+  "platforms": ["linux", "rdk", "androidtv", "tizen", "webos"],
+  "preset": { "overlays": { "emergency": { "enabled": true, "audioTone": true } }, "analytics": { "consent": { "required": true } } },
+  "locks": ["/overlays/emergency/enabled", "/analytics/consent/required"],
+  "guards": [
+    {
+      "id": "emergency-enabled",
+      "target": "config",
+      "message": "Emergency warnings (EWBS) relayed by the operator are displayed",
+      "rule": { "eq": [{ "ptr": "/overlays/emergency/enabled" }, true] }
+    },
+    {
+      "id": "viewing-history-consent",
+      "target": "config",
+      "message": "Viewing history needs consent (MIC viewer-data guideline)",
+      "rule": { "eq": [{ "ptr": "/analytics/consent/required" }, true] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/jp-arib/*"],
+  "evidence": ["conformance-report", "consent-log"],
+  "notes": [
+    "No regulatory fingerprinting or OSD mandates exist; obligations sit with broadcasters (MIC accessibility targets to FY2027: captions on all target programmes, AD ≥ 15 %, sign language ≥ 15 min/week on average).",
+    "ARIB STD-B24 captions (with DRCS glyphs) and ARIB-TTML (STD-B62) render through a plugin (§S15.1); AD is a secondary audio track.",
+    "Hybridcast HTML5 (IPTV Forum Japan STD-0013) runs through TVWEB; EWBS over IP re-broadcast is re-checked in G4.1."
+  ]
+}

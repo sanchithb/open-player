@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAD4E6F8G0H2J4K6M8N0P2", "seq": 1240, "issuer": "sms.example.com", "type": "message.mail",
+  "issuedAt": "2026-12-18T08:00:00.000Z", "expiresAt": "2026-12-25T08:00:00.000Z",
+  "target": { "households": ["HH-7741"] },
+  "payload": { "id": "mail-7781", "subject": "New channels in your pack", "body": "From 1 January, Example Sports HD and Example Kids are part of your pack at no extra cost.\nEnjoy watching!", "lang": "en", "priority": 40, "expiresAt": "2027-01-31T00:00:00.000Z" },
+  "ack": { "required": true, "levels": ["received", "executed", "displayed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..QkE1JvYMF_k95GSEGLP-zIAMEU-pO2-pq7qLdnT_NGBDX68K992XMJrdYpctaRCruYgyG1XDssJnoUnk4MPoCQ" }

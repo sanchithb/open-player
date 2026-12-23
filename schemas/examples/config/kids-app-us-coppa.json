@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "app": { "id": "com.example.kids", "name": "Example Kids", "version": "1.8.0", "tenantId": "example-us" },
+  "identity": { "deviceId": { "source": "random", "persist": false }, "hash": "client", "salt": "c2FsdC1mb3Ita2lkcy1hcHAtMjAyNg" },
+  "playback": { "autoplay": true, "pictureInPicture": "manual" },
+  "ads": { "enabled": true, "ctv": { "clickBehaviour": "ignore" },
+           "schedule": { "breaks": [{ "id": "pre", "offset": "start", "vastUrl": "https://ads.example.com/kids/vast?ctx=${content.id}&cb=${random}" }] } },
+  "analytics": {
+    "sinks": [{ "id": "main", "type": "http", "url": "https://collector.example.com/v1/events", "headers": { "Authorization": "Bearer ${token:analytics}" } }],
+    "privacyMode": "aggregate"
+  },
+  "ui": { "controls": { "bottomRight": ["captions", "audioDescription", "settings", "fullscreen"], "hidden": ["cast", "airplay"] },
+          "stillWatching": { "afterMin": 60, "afterEpisodes": 2 }, "upNext": { "countdownSec": 15 } },
+  "privacy": { "kidsMode": true, "kidsAgeThreshold": 13 },
+  "compliance": { "profiles": ["us-coppa", "us-vppa"], "strict": true }
+}

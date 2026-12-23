@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/channel-lineup/v1.json",
+  "title": "ChannelLineup",
+  "description": "Channel lineup returned by GET liveTv.channelsUrl with liveTv.headers (§S4.7): 200, application/json, ETag and If-None-Match supported. The lineup is chosen from the subscriber of the token, never from URL parameters (§S4.5). The player passes it to LiveTvApi.setChannels(), ordered by number.",
+  "x-spec": "S4.7",
+  "type": "object",
+  "properties": {
+    "channels": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ChannelLineupChannel", "description": "A channel." },
+      "description": "Channels, in any order; ids and numbers are unique."
+    }
+  },
+  "required": ["channels"],
+  "additionalProperties": false,
+  "$defs": {
+    "ChannelLineupChannel": {
+      "title": "ChannelLineupChannel",
+      "description": "One channel of the lineup.",
+      "x-spec": "S2.1",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$", "description": "Channel identifier: Source.channelId, analytics channel_id, Target.channels (§S2.1, §S12.2); unique in the lineup." },
+        "number": { "type": "integer", "minimum": 0, "description": "Logical channel number used for digit zapping and channel up/down order; unique in the lineup." },
+        "name": { "type": "string", "minLength": 1, "description": "Channel name shown in the channel banner and EPG (§S14.6)." },
+        "logoUrl": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/AssetUrl", "description": "Channel logo for the channel banner and EPG (§S16.10 asset rules)." },
+        "source": { "$ref": "https://openplayer.dev/schemas/source/v1.json", "description": "Unicast source played for the channel (§S2.1). Its channelId, when present, equals id; when absent the player sets it from id." },
+        "genres": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }, "uniqueItems": true, "default": [], "description": "Genre codes, kebab-case (e.g. sports, news, kids)." },
+        "rating": { "$ref": "https://openplayer.dev/schemas/source/v1.json#/$defs/ContentRating", "description": "Default rating of the channel, used for programmes without their own rating (§S18)." },
+        "isRadio": { "type": "boolean", "default": false, "description": "Audio-only channel: the player shows the audio-only screen (§S14.6)." },
+        "multicast": { "$ref": "#/$defs/ChannelLineupMulticast", "description": "Multicast form of the channel on managed IPTV networks; played instead of source when liveTv.multicast.enabled (§S6.10, LINUX and ANDROIDTV operator builds)." },
+        "catchup": { "$ref": "#/$defs/ChannelLineupCatchup", "description": "Catch-up availability; absent when the channel has none." },
+        "startOver": { "type": "boolean", "default": false, "description": "Whether liveTv.startOver() may jump to programme starts within the DVR window; each programme's startOverAllowed must also be true." }
+      },
+      "required": ["id", "number", "name", "source"],
+      "additionalProperties": false
+    },
+    "ChannelLineupMulticast": {
+      "title": "ChannelLineupMulticast",
+      "description": "Multicast delivery of a channel (SourceType mpegts-udp or rtp).",
+      "x-spec": "S2.1",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "minLength": 1, "pattern": "^(udp|rtp)://[^\\s/]+:[0-9]{1,5}$", "description": "Group address and port: udp://239.1.1.1:5000 (MPEG-TS over UDP) or rtp://239.1.1.1:5000 (MPEG-TS over RTP)." },
+        "sourceAddress": { "type": "string", "minLength": 1, "pattern": "^[0-9A-Fa-f.:]+$", "description": "Source address for source-specific multicast (IGMPv3, liveTv.multicast.igmpVersion 3); absent for any-source multicast." }
+      },
+      "required": ["url"],
+      "additionalProperties": false
+    },
+    "ChannelLineupCatchup": {
+      "title": "ChannelLineupCatchup",
+      "description": "Catch-up availability of a channel.",
+      "x-spec": "S2.1",
+      "type": "object",
+      "properties": {
+        "windowSec": { "type": "integer", "minimum": 1, "x-unit": "s", "description": "How long after a programme ends it can still be watched; the programme's catchupUntil is authoritative when present." }
+      },
+      "required": ["windowSec"],
+      "additionalProperties": false
+    }
+  }
+}

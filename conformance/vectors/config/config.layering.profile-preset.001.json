@@ -1,0 +1,42 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.layering.profile-preset.001",
+  "title": "Layer 3: profile presets override platform defaults (2) and are overridden by the main document (5); profile locks bind layer 8",
+  "spec": ["S4.2", "S18.0"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["profileInjection", "platformDefaults", "stateCapture"],
+  "harness": {
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "profiles": [{ "$ref": "profiles/test-guards.json" }],
+    "platformDefaults": { "ui": { "controls": { "autoHideMs": 3500 } }, "overlays": { "fingerprint": { "minChars": 9 } } }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "compliance": { "profiles": ["test-guards"] },
+    "overlays": { "fingerprint": { "minChars": 12 } }
+  },
+  "configOverrides": { "overlays": { "fingerprint": { "enabled": false } } },
+  "steps": [{ "call": "config.get", "saveAs": "cfg" }, { "call": "config.getLocks", "saveAs": "locks" }],
+  "expect": {
+    "results": [
+      { "pointer": "/cfg/value/ui/controls/autoHideMs", "match": 4000 },
+      { "pointer": "/cfg/value/overlays/fingerprint/minChars", "match": 12 },
+      { "pointer": "/cfg/value/overlays/fingerprint/enabled", "match": true },
+      {
+        "pointer": "/cfg/value/overlays/fingerprint/schedule",
+        "match": { "intervalSec": 600, "jitterSec": 0, "durationSec": 10 }
+      },
+      { "pointer": "/locks/value", "match": { "$contains": "/overlays/fingerprint/schedule" } }
+    ],
+    "errors": [7006]
+  },
+  "notes": [
+    "autoHideMs: 3000 (L1 default) → 3500 (L2 harness.platformDefaults) → 4000 (L3 preset of test-guards); nothing above sets it.",
+    "minChars: 8 (L1) → 9 (L2) → 10 (L3) → 12 (L5 main document).",
+    "enabled: false (L1) → true (L3 preset); configOverrides (L8) tries false but the profile locks /overlays/fingerprint/enabled → dropped with 7006 (§S4.2: keys locked by active profiles cannot be changed by layers 8–9).",
+    "schedule comes from the preset (durationSec 10, intervalSec 600, jitterSec 0); config.getLocks() lists the profile locks next to the always-locked pointers."
+  ]
+}

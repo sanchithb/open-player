@@ -1,0 +1,47 @@
+{
+  "overlays": [
+    {
+      "id": "qr-session-7KQ2",
+      "kind": "qr",
+      "scope": "content",
+      "timing": {
+        "start": "now",
+        "durationMs": 30000,
+        "repeat": {
+          "count": 3,
+          "intervalMs": 900000
+        }
+      },
+      "content": {
+        "text": "Session ${session.id|sha256}",
+        "qr": {
+          "data": "${session.id|sha256}",
+          "ecc": "q",
+          "size": "9%"
+        }
+      },
+      "layout": {
+        "anchor": "video",
+        "mode": "random",
+        "avoid": [
+          "captions",
+          "controls"
+        ]
+      },
+      "behavior": {
+        "priority": 60,
+        "dismissible": false
+      },
+      "compliance": {
+        "proof": true
+      },
+      "sig": "eyJhbGciOiJFUzI1NiIsImtpZCI6Im92bC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..1LaK6FYcDcVDaToA-_xH6ZiUSLrGYAMOlOcKJM2e9DuK3FU74cLm7hKd0fkDUFBvITnAUwZ8pKGBHr1nnC4iKw"
+    }
+  ],
+  "policy": {
+    "maxHeight": 720,
+    "expiresAt": "2026-12-18T18:00:00.000Z",
+    "renewAfterSec": 1800
+  },
+  "fingerprintToken": "wm1.AAECAwQFBgcICQoLDA0ODw"
+}

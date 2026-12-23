@@ -1,0 +1,46 @@
+# Repository settings as code, applied by the Settings GitHub App (https://github.com/apps/settings)
+# once the repository exists (G0.2). See docs/project/g0-external-actions.md.
+repository:
+  description: "OpenPlayer: one specification, a native video player package for every platform"
+  homepage: https://openplayer.dev
+  topics: video-player, drm, dash, hls, iptv, conformance, specification
+  private: false
+  has_issues: true
+  has_projects: true
+  has_wiki: false
+  has_discussions: true
+  default_branch: main
+  allow_squash_merge: true
+  allow_merge_commit: false
+  allow_rebase_merge: true
+  delete_branch_on_merge: true
+  enable_vulnerability_alerts: true
+  enable_automated_security_fixes: true
+
+branches:
+  - name: main
+    protection:
+      required_pull_request_reviews:
+        required_approving_review_count: 1
+        dismiss_stale_reviews: true
+        require_code_owner_reviews: true
+        require_last_push_approval: true
+      required_status_checks:
+        strict: true
+        contexts:
+          - "Validate, generate --check, TypeScript round trip"
+          - "Kotlin round trip"
+          - "Swift round trip"
+          - "Unit tests and end-to-end run (Node reference agent)"
+          - "spec freshness and site build"
+          - "op-cli (ubuntu-latest)"
+          - "actionlint"
+          - "REUSE licence metadata"
+          - "plan.md cross-references"
+          - "DCO"
+      enforce_admins: true
+      required_linear_history: true
+      required_conversation_resolution: true
+      allow_force_pushes: false
+      allow_deletions: false
+      restrictions: null

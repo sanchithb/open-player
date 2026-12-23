@@ -1,0 +1,70 @@
+# Root task entry points (plan.md §9). Each area keeps its own Taskfile; run `task --list`.
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+vars:
+  PYTHON: '{{if eq OS "windows"}}python{{else}}python3{{end}}'
+
+includes:
+  schemas: ./schemas/Taskfile.yml
+  docs: ./docs/Taskfile.yml
+  tokens: ./tools/design-tokens/Taskfile.yml
+  opcli: ./tools/op-cli/Taskfile.yml
+  conformance: ./conformance/Taskfile.yml
+
+tasks:
+  default:
+    desc: List every task
+    cmds:
+      - task --list
+    silent: true
+
+  setup:
+    desc: Install the JavaScript workspace dependencies from the lockfile
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  generate:
+    desc: Regenerate every generated file (typed code, embedded schemas, tokens, spec pages)
+    cmds:
+      - task: schemas:generate
+      - task: opcli:generate
+      - task: tokens:build
+      - task: docs:spec:extract
+
+  check:
+    desc: Fail if anything generated is stale or a contract is broken (what CI checks first)
+    cmds:
+      - task: schemas:validate
+      - task: schemas:generate:check
+      - task: tokens:check
+      - task: docs:spec:check
+      - task: plan:check
+
+  test:
+    desc: Run every test suite available on this machine (Swift runs only on macOS)
+    cmds:
+      - task: schemas:test
+      - task: tokens:test
+      - task: opcli:test
+      - task: conformance:test
+      - task: conformance:e2e
+
+  lint:
+    desc: Lint workflows, op-cli and plan.md references
+    cmds:
+      - actionlint
+      - task: opcli:lint
+      - task: plan:check
+
+  build:
+    desc: Build the documentation site, op-cli and the conformance runner
+    cmds:
+      - task: conformance:build
+      - task: opcli:build
+      - task: docs:build
+
+  plan:check:
+    desc: Check plan.md cross-references and examples
+    cmds:
+      - "{{.PYTHON}} tools/scripts/check_plan.py check plan.md"

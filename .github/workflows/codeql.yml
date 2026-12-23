@@ -1,0 +1,78 @@
+name: CodeQL
+
+# Static analysis for every language CodeQL supports (plan.md §S16.9). BrightScript and
+# ArkTS are not supported by CodeQL; see docs/security/static-analysis.md.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "27 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: actions, build-mode: none, os: ubuntu-latest }
+          - { language: javascript-typescript, build-mode: none, os: ubuntu-latest }
+          - { language: go, build-mode: manual, os: ubuntu-latest }
+          - { language: java-kotlin, build-mode: manual, os: ubuntu-latest }
+          - { language: c-cpp, build-mode: manual, os: ubuntu-latest }
+          - { language: swift, build-mode: manual, os: macos-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.language == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/op-cli/go.mod
+      - if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - if: matrix.language == 'c-cpp'
+        uses: lukka/get-cmake@bfa51c43844b33e09e8759b33b95d6b66f879944 # v4.5.2
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+      - if: matrix.language == 'go'
+        name: Build Go
+        working-directory: tools/op-cli
+        run: go build ./...
+      - if: matrix.language == 'java-kotlin'
+        name: Build Kotlin
+        working-directory: packages/android
+        run: ./gradlew --no-daemon assemble
+      - if: matrix.language == 'c-cpp'
+        name: Build C++
+        run: |
+          cmake -S packages/cpp -B packages/cpp/build -G Ninja -DOPENPLAYER_BUILD_TESTS=ON
+          cmake --build packages/cpp/build
+      - if: matrix.language == 'swift'
+        name: Build Swift
+        working-directory: packages/apple
+        run: swift build
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"

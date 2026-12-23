@@ -1,0 +1,28 @@
+{
+  "schema": "openplayer.analytics/1.0",
+  "batch_id": "0193d6c1-0000-7000-8000-000000000001",
+  "sent_at": "2026-12-18T10:00:10.000Z",
+  "dropped_events": 0,
+  "context": {
+    "device": { "id": "dev-1", "platform": "tizen", "os_version": "8.0", "screen_w": 1920, "screen_h": 1080, "hdr": ["hdr10", "hlg", "dolby-vision"] },
+    "user": { "id": "u-1", "profile_id": null, "groups": ["plan:premium"] },
+    "experiments": { "abr-v2": "treatment" }
+  },
+  "events": [
+    {
+      "event_id": "0193d6c1-0000-7000-8000-000000000002", "event": "pause", "seq": 42,
+      "ts": "2026-12-18T10:00:03.120Z", "mono_ms": 812345, "session_id": "s-1", "position_s": 1234.5,
+      "data": { "reason": "user" }
+    },
+    {
+      "event_id": "0193d6c1-0000-7000-8000-000000000003", "event": "session_end", "seq": 43,
+      "ts": "2026-12-18T10:00:04.000Z", "session_id": null, "position_s": null,
+      "data": { "reason": "zap", "played_ms": 60000, "rebuffer_ratio": 0.0, "qoe": null }
+    },
+    {
+      "event_id": "0193d6c1-0000-7000-8000-000000000004", "event": "error", "seq": 44,
+      "ts": "2026-12-18T10:00:05.000Z",
+      "data": { "code": 3005, "fatal": true, "details": { "engine": "avplay", "attempts": [1, 2, 3] } }
+    }
+  ]
+}

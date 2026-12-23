@@ -1,0 +1,26 @@
+OpenPlayer
+Copyright 2026 The OpenPlayer Authors
+
+This product includes software and documentation developed by
+The OpenPlayer Authors (see the version-control history for the
+list of contributors).
+
+Source code is licensed under the Apache License, Version 2.0
+(LICENSE). The specification and documentation (plan.md, spec/,
+docs/, rfcs/ and Markdown files) are licensed under the Creative
+Commons Attribution 4.0 International licence (LICENSES/CC-BY-4.0.txt).
+REUSE.toml records the licence of every path.
+
+Third-party material included in this repository is listed below
+with its licence. Packages that bundle it must carry these notices.
+
+----------------------------------------------------------------------
+Material Symbols (schemas/icons/default/)
+
+This product includes icons from Material Symbols, Copyright Google LLC,
+licensed under the Apache License, Version 2.0
+(https://github.com/google/material-design-icons), copied unmodified
+from the npm package @material-symbols/svg-400 0.51.0 into
+schemas/icons/default/ (see schemas/icons/NOTICE). The icons
+icon-airplay, marker-goal-net, marker-card-yellow and marker-card-red
+are original OpenPlayer artwork.

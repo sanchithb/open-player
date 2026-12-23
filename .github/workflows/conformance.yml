@@ -1,0 +1,72 @@
+# Conformance (G0.9, §S19): reference core unit tests, runner and stub-agent unit tests, then an end-to-end
+# run of every vector in conformance/vectors/ against the Node reference agent (conformance/scripts/e2e.mjs).
+# The run fails unless every applicable vector passes. Reports (JSON and JUnit) are uploaded as artifacts.
+# Actions are pinned by full commit SHA (the same pins as the other workflows); the comment gives the tag.
+name: conformance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "conformance/**"
+      - "packages/js/core/**"
+      - "schemas/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
+      - ".github/workflows/conformance.yml"
+  pull_request:
+    paths:
+      - "conformance/**"
+      - "packages/js/core/**"
+      - "schemas/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
+      - ".github/workflows/conformance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stub-agent:
+    name: Unit tests and end-to-end run (Node reference agent)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm version comes from "packageManager" in package.json (pnpm@9.15.4).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build core, runner and stub agent
+        run: |
+          pnpm --filter @openplayer/core build
+          pnpm --filter @openplayer/conformance-runner build
+          pnpm --filter @openplayer/conformance-agent-stub build
+      - name: Core unit tests
+        run: pnpm --filter @openplayer/core test
+      - name: Runner unit tests
+        run: pnpm --filter @openplayer/conformance-runner test
+      - name: Stub agent unit tests
+        run: pnpm --filter @openplayer/conformance-agent-stub test
+      - name: End-to-end conformance run
+        run: node conformance/scripts/e2e.mjs --report conformance/reports/e2e.json --junit conformance/reports/e2e.junit.xml
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-reports
+          path: conformance/reports/
+          if-no-files-found: ignore
+          retention-days: 14

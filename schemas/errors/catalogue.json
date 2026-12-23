@@ -1,0 +1,2075 @@
+{
+  "$schema": "https://openplayer.dev/schemas/error-catalogue/v1.json",
+  "specVersion": "1.0",
+  "errors": [
+    {
+      "code": 1001,
+      "name": "NETWORK_OFFLINE",
+      "category": "network",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "Becomes fatal when connectivity has not returned within playback.offlineTimeoutSec (default 60 s) of the OS reporting it lost.",
+      "specSeverity": "recoverable → fatal after `playback.offlineTimeoutSec` (60)",
+      "raisedWhen": "the OS reports no connectivity",
+      "recovery": "stop fetching, resume on reconnect",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.offline",
+      "spec": [
+        "S13.3",
+        "S13.4",
+        "S13.5"
+      ],
+      "notes": "Automatic retry (§S13.4) applies once the error has become fatal.",
+      "since": "1.0"
+    },
+    {
+      "code": 1002,
+      "name": "HTTP_ERROR",
+      "category": "network",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "Fatal when the failed request is a manifest or a media playlist the player needs (request type manifest); recoverable for every other request type, which fails over through streaming.cdn.",
+      "specSeverity": "recoverable (segment) / fatal (manifest)",
+      "raisedWhen": "non-2xx after retries",
+      "recovery": "CDN failover (`streaming.cdn`)",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.network",
+      "spec": [
+        "S13.3",
+        "S13.4"
+      ],
+      "notes": "Automatic retry (§S13.4) applies only when the error is fatal (manifest).",
+      "since": "1.0"
+    },
+    {
+      "code": 1003,
+      "name": "REQUEST_TIMEOUT",
+      "category": "network",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "As 1002: fatal for manifests and media playlists, recoverable for every other request type.",
+      "specSeverity": "as 1002",
+      "raisedWhen": "timeout after retries",
+      "recovery": "failover, ABR down-switch",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.network",
+      "spec": [
+        "S13.3",
+        "S13.4"
+      ],
+      "notes": "Automatic retry (§S13.4) applies only when the error is fatal (manifest).",
+      "since": "1.0"
+    },
+    {
+      "code": 1004,
+      "name": "DNS_FAILURE",
+      "category": "network",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "As 1002: fatal for manifests and media playlists, recoverable for every other request type.",
+      "specSeverity": "as 1002",
+      "raisedWhen": "name resolution failed",
+      "recovery": "failover",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.network",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 1005,
+      "name": "TLS_ERROR",
+      "category": "network",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "handshake, certificate or pin failure",
+      "recovery": "none (security)",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S16.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 1006,
+      "name": "CORS_BLOCKED",
+      "category": "network",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "web: opaque failure (status 0) while online",
+      "recovery": "fix server CORS headers",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 1007,
+      "name": "CDN_FAILOVER_EXHAUSTED",
+      "category": "network",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "every base URL failed",
+      "recovery": "auto-retry (§S13.4)",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.network",
+      "spec": [
+        "S13.3",
+        "S13.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 1008,
+      "name": "GEO_BLOCKED",
+      "category": "network",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "HTTP 451, or 403 with header `X-OpenPlayer-Reason: geo`",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.region",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 2001,
+      "name": "MANIFEST_PARSE_ERROR",
+      "category": "manifest",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "malformed MPD/M3U8",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 2002,
+      "name": "FORMAT_UNSUPPORTED",
+      "category": "manifest",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "no engine on this platform handles the format or protocol",
+      "recovery": "next engine in `playback.engine`",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.unsupported",
+      "spec": [
+        "S13.3",
+        "S5",
+        "S6.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 2003,
+      "name": "NO_PLAYABLE_VARIANTS",
+      "category": "manifest",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "every variant filtered out (codec, DRM, HDCP, caps); `message` lists the reasons",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.unsupported",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 2004,
+      "name": "LIVE_MANIFEST_STALE",
+      "category": "manifest",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "Becomes fatal when the playlist or MPD has not updated for 6 × the target duration (HLS EXT-X-TARGETDURATION; DASH MPD@maxSegmentDuration, else the longest segment duration in the MPD).",
+      "specSeverity": "recoverable → fatal after 6 × target duration",
+      "raisedWhen": "live playlist/MPD stops updating",
+      "recovery": "reload, then failover",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.network",
+      "spec": [
+        "S13.3",
+        "S13.4"
+      ],
+      "notes": "Automatic retry (§S13.4) applies once the error has become fatal.",
+      "since": "1.0"
+    },
+    {
+      "code": 2005,
+      "name": "TIMELINE_INCONSISTENT",
+      "category": "manifest",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "discontinuity, period or PDT mismatch",
+      "recovery": "resync, gap jump",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 2006,
+      "name": "CONTENT_STEERING_FAILED",
+      "category": "manifest",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "steering manifest unavailable",
+      "recovery": "keep current pathway",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 2007,
+      "name": "BEHIND_LIVE_WINDOW",
+      "category": "manifest",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "position left the DVR window",
+      "recovery": "seek to the live edge (start-over: window start)",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 2008,
+      "name": "MANIFEST_FEATURE_UNSUPPORTED",
+      "category": "manifest",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "xlink, unknown addressing, unknown `EssentialProperty`",
+      "recovery": "drop the element; if nothing remains → 2003",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 2009,
+      "name": "SOURCE_NOT_FOUND",
+      "category": "manifest",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "manifest 404/410",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S13.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3001,
+      "name": "DECODE_ERROR",
+      "category": "media",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "Recoverable on the first occurrence in a session (decoder reset at the position, then a lower variant); fatal when it occurs again in the same session after that recovery.",
+      "specSeverity": "recoverable once, then fatal",
+      "raisedWhen": "decoder failure",
+      "recovery": "reset decoder at the position, then lower variant",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3002,
+      "name": "CODEC_UNSUPPORTED",
+      "category": "media",
+      "severity": "fatal",
+      "severities": [
+        "fatal",
+        "recoverable"
+      ],
+      "escalation": "Recoverable while other variants remain: the variants using the codec are filtered out (2003 is raised when none remain); fatal when the content has no other variant (e.g. a progressive file).",
+      "specSeverity": "fatal if no other variant",
+      "raisedWhen": "codec not decodable",
+      "recovery": "filter variants (→ 2003)",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.unsupported",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3003,
+      "name": "MEDIA_PIPELINE_ERROR",
+      "category": "media",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "Recoverable on the first occurrence in a session (the pipeline is recreated at the position); fatal when it occurs again in the same session after that recovery.",
+      "specSeverity": "recoverable once",
+      "raisedWhen": "MSE append/SourceBuffer, demux or seek failure",
+      "recovery": "recreate the pipeline at the position",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3004,
+      "name": "DECODER_INIT_FAILED",
+      "category": "media",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "no decoder available (resources)",
+      "recovery": "release and retry; lower resolution",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3005,
+      "name": "STALL_UNRECOVERABLE",
+      "category": "media",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "§S3 rule 3 exhausted",
+      "recovery": "auto-retry",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.network",
+      "spec": [
+        "S13.3",
+        "S3",
+        "S13.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3006,
+      "name": "VIDEO_SURFACE_ERROR",
+      "category": "media",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "surface lost or recreated",
+      "recovery": "re-attach",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3007,
+      "name": "AUDIO_OUTPUT_ERROR",
+      "category": "media",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "audio sink/passthrough failure",
+      "recovery": "fall back to PCM stereo",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3008,
+      "name": "TEXT_TRACK_ERROR",
+      "category": "media",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "subtitle fetch/parse failure",
+      "recovery": "disable that track",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 3009,
+      "name": "BUFFER_QUOTA_EXCEEDED",
+      "category": "media",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "memory quota reached",
+      "recovery": "evict back buffer, reduce forward goal",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4001,
+      "name": "DRM_NO_SUPPORTED_KEY_SYSTEM",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "§S6.3 found no usable system",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.unsupported",
+      "spec": [
+        "S13.3",
+        "S6.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4002,
+      "name": "DRM_CERTIFICATE_FAILED",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal",
+        "recoverable"
+      ],
+      "escalation": "Fatal for FairPlay, which cannot request licenses without the server certificate; recoverable for Widevine (playback continues without privacy mode) and for every other key system whose certificate is optional.",
+      "specSeverity": "fatal (FairPlay) / recoverable (Widevine)",
+      "raisedWhen": "certificate fetch/parse failed",
+      "recovery": "Widevine continues without privacy mode",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4003,
+      "name": "DRM_LICENSE_NETWORK",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "network/5xx after retries and failover",
+      "recovery": "auto-retry",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.network",
+      "spec": [
+        "S13.3",
+        "S6.4",
+        "S13.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4004,
+      "name": "DRM_LICENSE_REJECTED",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "4xx from the license server",
+      "recovery": "none; `message` carries the redacted server reason",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4005,
+      "name": "DRM_LICENSE_INVALID",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "CDM rejected the license",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4006,
+      "name": "DRM_SESSION_FAILED",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "session create/generateRequest/load failed",
+      "recovery": "recreate MediaKeys once",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.6"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4007,
+      "name": "DRM_PROVISIONING_FAILED",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "provisioning/individualisation failed",
+      "recovery": "retry once",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4008,
+      "name": "DRM_ACCESS_DENIED",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "protected playback disabled by user/OS, device revoked, CDM missing",
+      "recovery": "user message explains the setting",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.protected-playback",
+      "spec": [
+        "S13.3"
+      ],
+      "notes": "§S13.5 gives 4008 its own message, so users learn which setting to change.",
+      "since": "1.0"
+    },
+    {
+      "code": 4009,
+      "name": "DRM_LICENSE_URL_MISSING",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "no license URL anywhere (§S6.2)",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4010,
+      "name": "DRM_OUTPUT_RESTRICTED",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal",
+        "recoverable"
+      ],
+      "escalation": "Recoverable when drm.outputPolicy.onOutputRestricted is downgrade and variants with usable keys remain (the restricted ones are removed); fatal when it is error or when no usable variant remains.",
+      "specSeverity": "fatal / recoverable (downgrade)",
+      "raisedWhen": "§S6.5",
+      "recovery": "downgrade",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.output",
+      "spec": [
+        "S13.3",
+        "S6.5"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4011,
+      "name": "DRM_KEY_EXPIRED",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "expired and not renewable",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.5"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4012,
+      "name": "DRM_CDM_ERROR",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "CDM internal error after one session recreation",
+      "recovery": "none",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.5"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4013,
+      "name": "DRM_RENEWAL_FAILED",
+      "category": "drm",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable until expiry",
+      "raisedWhen": "renewal failed",
+      "recovery": "backoff retries",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.6"
+      ],
+      "notes": "When the license expires before a renewal succeeds, the key expires and 4011 DRM_KEY_EXPIRED is raised (fatal) instead (§S6.5).",
+      "since": "1.0"
+    },
+    {
+      "code": 4014,
+      "name": "DRM_SECURE_DECODER_UNAVAILABLE",
+      "category": "drm",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "secure decoder missing or busy",
+      "recovery": "lower robustness if policy allows",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4020,
+      "name": "DRM_CONCURRENCY_LIMIT",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal",
+        "recoverable",
+        "warning"
+      ],
+      "escalation": "Follows drm.concurrency.onDenied: fatal with stop-with-message (default); recoverable with pause (playback pauses); warning with log (playback continues).",
+      "specSeverity": "fatal",
+      "raisedWhen": "heartbeat denied (§S6.7)",
+      "recovery": "none",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.concurrency",
+      "spec": [
+        "S13.3",
+        "S6.7"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4021,
+      "name": "DRM_HEARTBEAT_LOST",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "heartbeat unreachable beyond `offlineGraceSec`",
+      "recovery": "auto-retry",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.network",
+      "spec": [
+        "S13.3",
+        "S6.7",
+        "S13.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4030,
+      "name": "CAS_NOT_ENTITLED",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "CAS reports no entitlement",
+      "recovery": "none",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.entitlement",
+      "spec": [
+        "S13.3",
+        "S6.10"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4031,
+      "name": "CAS_ERROR",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "CAS init, smart card or pairing error (vendor code in `platformCode`)",
+      "recovery": "none",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.10"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 4040,
+      "name": "DRM_OFFLINE_LICENSE_INVALID",
+      "category": "drm",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "Recoverable while the device is online (the license is re-acquired); fatal when it is offline.",
+      "specSeverity": "recoverable online / fatal offline",
+      "raisedWhen": "offline license expired, revoked or bound to changed hardware",
+      "recovery": "re-acquire when online",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.drm",
+      "spec": [
+        "S13.3",
+        "S6.8"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5001,
+      "name": "AD_REQUEST_FAILED",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "An ad request (VMAP, VAST or wrapper URI) failed or timed out: ads.vast.requestTimeoutMs per request, totalTimeoutMs per chain (§S9.2).",
+      "recovery": "The ad, then its break, is skipped and the content continues; the vastCode is fired to the ad's Error URLs (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [
+        301,
+        900
+      ],
+      "spec": [
+        "S13.3",
+        "S9.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5002,
+      "name": "AD_PARSE_ERROR",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "An ad response could not be parsed, failed VAST/VMAP validation or has an unsupported VAST version (§S9.2).",
+      "recovery": "The ad, then its break, is skipped and the content continues; the vastCode is fired to the ad's Error URLs (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [
+        100,
+        101,
+        102
+      ],
+      "spec": [
+        "S13.3",
+        "S9.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5003,
+      "name": "AD_WRAPPER_LIMIT",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "The wrapper chain is deeper than ads.vast.maxWrapperDepth (§S9.2).",
+      "recovery": "The ad, then its break, is skipped and the content continues; the vastCode is fired to the ad's Error URLs (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [
+        302
+      ],
+      "spec": [
+        "S13.3",
+        "S9.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5004,
+      "name": "AD_NO_FILL",
+      "category": "ads",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "No ad was returned after following the wrappers (empty response, no fill).",
+      "recovery": "The break is skipped and the content continues (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [
+        303
+      ],
+      "spec": [
+        "S13.3",
+        "S9.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5005,
+      "name": "AD_MEDIA_UNSUPPORTED",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "Media selection left no playable media file: unsupported MIME types or codecs, VPAID only, or only a mezzanine file (§S9.2).",
+      "recovery": "The ad, then its break, is skipped and the content continues; the vastCode is fired to the ad's Error URLs (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [
+        403,
+        406
+      ],
+      "spec": [
+        "S13.3",
+        "S9.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5006,
+      "name": "AD_PLAYBACK_FAILED",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "The ad media failed to load, timed out or could not be displayed.",
+      "recovery": "The ad, then its break, is skipped and the content continues; the vastCode is fired to the ad's Error URLs (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [
+        400,
+        401,
+        402,
+        405
+      ],
+      "spec": [
+        "S13.3",
+        "S9.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5007,
+      "name": "AD_INTERACTIVE_OR_VERIFICATION_FAILED",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "An interactive creative (SIMID) or a verification script (OMID AdVerifications) failed (§S9.2, §S9.6).",
+      "recovery": "The creative or verification is dropped; the ad plays without it where possible, otherwise it is skipped (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [
+        409,
+        410,
+        902
+      ],
+      "spec": [
+        "S13.3",
+        "S9.2",
+        "S9.6"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5008,
+      "name": "AD_NONLINEAR_OR_COMPANION_FAILED",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "A non-linear or companion creative failed to load or display (§S9.5, §S9.6).",
+      "recovery": "The non-linear or companion creative is dropped; linear content and ads continue.",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [
+        500,
+        501,
+        502,
+        503,
+        600,
+        601,
+        602,
+        603,
+        604
+      ],
+      "spec": [
+        "S13.3",
+        "S9.5",
+        "S9.6"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 5009,
+      "name": "AD_SSAI_SESSION_FAILED",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "The SSAI session could not be created or the provider plugin failed (§S9.3).",
+      "recovery": "Play ads.ssai.fallbackUrl, else the unstitched source (§S13.3).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [],
+      "spec": [
+        "S13.3",
+        "S9.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6001,
+      "name": "OVERLAY_SIGNATURE_INVALID",
+      "category": "overlay",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning (rejected)",
+      "raisedWhen": "§S7.4 rule 9",
+      "recovery": "The overlay or command is rejected and not displayed; a command_rejected analytics event is emitted (§S7.4 rule 9).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6002,
+      "name": "OVERLAY_EXPIRED",
+      "category": "overlay",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "§S7.4 rule 8",
+      "recovery": "Logged and not displayed (§S7.4 rule 8).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6003,
+      "name": "OVERLAY_TAMPER_DETECTED",
+      "category": "overlay",
+      "severity": "recoverable",
+      "severities": [
+        "warning",
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "Follows the tamperAction applied: log → warning; pause (the overlays.fingerprint.tamperPolicy default) → recoverable, playback pauses; stop and blackout → fatal.",
+      "specSeverity": "per `tamperAction` (`stop`/`blackout` are fatal)",
+      "raisedWhen": "§S7.12",
+      "recovery": "The overlay is re-created at once; when the failure lasts longer than tamperPolicy.graceMs, the tamperAction (log, pause, stop or blackout) applies and the critical analytics event overlay_tamper is emitted (§S7.12).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.12"
+      ],
+      "notes": "The analytics event overlay_tamper is critical (§S7.12).",
+      "since": "1.0"
+    },
+    {
+      "code": 6004,
+      "name": "OVERLAY_INVALID",
+      "category": "overlay",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning (rejected)",
+      "raisedWhen": "schema or limits violated",
+      "recovery": "The overlay is rejected and not displayed; an overlay that fails a profile guard is rejected under compliance.strict and only logged otherwise (§S18.0).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.4",
+        "S18.0"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6005,
+      "name": "OVERLAY_ASSET_TIMEOUT",
+      "category": "overlay",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "§S7.10",
+      "recovery": "The instance is skipped (§S7.10).",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.10"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6006,
+      "name": "OVERLAY_FINGERPRINT_TOO_SHORT",
+      "category": "overlay",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning (rejected)",
+      "raisedWhen": "§S7.4 rule 2",
+      "recovery": "The overlay is rejected and not displayed (§S7.4 rule 2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6007,
+      "name": "OVERLAY_FLASH_CLAMPED",
+      "category": "overlay",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "§S7.4 rule 6",
+      "recovery": "The flash rate is clamped to overlays.seizureSafety.maxFlashHz and the overlay is displayed (§S7.4 rule 6).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.4"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6008,
+      "name": "OVERLAY_LAYOUT_FALLBACK",
+      "category": "overlay",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "§S7.8 grid fallback",
+      "recovery": "The box is placed in a valid grid cell, or scaled down (to at least 60 %) and placed at the top-left of the layout rectangle (§S7.8).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.8"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6009,
+      "name": "OVERLAY_UNRENDERABLE_SURFACE",
+      "category": "overlay",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "§S7.15 `allow`",
+      "recovery": "Playback continues on the surface; proofs record hidden_reason unrenderable-surface (§S7.15).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.15"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6101,
+      "name": "COMMAND_SIGNATURE_INVALID",
+      "category": "command",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning (rejected)",
+      "raisedWhen": "§S12.2",
+      "recovery": "The command is not executed and is acked rejected with its reason (key-not-authorised when the key lacks the claims) (§S12.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S12.2",
+        "S16.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6102,
+      "name": "COMMAND_EXPIRED",
+      "category": "command",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "outside validity window or beyond clock skew",
+      "recovery": "The command is not executed and is acked rejected with its reason (expired, issued-in-future, outside-window) (§S12.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S12.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6103,
+      "name": "COMMAND_REPLAYED",
+      "category": "command",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "`seq` already in the issuer's ledger (§S12.2 step 5)",
+      "recovery": "The command is not executed and is acked rejected with reason replayed (§S12.2 step 5).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S12.2"
+      ],
+      "notes": "Replay detection uses the per-issuer seq ledger only (§S12.2 step 5); there is no ID-based fallback.",
+      "since": "1.0"
+    },
+    {
+      "code": 6104,
+      "name": "COMMAND_TYPE_NOT_ALLOWED",
+      "category": "command",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "type not in `commands.allowedTypes`",
+      "recovery": "The command is not executed and is acked rejected with reason type-not-allowed (§S12.2 step 7).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S12.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6105,
+      "name": "COMMAND_CHANNEL_DOWN",
+      "category": "command",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "all transports down > 60 s",
+      "recovery": "The other transports and the poll safety net take over; the failed transports reconnect with backoff (§S12.1).",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S12.1"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6106,
+      "name": "COMMAND_HANDLER_FAILED",
+      "category": "command",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "a handler threw",
+      "recovery": "The command is acked failed; other commands are unaffected (§S12.4).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S12.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 6107,
+      "name": "COMMAND_INVALID",
+      "category": "command",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning (rejected)",
+      "raisedWhen": "envelope fails schema validation or has an unsupported `v` (§S12.2 step 1)",
+      "recovery": "The command is not executed; a parseable envelope is acked rejected with reason invalid (§S12.2 step 1).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S12.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7001,
+      "name": "CONFIG_INVALID",
+      "category": "config",
+      "severity": "fatal",
+      "severities": [
+        "fatal",
+        "recoverable"
+      ],
+      "escalation": "Fatal at create() when the bundled or main configuration fails schema validation, or a guard fails under compliance.strict (the player is not created); for every other layer and for later changes the layer is rejected as a whole, the previous configuration stays active and config:error fires (recoverable).",
+      "specSeverity": "fatal for the bundled layer at `create()`; other layers are rejected",
+      "raisedWhen": "schema validation failed",
+      "recovery": "Fix the configuration. A rejected layer leaves the previous configuration active (§S4.6).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S4.2",
+        "S4.6",
+        "S18.0"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7002,
+      "name": "CONFIG_SIGNATURE_INVALID",
+      "category": "config",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable (cached/bundled config stays)",
+      "raisedWhen": "§S4.3",
+      "recovery": "The document is rejected; the cached or bundled configuration stays (§S4.3).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S4.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7003,
+      "name": "CONFIG_FETCH_FAILED",
+      "category": "config",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "Fatal (the player refuses to load) when remote.onFailure is fail; otherwise recoverable (cached, then bundled configuration).",
+      "specSeverity": "per `remote.onFailure`",
+      "raisedWhen": "§S4.3",
+      "recovery": "Per remote.onFailure: cached-then-bundled, bundled, or fail (§S4.3).",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S4.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7004,
+      "name": "CONFIG_MACRO_UNRESOLVED",
+      "category": "config",
+      "severity": "warning",
+      "severities": [
+        "warning",
+        "fatal"
+      ],
+      "escalation": "The request is never sent. Fatal when that request is needed to start or continue playback (manifest, segment, key, license, certificate); otherwise a warning and only that request is skipped.",
+      "specSeverity": "request not sent",
+      "raisedWhen": "§S4.5",
+      "recovery": "The request is not sent (§S4.5); op-cli config lint reports the macro.",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S4.5"
+      ],
+      "notes": "At runtime a URL containing an unhashed identifier macro (§S4.5) also raises 7004.",
+      "since": "1.0"
+    },
+    {
+      "code": 7005,
+      "name": "CONFIG_VERSION_UNSUPPORTED",
+      "category": "config",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "The layer is rejected and the previous configuration stays active (recoverable); fatal at create() when the rejected layer is the bundled or main configuration, as for 7001.",
+      "specSeverity": "layer rejected",
+      "raisedWhen": "`version` newer than the package supports",
+      "recovery": "The layer is rejected; the previous configuration stays (§S4.6, §S20).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S4.1",
+        "S20"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7006,
+      "name": "CONFIG_KEY_LOCKED",
+      "category": "config",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "§S4.2 locks",
+      "recovery": "The change is ignored; the locked value stays (§S4.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S4.2"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7007,
+      "name": "PLUGIN_NOT_REGISTERED",
+      "category": "config",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable",
+        "fatal"
+      ],
+      "escalation": "The layer is rejected and the previous configuration stays active (recoverable); fatal at create() when the rejected layer is the bundled or main configuration, as for 7001.",
+      "specSeverity": "layer rejected",
+      "raisedWhen": "config names a plugin the host did not register",
+      "recovery": "The layer is rejected; the host must register the plugin (§S4.7).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S4.7"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7008,
+      "name": "PLUGIN_FAILED",
+      "category": "platform",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "plugin threw; it is disabled for the session",
+      "recovery": "The plugin is disabled for the rest of the session (§S13.3).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7009,
+      "name": "TOKEN_PROVIDER_FAILED",
+      "category": "security",
+      "severity": "fatal",
+      "severities": [
+        "fatal",
+        "warning"
+      ],
+      "escalation": "The request that needed the token is not sent. Fatal when that request is needed to start or continue playback (manifest, segment, key, license, certificate); otherwise a warning and only that request fails.",
+      "specSeverity": "fatal for the request that needed it",
+      "raisedWhen": "host token provider rejected or timed out (5 s)",
+      "recovery": "The request that needed the token is not sent; the provider is asked again for the next request (§S2.1).",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S2.1"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7010,
+      "name": "ATTESTATION_FAILED",
+      "category": "security",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "per server policy",
+      "raisedWhen": "§S16.7",
+      "recovery": "The token or failure is reported to security.attestation.url; the operator's backend decides, the client never enforces verdicts (§S16.7).",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S16.7"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7011,
+      "name": "SCREEN_CAPTURE_DETECTED",
+      "category": "security",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "per `security.screenCapture`",
+      "raisedWhen": "§S16.6",
+      "recovery": "security.onCapture applies: pause, blackout or log (§S16.6).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S16.6"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7012,
+      "name": "DEVICE_BLOCKED",
+      "category": "security",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "`device.block` command",
+      "recovery": "Playback stops and a persistent blocking screen shows the operator's message until device.unblock (§S12.3, §S14.6).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.blocked",
+      "spec": [
+        "S13.3",
+        "S12.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 7013,
+      "name": "PARENTAL_PIN_REQUIRED",
+      "category": "security",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable (PIN dialog)",
+      "raisedWhen": "rating above `parental.maxAllowedRating`",
+      "recovery": "The parental PIN dialog opens; playback continues after a successful verification at parental.pin.verifyUrl (§S14.6).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S14.6",
+        "S18.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 8001,
+      "name": "ANALYTICS_QUEUE_OVERFLOW",
+      "category": "analytics",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "§S10.7 rule 4",
+      "recovery": "The oldest non-critical events are dropped and counted in dropped_events; when only critical events remain, the oldest critical events are dropped and counted in dropped_critical_events (§S10.7 rule 4).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S10.7"
+      ],
+      "notes": "When critical events are dropped, the log record of this error is written at level error (§S10.7 rule 4 says the code is raised with severity error: that is the log level; the error object's severity stays warning).",
+      "since": "1.0"
+    },
+    {
+      "code": 8002,
+      "name": "ANALYTICS_BATCH_REJECTED",
+      "category": "analytics",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "HTTP 400 from a sink",
+      "recovery": "The batch leaves the send queue: dropped for non-critical sinks, moved to the dead-letter store for critical sinks (§S10.7 rule 3).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S10.7"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 8003,
+      "name": "ANALYTICS_SINK_UNREACHABLE",
+      "category": "analytics",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "10 consecutive failed flushes",
+      "recovery": "Events stay queued and are retried with backoff (§S10.7 rules 3–4).",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S10.7"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 8004,
+      "name": "STORAGE_QUOTA_EXCEEDED",
+      "category": "storage",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "persistent storage full",
+      "recovery": "The store keeps working within the space it has; analytics queues apply their overflow rule (§S10.7 rule 4).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S16.5"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 8005,
+      "name": "STORAGE_UNAVAILABLE",
+      "category": "storage",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "private mode, eviction, permissions",
+      "recovery": "Persistence is off for the session; queues and caches live in memory only.",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S16.5"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 8006,
+      "name": "DOWNLOAD_FAILED",
+      "category": "storage",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "offline download failed (§S6.8)",
+      "recovery": "The download stays listed as failed and can be resumed or retried (OfflineApi.resume, §S6.8).",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S6.8"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 9001,
+      "name": "PLATFORM_UNSUPPORTED",
+      "category": "platform",
+      "severity": "fatal",
+      "severities": [
+        "fatal"
+      ],
+      "specSeverity": "fatal",
+      "raisedWhen": "OS/runtime below the package minimum",
+      "recovery": "None: the package does not run on this OS or runtime version.",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.unsupported",
+      "spec": [
+        "S13.3",
+        "S20"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 9002,
+      "name": "FEATURE_UNSUPPORTED",
+      "category": "platform",
+      "severity": "warning",
+      "severities": [
+        "warning",
+        "fatal"
+      ],
+      "escalation": "Fatal when the requested operation needs the feature (e.g. playing a download on a platform without offline support, §S6.8); otherwise a warning and the feature stays unavailable.",
+      "specSeverity": "warning, or fatal when the feature is required",
+      "raisedWhen": "e.g. offline on TVs",
+      "recovery": "The feature stays unavailable.",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S6.8"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 9003,
+      "name": "CAPABILITY_MISSING",
+      "category": "platform",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning (logged once per session)",
+      "raisedWhen": "engine lacks a capability (§S5)",
+      "recovery": "The fallback of §S5 for the missing capability applies.",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S5"
+      ],
+      "notes": "Logged once per session.",
+      "since": "1.0"
+    },
+    {
+      "code": 9004,
+      "name": "OVERLAY_SCOPE_DOWNGRADED",
+      "category": "platform",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "`system` scope unavailable (§S7.6)",
+      "recovery": "Overlays draw in app scope; under a profile that requires system scope the downgrade is a guard failure instead (7001 under compliance.strict, §S4.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S7.6"
+      ],
+      "notes": "Never raised under a profile that requires system scope: the fallback is then a guard failure (§S7.6).",
+      "since": "1.0"
+    },
+    {
+      "code": 9005,
+      "name": "AUTOPLAY_BLOCKED",
+      "category": "platform",
+      "severity": "recoverable",
+      "severities": [
+        "recoverable"
+      ],
+      "specSeverity": "recoverable",
+      "raisedWhen": "browser autoplay policy; retried muted when `playback.autoplay: \"muted-fallback\"`",
+      "recovery": "Retried muted when playback.autoplay is muted-fallback; otherwise the viewer starts playback (§S3).",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 9006,
+      "name": "BACKGROUND_PLAYBACK_RESTRICTED",
+      "category": "platform",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "OS forbids starting or continuing in the background",
+      "recovery": "Playback pauses or does not start until the app returns to the foreground.",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 9007,
+      "name": "RESOURCE_CONFLICT",
+      "category": "platform",
+      "severity": "fatal",
+      "severities": [
+        "fatal",
+        "recoverable"
+      ],
+      "escalation": "Recoverable when the resource comes back (audio focus regained, decoder or tuner released) and playback can resume at the position; fatal when it cannot be reacquired.",
+      "specSeverity": "fatal or recoverable",
+      "raisedWhen": "decoder, tuner or audio focus taken by another app",
+      "recovery": "Playback resumes when the resource is released again; otherwise the session fails.",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 9008,
+      "name": "SYSTEM_RESOURCE_PRESSURE",
+      "category": "platform",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "low-memory or thermal signal",
+      "recovery": "Buffers shrink and the warning is reported through memory_warning or thermal_warning (§S10.3).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S10.3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 9009,
+      "name": "OPERATION_ABORTED",
+      "category": "platform",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning",
+      "raisedWhen": "a pending `load()`, `play()` or `seek()` was superseded by a later call, `unload()` or `destroy()` (§S3 rules 9–13)",
+      "recovery": "None needed: the later call proceeds (§S3 rules 9–13).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S3"
+      ],
+      "since": "1.0"
+    },
+    {
+      "code": 9010,
+      "name": "INVALID_STATE",
+      "category": "platform",
+      "severity": "warning",
+      "severities": [
+        "warning"
+      ],
+      "specSeverity": "warning (call rejected)",
+      "raisedWhen": "an API call is not allowed in the current state, or the player is destroyed (§S3 rules 12–13)",
+      "recovery": "None: the call is rejected; it is allowed again once the player is in a state that accepts it (§S3 rules 12–13).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": [
+        "S13.3",
+        "S3"
+      ],
+      "since": "1.0"
+    }
+  ]
+}

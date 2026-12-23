@@ -1,0 +1,16 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/plan.md",
+        "$TURBO_ROOT$/spec/**",
+        "$TURBO_ROOT$/rfcs/**",
+        "$TURBO_ROOT$/tools/spec-tools/**"
+      ],
+      "outputs": ["build/**"]
+    }
+  }
+}

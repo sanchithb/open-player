@@ -1,0 +1,31 @@
+{
+  "channels": [
+    {
+      "id": "ch-101",
+      "number": 101,
+      "name": "Example Sports HD",
+      "logoUrl": "https://img.example.com/logos/ch-101.png",
+      "source": { "url": "https://live.example.com/ch-101/manifest.mpd", "type": "dash", "channelId": "ch-101", "isLive": true },
+      "genres": ["sports"],
+      "rating": { "system": "in-itr-2021", "value": "U" },
+      "isRadio": false,
+      "multicast": { "url": "udp://239.10.1.101:5000", "sourceAddress": "10.20.0.5" },
+      "catchup": { "windowSec": 604800 },
+      "startOver": true
+    },
+    {
+      "id": "ch-102",
+      "number": 102,
+      "name": "Example News",
+      "source": { "url": "https://live.example.com/ch-102/index.m3u8", "type": "hls", "channelId": "ch-102", "isLive": true },
+      "genres": ["news"]
+    },
+    {
+      "id": "radio-901",
+      "number": 901,
+      "name": "Example FM",
+      "source": { "url": "https://live.example.com/radio-901/index.m3u8", "type": "hls", "isLive": true },
+      "isRadio": true
+    }
+  ]
+}

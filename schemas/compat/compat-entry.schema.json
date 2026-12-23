@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/compat-entry/v1.json",
+  "title": "CompatEntry",
+  "description": "One device workaround (§S19.6), stored as compat/<platform>/<id>.json. Workarounds whose match holds load as platform defaults (precedence layer 2, §S4.2) and are listed in capability_report; each has a conformance vector that fails without it, and each is reviewed every 6 months and deleted when its devices leave the support matrix.",
+  "x-spec": "S19.6",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Optional: the $id of this schema, carried by data files (schemas/README.md rule 11) (§S19.6).",
+      "const": "https://openplayer.dev/schemas/compat-entry/v1.json"
+    },
+    "id": {
+      "description": "Workaround identifier, unique across all platforms; the file name is <id>.json (§S19.6).",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 96
+    },
+    "platform": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId",
+      "description": "Platform the workaround belongs to; the entry is evaluated only on this platform (§S1)."
+    },
+    "match": {
+      "$ref": "#/$defs/DeviceCondition",
+      "description": "Devices of that platform the workaround applies to; an empty object matches all of them (§S19.6)."
+    },
+    "flags": {
+      "description": "Configuration values the workaround sets: dot path below the configuration root (e.g. drm.compat.recreateMediaKeysOnLoad) → value. Every path must exist in config.schema.json and its value must validate there; applied as platform defaults (§S4.2 layer 2).",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)+$"
+      },
+      "additionalProperties": true,
+      "x-codegen": "json"
+    },
+    "reason": {
+      "description": "What fails on the matched devices without the workaround (§S19.6).",
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "description": "Repository path of the conformance vector that fails without the workaround (§S19.6).",
+      "type": "string",
+      "pattern": "^conformance/vectors/[a-z0-9-]+/[A-Za-z0-9._-]+\\.json$"
+    },
+    "added": {
+      "description": "Date the workaround was added (YYYY-MM-DD) (§S19.6).",
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "reviewBy": {
+      "description": "Date of the next review, at most 6 months after added or the last review (YYYY-MM-DD) (§S19.6).",
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    }
+  },
+  "required": [
+    "id",
+    "platform",
+    "match",
+    "flags",
+    "reason",
+    "evidence",
+    "added",
+    "reviewBy"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "DeviceCondition": {
+      "title": "DeviceCondition",
+      "description": "Device condition language shared by compat entries (match) and configuration overrides (overrides[].when, §S4.4, G0 clarification C3); config.schema.json must reference this definition or stay identical to it. Members are AND-ed; inside a list member the entries are OR-ed; an absent member does not constrain; {} matches every device. A member whose device value is unknown (e.g. no country from the host) is false.",
+      "type": "object",
+      "properties": {
+        "platform": {
+          "description": "Platform IDs (device.platform, §S1).",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "osVersion": {
+          "$ref": "#/$defs/DeviceConditionVersion",
+          "description": "Comparison with device.osVersion (§S4.4)."
+        },
+        "deviceClass": {
+          "description": "Device classes (device.deviceClass) (§S4.4).",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/DeviceClass"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "model": {
+          "$ref": "#/$defs/DeviceConditionRegex",
+          "description": "Pattern for device.model (§S4.4)."
+        },
+        "country": {
+          "description": "ISO 3166-1 alpha-2 codes compared with geo.country (supplied by the host) (§S4.4).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "appVersion": {
+          "$ref": "#/$defs/DeviceConditionVersion",
+          "description": "Comparison with app.version (§S4.4)."
+        },
+        "percent": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Percent",
+          "description": "Stable bucket: the first four bytes of sha256(deviceId + \":\" + <entry id>) read as an unsigned big-endian integer b; the device matches when b mod 100 < percent (§S1 Stable buckets). <entry id> is the override id or the compat entry id."
+        },
+        "experiment": {
+          "description": "<experiment>:<variant>; matches when the device or session is assigned that variant of experiments.<experiment> (§S4.4).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9_-]*$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DeviceConditionVersion": {
+      "title": "DeviceConditionVersion",
+      "description": "Version comparison (§S4.4, C3): versions are dot-separated decimal components compared numerically from the left, missing components counting as 0 (\"5\" = \"5.0.0\"). The device version is read up to its first character that is neither a digit nor a dot (\"6.0.1-beta\" → 6.0.1); one that does not start with a digit makes every comparison false. Several operators are AND-ed ({\"gte\": \"4.0\", \"lt\": \"5.0\"}).",
+      "type": "object",
+      "properties": {
+        "lt": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)*$",
+          "description": "Device version lower than this (§S4.4)."
+        },
+        "lte": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)*$",
+          "description": "Device version lower than or equal to this (§S4.4)."
+        },
+        "gt": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)*$",
+          "description": "Device version greater than this (§S4.4)."
+        },
+        "gte": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)*$",
+          "description": "Device version greater than or equal to this (§S4.4)."
+        },
+        "eq": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)*$",
+          "description": "Device version equal to this (§S4.4)."
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "DeviceConditionRegex": {
+      "title": "DeviceConditionRegex",
+      "description": "Regular-expression match (§S4.4, C3).",
+      "type": "object",
+      "properties": {
+        "regex": {
+          "description": "ECMAScript regular expression without flags, tested against the full model string with RegExp.prototype.test semantics (unanchored: use ^ and $ to anchor). Use only syntax that ICU, PCRE, RE2 and std::regex share: literals, ., character classes, groups, alternation, quantifiers, ^ and $; no lookaround, backreferences or named groups (§S4.4).",
+          "type": "string",
+          "minLength": 1,
+          "format": "regex"
+        }
+      },
+      "required": [
+        "regex"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

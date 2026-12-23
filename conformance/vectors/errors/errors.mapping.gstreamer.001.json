@@ -1,0 +1,67 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.mapping.gstreamer.001",
+  "title": "GStreamer GST_MESSAGE_ERROR codes → OpenPlayer codes (§S13.2 GStreamer row)",
+  "spec": ["S13.2", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["errorMapping:gstreamer"],
+  "steps": [
+    { "mapError": { "source": "gstreamer", "platformCode": "gst:stream/decode" }, "saveAs": "m1" },
+    { "mapError": { "source": "gstreamer", "platformCode": "gst:stream/codec-not-found" }, "saveAs": "m2" },
+    { "mapError": { "source": "gstreamer", "platformCode": "gst:stream/decrypt" }, "saveAs": "m3" },
+    { "mapError": { "source": "gstreamer", "platformCode": "gst:stream/decrypt-nokey" }, "saveAs": "m4" },
+    { "mapError": { "source": "gstreamer", "platformCode": "gst:resource/read" }, "saveAs": "m5" }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/m1/value/error",
+        "match": { "code": 3001, "name": "DECODE_ERROR", "severity": "recoverable", "platformCode": "gst:stream/decode" }
+      },
+      { "pointer": "/m1/value/via", "match": "row" },
+      { "pointer": "/m1/value/rule", "match": "gst-stream-decode" },
+      {
+        "pointer": "/m2/value/error",
+        "match": {
+          "code": 3002,
+          "name": "CODEC_UNSUPPORTED",
+          "severity": "fatal",
+          "platformCode": "gst:stream/codec-not-found"
+        }
+      },
+      { "pointer": "/m2/value/via", "match": "row" },
+      { "pointer": "/m2/value/rule", "match": "gst-stream-codec-not-found" },
+      {
+        "pointer": "/m3/value/error",
+        "match": { "code": 4012, "name": "DRM_CDM_ERROR", "severity": "fatal", "platformCode": "gst:stream/decrypt" }
+      },
+      { "pointer": "/m3/value/via", "match": "row" },
+      { "pointer": "/m3/value/rule", "match": "gst-stream-decrypt" },
+      {
+        "pointer": "/m4/value/error",
+        "match": {
+          "code": 4004,
+          "name": "DRM_LICENSE_REJECTED",
+          "severity": "fatal",
+          "platformCode": "gst:stream/decrypt-nokey"
+        }
+      },
+      { "pointer": "/m4/value/via", "match": "row" },
+      { "pointer": "/m4/value/rule", "match": "gst-stream-decrypt-nokey" },
+      {
+        "pointer": "/m5/value/error",
+        "match": { "code": 1002, "name": "HTTP_ERROR", "severity": "recoverable", "platformCode": "gst:resource/read" }
+      },
+      { "pointer": "/m5/value/via", "match": "row" },
+      { "pointer": "/m5/value/rule", "match": "gst-resource" }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.2 GStreamer: GST_RESOURCE_ERROR_* → 1xxx · GST_STREAM_ERROR_DECODE → 3001 · GST_STREAM_ERROR_CODEC_NOT_FOUND → 3002 · GST_STREAM_ERROR_DECRYPT → 4012 · GST_STREAM_ERROR_DECRYPT_NOKEY → 4004.",
+    "Codes are normalised as gst:<domain>/<code> (lower case, hyphens, GST_<DOMAIN>_ERROR_ removed, schemas/errors/README.md); a resource error with no more specific row maps to 1002.",
+    "Evaluation (schemas/errors/README.md): common rules first, then the source's rows in order, then the source's fallbackCode; an input that is not supplied never satisfies a condition. Severity is the catalogue severity, escalated to fatal for 1002–1004 when requestType is manifest."
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@openplayer/conformance-agent-stub",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Node.js reference conformance agent backed by the reference core modules (G0.9): implements the harness protocol (§S19.2) with @openplayer/core and a scripted engine.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "op-conformance-stub": "./dist/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@openplayer/core": "workspace:^",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

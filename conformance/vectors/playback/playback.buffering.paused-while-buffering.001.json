@@ -1,0 +1,65 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.buffering.paused-while-buffering.001",
+  "title": "Rule 4: pause() while buffering → paused, no rebuffering while paused; play() without data → buffering again",
+  "spec": ["S3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "call": "play", "await": false, "saveAs": "play1" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ]
+    },
+    {
+      "emit": { "type": "firstframe" },
+      "comment": "t = 0: startup ends, the player is playing (the stall watchdog is armed from here)"
+    },
+    { "waitFor": { "call": "play1" } },
+    { "emit": { "type": "waiting" }, "comment": "t = 0" },
+    { "advanceMs": 200, "comment": "t = 200: buffering (rebuffer)" },
+    { "advanceMs": 100 },
+    { "call": "pause", "comment": "t = 300: buffering → paused" },
+    { "advanceMs": 5000, "comment": "paused: no buffering, no watchdog" },
+    { "call": "play", "await": false, "saveAs": "play2", "comment": "t = 5300: the engine still waits → buffering" },
+    { "advanceMs": 50 },
+    { "emit": { "type": "timeupdate", "position": 0.25 }, "comment": "t = 5350: data arrives" },
+    { "waitFor": { "call": "play2" } }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["buffering", "bufferingend", "pause"],
+      "items": [
+        { "type": "buffering", "match": { "cause": "startup" } },
+        { "type": "bufferingend", "match": { "cause": "startup", "durationMs": 0 } },
+        { "type": "buffering", "match": { "cause": "rebuffer" } },
+        { "type": "bufferingend", "match": { "cause": "rebuffer", "durationMs": 100 } },
+        { "type": "pause", "match": { "reason": "api" } },
+        { "type": "buffering", "match": { "cause": "rebuffer" } },
+        { "type": "bufferingend", "match": { "cause": "rebuffer", "durationMs": 50 } }
+      ]
+    },
+    "results": [{ "pointer": "/play2/status", "match": "fulfilled" }],
+    "state": { "state": "playing" },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 4: paused while buffering → paused; buffering continues silently and no rebuffer time is counted while paused (the interval closes at the pause: 300 − 200 = 100 ms).",
+    "paused → buffering on play() because the engine reported waiting after the last position advance; the new interval lasts 5350 − 5300 = 50 ms."
+  ]
+}

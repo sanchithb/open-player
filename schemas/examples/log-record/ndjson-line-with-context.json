@@ -1,0 +1,16 @@
+{
+  "ts": "2026-12-18T10:14:09.900Z",
+  "mono_ms": 1662245,
+  "level": "error",
+  "cat": "net",
+  "msg": "License request failed: HTTP 503",
+  "data": { "url": "https://license.example.com/widevine?ct=[redacted]", "http_status": 503, "attempt": 3 },
+  "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+  "seq": 4106,
+  "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+  "context": {
+    "device": { "id": "3f2b8c1e-9d4a-4e7b-b6c5-1a2d3e4f5a6b", "platform": "tizen", "os": "tizen", "os_version": "8.0", "model": "UA55DU8000", "manufacturer": "Samsung", "class": "mid", "screen_w": 1920, "screen_h": 1080, "hdr": ["hdr10", "hlg"], "network": "ethernet" },
+    "app": { "id": "com.example.tv", "version": "4.2.0", "tenant_id": "example-in", "profile": "production" },
+    "sdk": { "package": "@openplayer/tizen", "version": "1.2.0", "spec": "1.0" }
+  }
+}

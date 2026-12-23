@@ -1,0 +1,63 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.mapping.winrt.001",
+  "title": "WinRT PlayReady service-request HRESULTs → 4007 (individualisation) or 4004 (license) (§S13.2 WinRT row)",
+  "spec": ["S13.2", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["errorMapping:winrt"],
+  "steps": [
+    {
+      "mapError": { "source": "winrt", "platformCode": "hresult:0x8004C600", "context": { "requestType": "provisioning" } },
+      "saveAs": "m1"
+    },
+    {
+      "mapError": {
+        "source": "winrt",
+        "platformCode": "hresult:0x8004C065",
+        "httpStatus": 403,
+        "context": { "requestType": "license" }
+      },
+      "saveAs": "m2"
+    },
+    {
+      "mapError": { "source": "winrt", "platformCode": "hresult:0x8004C065", "context": { "requestType": "license" } },
+      "saveAs": "m3"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/m1/value/error",
+        "match": { "code": 4007, "name": "DRM_PROVISIONING_FAILED", "severity": "fatal", "platformCode": "hresult:0x8004C600" }
+      },
+      { "pointer": "/m1/value/via", "match": "row" },
+      { "pointer": "/m1/value/rule", "match": "winrt-playready-individualization" },
+      {
+        "pointer": "/m2/value/error",
+        "match": {
+          "code": 4004,
+          "name": "DRM_LICENSE_REJECTED",
+          "severity": "fatal",
+          "platformCode": "hresult:0x8004C065",
+          "httpStatus": 403
+        }
+      },
+      { "pointer": "/m2/value/via", "match": "row" },
+      { "pointer": "/m2/value/rule", "match": "winrt-playready-license" },
+      {
+        "pointer": "/m3/value/error",
+        "match": { "code": 4004, "name": "DRM_LICENSE_REJECTED", "severity": "fatal", "platformCode": "hresult:0x8004C065" }
+      },
+      { "pointer": "/m3/value/via", "match": "row" },
+      { "pointer": "/m3/value/rule", "match": "winrt-playready-license" }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.2 WinRT: PlayReady service-request HRESULTs → 4004/4007: individualisation (requestType provisioning) → 4007 DRM_PROVISIONING_FAILED, license request → 4004 DRM_LICENSE_REJECTED.",
+    "The HRESULT itself does not decide the code (hresult:* rows); the request type does. Without an HTTP status the non-normative 5xx row cannot match, so the third case also gives 4004.",
+    "Evaluation (schemas/errors/README.md): common rules first, then the source's rows in order, then the source's fallbackCode; an input that is not supplied never satisfies a condition. Severity is the catalogue severity, escalated to fatal for 1002–1004 when requestType is manifest."
+  ]
+}

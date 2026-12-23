@@ -1,0 +1,69 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.ended.vod.001",
+  "title": "Rule 5: ended only for VOD at position ≥ duration − 0.25 s; play() in ended restarts from 0",
+  "spec": ["S3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "call": "play", "await": false, "saveAs": "play1" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ]
+    },
+    {
+      "emit": { "type": "firstframe" },
+      "comment": "t = 0: startup ends, the player is playing (the stall watchdog is armed from here)"
+    },
+    { "waitFor": { "call": "play1" } },
+    {
+      "emit": [{ "type": "timeupdate", "position": 596.2 }, { "type": "ended" }],
+      "comment": "596.2 < 596.48 − 0.25 = 596.23: ignored"
+    },
+    { "assert": { "state": { "state": "playing" } } },
+    {
+      "emit": [{ "type": "timeupdate", "position": 596.25 }, { "type": "ended" }],
+      "comment": "596.25 ≥ 596.23: ended"
+    },
+    { "assert": { "state": { "state": "ended" } } },
+    { "call": "play", "await": false, "saveAs": "replay", "comment": "restart from 0" },
+    { "emit": { "type": "timeupdate", "position": 0.25 } },
+    { "waitFor": { "call": "replay" } }
+  ],
+  "expect": {
+    "events": [
+      { "mode": "exact", "types": ["ended"], "items": ["ended"] },
+      {
+        "mode": "subsequence",
+        "items": [
+          { "type": "statechange", "match": { "from": "playing", "to": "ended" } },
+          "ended",
+          { "type": "play", "match": { "intent": "api" } },
+          { "type": "statechange", "match": { "from": "ended", "to": "buffering" } },
+          { "type": "buffering", "match": { "cause": "seek" } },
+          { "type": "statechange", "match": { "from": "buffering", "to": "playing" } }
+        ]
+      }
+    ],
+    "state": { "state": "playing", "position": 0.25 },
+    "errors": []
+  },
+  "notes": [
+    "Duration 596.48 s (manifestloaded): the end threshold is 596.48 − 0.25 = 596.23 s. The first engine ended at 596.2 s is ignored, the second at 596.25 s moves to ended.",
+    "play() in ended seeks to 0 and plays; the implicit seek is reported as buffering with cause seek (G0 decision) and ends at the first position advance."
+  ]
+}

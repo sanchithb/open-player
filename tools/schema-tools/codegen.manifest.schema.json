@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/tools/schema-tools/codegen-manifest/v1.json",
+  "title": "CodegenManifest",
+  "description": "Code-generation manifest of @openplayer/schema-tools (tools/schema-tools/README.md). All paths are relative to the repository root and use forward slashes.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "schemas": { "type": "string", "description": "Directory that contains the *.schema.json files, their examples/ and data files." },
+    "options": {
+      "type": "object",
+      "description": "Per-schema options, keyed by schema name (the file name without .schema.json). Schemas not listed use the defaults: root type generated and named by the schema title, every $defs entry generated.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "root": { "type": "boolean", "default": true, "description": "false: generate only the $defs entries, no root type (used for common)." },
+          "rootName": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "description": "Root type name instead of the title." },
+          "skip": { "type": "boolean", "default": false, "description": "true: generate nothing from this schema (other schemas must not reference it)." }
+        },
+        "additionalProperties": false
+      }
+    },
+    "typeNames": {
+      "type": "object",
+      "description": "Renames applied to generated type names (title or derived name -> new name), the escape hatch for a name that collides in a target language.",
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+      "additionalProperties": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" }
+    },
+    "targets": {
+      "type": "object",
+      "properties": {
+        "typescript": {
+          "type": "object",
+          "properties": {
+            "outDir": { "type": "string" },
+            "indexFile": { "type": "string", "description": "Generated barrel module that re-exports every generated module." }
+          },
+          "required": ["outDir"],
+          "additionalProperties": false
+        },
+        "kotlin": {
+          "type": "object",
+          "properties": {
+            "outDir": { "type": "string" },
+            "package": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$" }
+          },
+          "required": ["outDir", "package"],
+          "additionalProperties": false
+        },
+        "swift": {
+          "type": "object",
+          "properties": {
+            "outDir": { "type": "string" },
+            "namespace": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "description": "Optional caseless enum that nests every generated type (used for the fixtures, which share a module with the real types)." }
+          },
+          "required": ["outDir"],
+          "additionalProperties": false
+        },
+        "cpp": {
+          "type": "object",
+          "properties": {
+            "outDir": { "type": "string" },
+            "namespace": { "type": "string", "pattern": "^[a-z_][a-z0-9_]*(::[a-z_][a-z0-9_]*)*$" },
+            "includePrefix": { "type": "string", "description": "Path of outDir as written in #include directives." }
+          },
+          "required": ["outDir", "namespace", "includePrefix"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["schemas", "targets"],
+  "additionalProperties": false
+}

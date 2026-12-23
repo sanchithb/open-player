@@ -1,0 +1,132 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "kr-broadcast",
+  "version": "2026.1",
+  "title": "South Korea — Broadcasting Act, IPTV Act and KMCC rating display rules (broadcasters and IPTV operators)",
+  "binds": ["broadcaster", "dpo", "stb"],
+  "platforms": ["linux", "rdk", "androidtv", "tizen", "webos"],
+  "preset": {
+    "overlays": {
+      "ratingCard": {
+        "enabled": true,
+        "style": "kr-circle",
+        "durationSec": 30,
+        "position": "top-right",
+        "repeatEveryMin": 10,
+        "afterAdBreak": true,
+        "continuousRatings": ["19"],
+        "sizeDiagonalFraction": 0.05
+      },
+      "emergency": { "enabled": true, "audioTone": true }
+    },
+    "parental": { "ratingSystem": "kr-kmcc", "ratingCards": true },
+    "accessibility": { "signLanguage": { "enabled": true } },
+    "privacy": { "kidsAgeThreshold": 14 }
+  },
+  "locks": ["/overlays/ratingCard", "/parental/ratingCards", "/overlays/emergency/enabled", "/accessibility/signLanguage/enabled"],
+  "guards": [
+    {
+      "id": "rating-card-enabled",
+      "target": "config",
+      "message": "Rating symbols are displayed (Broadcasting Act art. 33; IPTV Act art. 21)",
+      "rule": {
+        "and": [
+          { "eq": [{ "ptr": "/overlays/ratingCard/enabled" }, true] },
+          { "eq": [{ "ptr": "/parental/ratingCards" }, true] }
+        ]
+      }
+    },
+    {
+      "id": "rating-card-style",
+      "target": "config",
+      "message": "White-bordered yellow circle with a black numeral (rating display rules art. 5)",
+      "rule": { "eq": [{ "ptr": "/overlays/ratingCard/style" }, "kr-circle"] }
+    },
+    {
+      "id": "rating-card-corner",
+      "target": "config",
+      "message": "The symbol is shown in an upper corner",
+      "rule": { "in": [{ "ptr": "/overlays/ratingCard/position" }, ["top-left", "top-right"]] }
+    },
+    {
+      "id": "rating-card-duration",
+      "target": "config",
+      "message": "The symbol is shown for at least 30 s",
+      "rule": { "gte": [{ "ptr": "/overlays/ratingCard/durationSec" }, 30] }
+    },
+    {
+      "id": "rating-card-repeat",
+      "target": "config",
+      "message": "The symbol is repeated at least every 10 minutes",
+      "rule": {
+        "and": [
+          { "gte": [{ "ptr": "/overlays/ratingCard/repeatEveryMin" }, 1] },
+          { "lte": [{ "ptr": "/overlays/ratingCard/repeatEveryMin" }, 10] }
+        ]
+      }
+    },
+    {
+      "id": "rating-card-after-ads",
+      "target": "config",
+      "message": "The symbol is shown again after a mid-programme ad break",
+      "rule": { "eq": [{ "ptr": "/overlays/ratingCard/afterAdBreak" }, true] }
+    },
+    {
+      "id": "rating-card-19-continuous",
+      "target": "config",
+      "message": "19+ programmes show the symbol continuously",
+      "rule": { "contains": [{ "ptr": "/overlays/ratingCard/continuousRatings" }, "19"] }
+    },
+    {
+      "id": "rating-card-size",
+      "target": "config",
+      "message": "The symbol is at least 1/20 of the screen diagonal",
+      "rule": { "gte": [{ "ptr": "/overlays/ratingCard/sizeDiagonalFraction" }, 0.05] }
+    },
+    {
+      "id": "emergency-enabled",
+      "target": "config",
+      "message": "Disaster information is displayed immediately (Framework Act on Disaster Management art. 40)",
+      "rule": { "eq": [{ "ptr": "/overlays/emergency/enabled" }, true] }
+    },
+    {
+      "id": "smart-ksl",
+      "target": "config",
+      "message": "Smart sign-language broadcasting: the KSL window can be resized, moved and removed (§S15.5)",
+      "rule": { "eq": [{ "ptr": "/accessibility/signLanguage/enabled" }, true] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/kr-broadcast/*"],
+  "evidence": ["screenshots", "config-dump", "a11y-usage-report", "conformance-report"],
+  "notes": [
+    "Regulator: Korea Media and Communications Commission (KMCC, since 1 Oct 2025). No regulatory fingerprinting mandate was found.",
+    "Rating system kr-kmcc is defined by this profile: values ALL, 7, 12, 15 and 19 (Source.rating.value); ALL shows no symbol. Linear broadcasters burn the symbol into the picture; the player draws it for VOD, catch-up and platform-inserted overlays.",
+    "Disability broadcasting (art. 69; KMCC notice 2026-19): CC/AD/KSL quotas bind broadcasters; captions offer position and line spacing (accessibility.captions.style).",
+    "Disaster broadcasting: disaster captions never overlap other captions (captions move clear of the emergency banner, §S7.10); English captions and the KSL window come from the operator's alert.",
+    "Guardian consent under 14 (PIPA): the preset sets privacy.kidsAgeThreshold 14. Viewing data is protected under IPTV Act art. 16 (§S17).",
+    "CAS: exchangeable and downloadable CAS clients (TTA XCAS TTAK.KO-07.0079, DCAS) integrate through the CAS bridge (§S6.10). Quotas, the 2026 amendment's effective date and the disaster-caption notice are re-checked in G4.1."
+  ]
+}

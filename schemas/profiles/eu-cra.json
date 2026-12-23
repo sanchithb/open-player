@@ -1,0 +1,92 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "eu-cra",
+  "version": "2026.1",
+  "title": "European Union — Cyber Resilience Act (Regulation (EU) 2024/2847)",
+  "binds": ["app", "stb"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": {
+    "remote": { "signature": { "required": true } },
+    "commands": { "requireSignature": true },
+    "overlays": { "inband": { "requireSignature": true } }
+  },
+  "locks": ["/remote/signature/required", "/commands/requireSignature", "/overlays/inband/requireSignature"],
+  "guards": [
+    {
+      "id": "signed-remote-config",
+      "target": "config",
+      "message": "Secure by default: remote configuration is accepted only when signed (Annex I)",
+      "rule": { "eq": [{ "ptr": "/remote/signature/required" }, true] }
+    },
+    {
+      "id": "signed-commands",
+      "target": "config",
+      "message": "Secure by default: commands are accepted only when signed (Annex I)",
+      "rule": { "eq": [{ "ptr": "/commands/requireSignature" }, true] }
+    },
+    {
+      "id": "signed-inband-overlays",
+      "target": "config",
+      "message": "Secure by default: in-band overlays are accepted only when signed (Annex I)",
+      "rule": { "eq": [{ "ptr": "/overlays/inband/requireSignature" }, true] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/eu-cra/*"],
+  "evidence": ["sbom", "vex", "conformance-report"],
+  "notes": [
+    "The OpenPlayer project acts as an open-source software steward; integrators that place products on the EU market are manufacturers and use the SBOMs, VEX statements and LTS periods (§S16.9, §S20) for their duties.",
+    "Vulnerability reporting applies from 11 Sep 2026 and the main obligations from 11 Dec 2027."
+  ]
+}

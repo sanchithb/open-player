@@ -1,0 +1,70 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.layout.grid-and-fallback.001",
+  "title": "grid picks floor(rand()·n) among valid cells; random falls back to a 4 × 4 grid after 32 rejected attempts",
+  "spec": ["S7.8"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["seededRandom", "fixedTextMetrics", "overlayRects", "virtualClock"],
+  "seed": 42,
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "protectedRegions": [{ "x": 0, "y": 0, "w": 1, "h": 0.8138 }, { "x": 0, "y": 0.8612, "w": 1, "h": 0.1388 }] }
+  },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "osd-grid",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "GRID-ABCDEFG" },
+          "layout": { "anchor": "video", "safeArea": "graphics", "mode": "grid", "grid": { "cols": 4, "rows": 4 } }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "osd-random",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "RAND-ABCDEFG" },
+          "layout": { "anchor": "video", "safeArea": "graphics", "mode": "random" }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "rects": {
+      "items": [
+        { "id": "osd-grid", "x": 0.54545, "y": 0.8143, "w": 0.1341, "h": 0.0464 },
+        { "id": "osd-random", "x": 0.54545, "y": 0.8143, "w": 0.1341, "h": 0.0464 }
+      ]
+    },
+    "errors": []
+  },
+  "notes": [
+    "Protected regions leave only the band y ∈ [878.904, 930.096] px (0.8138 × 1080 and 0.8612 × 1080) free.",
+    "Box with fixed text metrics (§S19.2) at R.h = 1080 before the shrink: font 3.2 % × 1080 = 34.56 px; 12 code points × 0.6 × 34.56 = 248.832 px; line 1.2 × 34.56 = 41.472 px; padding 0.4 % × 1080 = 4.32 px on each side → box 257.472 × 50.112 px.",
+    "Grid 4 × 4 inside R = (96, 54, 1728, 972): cells 432 × 243 px, rows start at y = 54, 297, 540, 783. A box centred in a row-3 cell spans y = 783 + (243 − 50.112) / 2 = 879.444 … 929.556, inside the band; rows 0–2 intersect A. Valid cells: 12, 13, 14, 15 (row-major), n = 4.",
+    "osd-grid: one draw, #1 = 0.6606156826019287 → index floor(0.6606156826019287 × 4) = 2 → cell 14 → x = 96 + 2 × 432 + (432 − 257.472) / 2 = 1047.264 → 0.54545; y = 879.444 → 0.8143.",
+    "osd-random: 32 attempts use draws #2 … #65; every y = 54 + rand() × 921.888 falls outside [878.904, 879.984] (the only tops that fit the band), so all are rejected (checked against the generator; the closest tops are listed by conformance/scripts/derive.mjs).",
+    "gridFallback(4, 4): the same 4 valid cells; draw #66 = 0.605923593044281 → index 2 → cell 14 again → same rectangle as osd-grid (overlays of one layer may overlap)."
+  ]
+}

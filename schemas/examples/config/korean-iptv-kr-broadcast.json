@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "app": { "id": "kr.example.iptv", "name": "Example IPTV Korea", "version": "5.0.2", "tenantId": "example-kr" },
+  "identity": { "deviceId": { "source": "platform" }, "hash": "server" },
+  "playback": { "preferredAudioLanguages": ["ko"], "preferredTextLanguages": ["ko", "en"], "textTrackDefault": "on" },
+  "drm": { "preferred": { "default": ["playready", "widevine"] },
+           "keySystems": { "playready": { "licenseUrl": "https://license.example.co.kr/playready", "robustness": ["3000"] } },
+           "casBridge": { "enabled": true, "vendor": "custom", "options": { "standard": "XCAS" } } },
+  "parental": { "enabled": true, "maxAllowedRating": "15", "pin": { "verifyUrl": "https://api.example.co.kr/v1/pin/verify" } },
+  "accessibility": { "captions": { "style": { "position": "bottom", "lineSpacing": 1.3, "fontSize": "125%" } } },
+  "commands": { "enabled": true,
+                "transports": [{ "type": "websocket", "url": "wss://cmd.example.co.kr/v1/connect", "headers": { "Authorization": "Bearer ${token:cmd}" } }],
+                "ackUrl": "https://cmd.example.co.kr/v1/acks" },
+  "ui": { "i18n": { "locale": "ko" }, "tv": { "focusStyle": "both", "markerKeys": { "next": "green", "previous": "red" } } },
+  "compliance": { "profiles": ["kr-broadcast"], "strict": true }
+}

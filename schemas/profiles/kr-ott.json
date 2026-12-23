@@ -1,0 +1,105 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "kr-ott",
+  "version": "2026.1",
+  "title": "South Korea — Film and Video Products Act art. 50-2 (OTT self-rating) and accessibility duties of OTT services",
+  "binds": ["publisher"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": {
+    "overlays": {
+      "ratingCard": {
+        "enabled": true,
+        "style": "kr-circle",
+        "durationSec": 30,
+        "position": "top-right",
+        "repeatEveryMin": 10,
+        "afterAdBreak": true,
+        "continuousRatings": ["19"],
+        "sizeDiagonalFraction": 0.05
+      }
+    },
+    "parental": { "ratingSystem": "kr-kmcc", "ratingCards": true, "ageVerification": "host" },
+    "accessibility": { "signLanguage": { "enabled": true } },
+    "privacy": { "kidsAgeThreshold": 14 }
+  },
+  "locks": ["/overlays/ratingCard/enabled", "/parental/ratingCards", "/parental/ageVerification"],
+  "guards": [
+    {
+      "id": "rating-card-enabled",
+      "target": "config",
+      "message": "Self-rated content shows its rating",
+      "rule": {
+        "and": [
+          { "eq": [{ "ptr": "/overlays/ratingCard/enabled" }, true] },
+          { "eq": [{ "ptr": "/parental/ratingCards" }, true] }
+        ]
+      }
+    },
+    {
+      "id": "age-verification",
+      "target": "config",
+      "message": "19+ content needs an identity and age check by the host",
+      "rule": { "eq": [{ "ptr": "/parental/ageVerification" }, "host"] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/kr-ott/*"],
+  "evidence": ["screenshots", "config-dump", "conformance-report"],
+  "notes": [
+    "Designated OTT operators rate their own content (since 2023); the rating arrives in Source.rating (system kr-kmcc, values ALL, 7, 12, 15, 19).",
+    "Display rules for OTT self-rating are an open question (R4); until G4.1 pins them, the preset reuses the broadcast symbol rules of kr-broadcast without guarding the details.",
+    "OTT services have an accessibility effort duty from 2026 (CC, AD, smart KSL); KWCAG 2.2 and the mobile app guideline 2.0 apply to public bodies (§S15.8).",
+    "Guardian consent under 14 (PIPA): the preset sets privacy.kidsAgeThreshold 14."
+  ]
+}

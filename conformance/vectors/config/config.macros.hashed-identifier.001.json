@@ -1,0 +1,45 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.hashed-identifier.001",
+  "title": "Identifier macros are allowed in a URL when hashed with |sha256",
+  "spec": ["S4.5"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["netMock", "virtualClock"],
+  "clock": "virtual",
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "host": {
+    "userId": "user-42",
+    "subscriberId": "SUB-9001",
+    "groups": ["plan:premium", "lco:LCO-4411"],
+    "attributes": { "plan": "premium" },
+    "geo": { "country": "IN", "region": "IN-KA" }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": {
+      "url": "https://config.example.com/v1/u/${user.id|sha256}.json?d=${device.id|sha256}&s=${user.subscriberId|sha256|upper}",
+      "signature": { "required": false }
+    }
+  },
+  "steps": [
+    {
+      "mock": [{ "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }]
+    },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "GET",
+        "count": 1,
+        "url": "https://config.example.com/v1/u/6d894aa3ee802549d7f340e7c1cf0d1c1cb14cd84f768d92ffaa6785337c4997.json?d=852af8da03076372f42f46defd45d7e762c60c0eacdaaf9d138dd13791860c22&s=7E714039534EA78E70CC6CCA7A4B30B850A5F3FD197BA6843167B3C3FB867A4D"
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S4.5/§S17.5: user.id, device.id and user.subscriberId may appear in a URL only followed by |sha256; the hex digests are SHA-256 of user-42, conformance-device-0001 (harness.deviceId) and SUB-9001."
+  ]
+}

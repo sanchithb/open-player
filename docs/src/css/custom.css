@@ -1,0 +1,65 @@
+/*
+ * OpenPlayer site styles. Kept minimal: Infima defaults plus readability tweaks for the
+ * specification's wide tables and long code blocks.
+ */
+
+:root {
+  --ifm-color-primary: #2f6fde;
+  --ifm-color-primary-dark: #2462ce;
+  --ifm-color-primary-darker: #225cc2;
+  --ifm-color-primary-darkest: #1c4ca0;
+  --ifm-color-primary-light: #4a82e2;
+  --ifm-color-primary-lighter: #578be4;
+  --ifm-color-primary-lightest: #7ea6ea;
+  --ifm-code-font-size: 92%;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #6f9bff;
+  --ifm-color-primary-dark: #4f84ff;
+  --ifm-color-primary-darker: #3f79ff;
+  --ifm-color-primary-darkest: #0f58ff;
+  --ifm-color-primary-light: #8fb2ff;
+  --ifm-color-primary-lighter: #9fbdff;
+  --ifm-color-primary-lightest: #cfdeff;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+}
+
+/* Specification tables are wide: keep them scrollable and compact, and align cells to the top. */
+.markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: 0.9rem;
+}
+
+.markdown table td,
+.markdown table th {
+  vertical-align: top;
+}
+
+/* Code inside table cells should wrap rather than force horizontal scrolling. */
+.markdown table code {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Home page. */
+.op-hero {
+  padding: 4rem 0 2rem;
+  text-align: center;
+}
+
+.op-hero__status {
+  max-width: 46rem;
+  margin: 1rem auto 0;
+}
+
+.op-sections {
+  padding: 2rem 0 4rem;
+}
+
+.op-card {
+  height: 100%;
+}

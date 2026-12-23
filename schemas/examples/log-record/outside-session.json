@@ -1,0 +1,10 @@
+{
+  "ts": "2026-12-18T09:58:59.000Z",
+  "mono_ms": 751345,
+  "level": "debug",
+  "cat": "config",
+  "msg": "Remote config not modified (304)",
+  "data": { "etag": "\"5f2a\"", "url": "https://config.example.com/v1/player/tizen/4.2.0.json" },
+  "session_id": null,
+  "seq": 12
+}

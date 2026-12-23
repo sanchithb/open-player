@@ -1,0 +1,57 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.identifier-in-url-7004.001",
+  "title": "Identifier macros in any part of a URL raise 7004 and the request is not sent: a warning for remote config, fatal for a license",
+  "spec": ["S4.5", "S6.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "netMock", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001", "engine": "scripted" },
+  "host": { "userId": "user-42", "subscriberId": "SUB-9001", "attributes": { "campaign": "Diwali Sale/2026 & more" } },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": { "url": "https://config.example.com/v1/u?user=${user.id}" },
+    "drm": {
+      "preferred": { "default": ["widevine"] },
+      "keySystems": {
+        "widevine": { "licenseUrl": "https://license.example.com/wv/${user.subscriberId|anonymous}/license", "headers": {} }
+      }
+    }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": { "method": "POST", "urlPattern": "^https://license\\.example\\.com/" },
+          "respond": { "status": 200, "bodyBase64": "AQID" }
+        },
+        { "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }
+      ]
+    },
+    { "call": "load", "await": false, "saveAs": "load1" },
+    {
+      "emit": { "type": "drm", "kind": "challenge", "keySystem": "widevine", "challengeBase64": "Q0hBTExFTkdFLTE=" },
+      "comment": "during loading the CDM asks for a license: the player builds the request from drm.keySystems.widevine (§S6.4)"
+    }
+  ],
+  "expect": {
+    "requests": [{ "urlPattern": "^https://(config|license)\\.example\\.com/", "absent": true }],
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "warning", "match": { "code": 7004, "severity": "warning" } },
+        { "type": "error", "match": { "code": 7004, "severity": "fatal" } }
+      ]
+    },
+    "results": [{ "pointer": "/load1/error/code", "match": 7004 }],
+    "state": { "state": "error" },
+    "errors": [7004, 7004]
+  },
+  "notes": [
+    "§S4.5: user.id, user.profileId, user.subscriberId, user.householdId, device.id and session.id must not appear in any part of a URL (path, query or fragment) unless followed by |sha256; at runtime such a URL raises 7004 and the request is not sent. A fallback does not help (${user.subscriberId|anonymous}).",
+    "remote.url (query) → warning 7004 at create(); license URL (path) → 7004 fatal because the license is needed for playback (catalogue escalation), so load() rejects with it and the state is error."
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../tools/schema-tools/codegen.manifest.schema.json",
+  "$comment": "Code generation (G0.7) from the schemas in this directory. Every schema produces a root type named by its title and one type per $defs entry, unless an entry in options says otherwise. Regenerate with: node tools/schema-tools/src/cli.mjs generate (format: tools/schema-tools/README.md).",
+  "schemas": "schemas",
+  "options": {
+    "common": { "root": false }
+  },
+  "typeNames": {},
+  "targets": {
+    "typescript": {
+      "outDir": "packages/js/schemas/src/generated",
+      "indexFile": "packages/js/schemas/src/index.ts"
+    },
+    "kotlin": {
+      "outDir": "packages/android/schema/src/main/kotlin/dev/openplayer/schema/generated",
+      "package": "dev.openplayer.schema.generated"
+    },
+    "swift": {
+      "outDir": "packages/apple/Sources/OpenPlayerSchema/Generated"
+    },
+    "cpp": {
+      "outDir": "packages/cpp/schema/include/openplayer/schema/generated",
+      "namespace": "openplayer::schema",
+      "includePrefix": "openplayer/schema/generated"
+    }
+  }
+}

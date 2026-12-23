@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/registry/v1.json",
+  "title": "Registry",
+  "description": "FIXTURE modelled on the data-file schemas (error catalogue, DRM key systems): a document with $schema, a catalogue array and a map keyed by enum-like strings. Its normative instance is data/registry.json.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "$ref": "#/$defs/SemVer" },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/RegistryEntry" }, "minItems": 1 },
+    "aliases": {
+      "type": "object",
+      "description": "Map whose values are arrays of objects.",
+      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/Alias" } }
+    }
+  },
+  "required": ["$schema", "version", "entries"],
+  "additionalProperties": false,
+  "$defs": {
+    "SemVer": {
+      "title": "SemVer",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "RegistryEntry": {
+      "title": "RegistryEntry",
+      "type": "object",
+      "properties": {
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" },
+        "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+        "category": { "type": "string", "enum": ["network", "drm", "config", "api"] },
+        "fatal": { "type": "boolean" },
+        "retry": {
+          "description": "false, or a retry policy.",
+          "oneOf": [
+            { "const": false },
+            {
+              "type": "object",
+              "properties": {
+                "maxAttempts": { "type": "integer", "minimum": 1 },
+                "delayMs": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+              },
+              "required": ["maxAttempts"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "message": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LocalizedText" },
+        "platforms": {
+          "type": "object",
+          "description": "Platform ID to native error names.",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+        "retired": { "type": "boolean", "default": false }
+      },
+      "required": ["code", "name", "category", "fatal"],
+      "additionalProperties": false
+    },
+    "Alias": {
+      "title": "Alias",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "since": { "$ref": "#/$defs/SemVer" }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    }
+  }
+}

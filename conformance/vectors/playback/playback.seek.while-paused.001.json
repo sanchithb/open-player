@@ -1,0 +1,68 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.seek.while-paused.001",
+  "title": "Seek while paused: seeking, seeked with latency, back to paused (pause intent)",
+  "spec": ["S3", "S10.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "call": "play", "await": false, "saveAs": "play1" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ]
+    },
+    {
+      "emit": { "type": "firstframe" },
+      "comment": "t = 0: startup ends, the player is playing (the stall watchdog is armed from here)"
+    },
+    { "waitFor": { "call": "play1" } },
+    { "emit": { "type": "timeupdate", "position": 10 } },
+    { "call": "pause" },
+    { "call": "seek", "args": [120], "await": false, "saveAs": "seek1" },
+    { "advanceMs": 80 },
+    { "emit": { "type": "seeked", "position": 120 } },
+    { "waitFor": { "call": "seek1" } }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "exact",
+        "types": ["seeking", "seeked"],
+        "items": [
+          { "type": "seeking", "match": { "from": 10, "to": 120, "method": "api" } },
+          { "type": "seeked", "match": { "position": 120, "latencyMs": 80 } }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [
+          { "type": "statechange", "match": { "from": "playing", "to": "paused" } },
+          { "type": "statechange", "match": { "from": "paused", "to": "seeking" } },
+          { "type": "statechange", "match": { "from": "seeking", "to": "paused" } }
+        ],
+        "absent": [{ "type": "statechange", "match": { "from": "seeking", "to": "playing" } }]
+      }
+    ],
+    "results": [{ "pointer": "/seek1/status", "match": "fulfilled" }],
+    "state": { "state": "paused", "position": 120 },
+    "errors": []
+  },
+  "notes": [
+    "§S3: paused → seeking on seek(); seeking → paused on seeked with pause intent.",
+    "§S10.4 seek latency = mono(seeked) − mono(seek start) = 80 ms, measured the same way for seeks while paused."
+  ]
+}

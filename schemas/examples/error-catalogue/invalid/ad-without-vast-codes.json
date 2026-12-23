@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openplayer.dev/schemas/error-catalogue/v1.json",
+  "specVersion": "1.0",
+  "errors": [
+    {
+      "code": 5001,
+      "name": "AD_REQUEST_FAILED",
+      "category": "ads",
+      "severity": "recoverable",
+      "severities": ["recoverable"],
+      "specSeverity": "never fatal to content",
+      "raisedWhen": "An ad request (VMAP, VAST or wrapper URI) failed or timed out: ads.vast.requestTimeoutMs per request, totalTimeoutMs per chain (§S9.2).",
+      "recovery": "The ad, then its break, is skipped and the content continues; the vastCode is fired to the ad's Error URLs (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "spec": ["S13.3", "S9.2"],
+      "since": "1.0"
+    }
+  ]
+}

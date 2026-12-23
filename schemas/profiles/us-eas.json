@@ -1,0 +1,78 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "us-eas",
+  "version": "2026.1",
+  "title": "United States — Emergency Alert System for MVPDs (47 CFR §11.51)",
+  "binds": ["dpo", "stb"],
+  "platforms": ["linux", "rdk", "androidtv", "fireos", "tizen", "webos", "roku", "tvos"],
+  "preset": {
+    "overlays": { "emergency": { "enabled": true, "audioTone": true }, "announce": "emergency" },
+    "commands": { "enabled": true }
+  },
+  "locks": ["/overlays/emergency/enabled", "/overlays/emergency/audioTone", "/overlays/announce", "/commands/enabled"],
+  "guards": [
+    {
+      "id": "emergency-enabled",
+      "target": "config",
+      "message": "EAS alerts are displayed (§11.51)",
+      "rule": { "eq": [{ "ptr": "/overlays/emergency/enabled" }, true] }
+    },
+    {
+      "id": "emergency-tone",
+      "target": "config",
+      "message": "EAS alerts play their attention tone",
+      "rule": { "eq": [{ "ptr": "/overlays/emergency/audioTone" }, true] }
+    },
+    {
+      "id": "emergency-announced",
+      "target": "config",
+      "message": "Alerts are announced to screen-reader users",
+      "rule": { "in": [{ "ptr": "/overlays/announce" }, ["emergency", "all"]] }
+    },
+    {
+      "id": "command-channel",
+      "target": "config",
+      "message": "The command channel that relays CAP alerts is enabled and has a transport",
+      "rule": {
+        "and": [
+          { "eq": [{ "ptr": "/commands/enabled" }, true] },
+          { "gte": [{ "count": [{ "ptr": "/commands/transports" }] }, 1] }
+        ]
+      }
+    },
+    {
+      "id": "emergency-command-allowed",
+      "target": "config",
+      "message": "emergency.alert is listed in commands.allowedTypes",
+      "rule": { "contains": [{ "ptr": "/commands/allowedTypes" }, "emergency.alert"] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/us-eas/*"],
+  "evidence": ["proofs", "audit-log", "conformance-report"],
+  "notes": [
+    "CAP messages from the operator's EAS equipment are relayed to the command channel by BE-2 as emergency.alert (crawl, tone, optional force-tune with tuneTo, which needs a key authorised for that privileged type, §S12.2)."
+  ]
+}

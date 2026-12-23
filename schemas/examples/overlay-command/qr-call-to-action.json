@@ -1,0 +1,14 @@
+{
+  "id": "qr-upgrade-ipl",
+  "kind": "qr",
+  "scope": "content",
+  "timing": { "start": "event:ad-break-end", "durationMs": 20000 },
+  "content": {
+    "text": "Scan to upgrade to HD",
+    "lang": "en",
+    "qr": { "data": "https://example.com/upgrade?src=tv-qr&ch=${content.channelId}", "ecc": "m", "size": "14%", "quietZone": 4, "colors": null }
+  },
+  "style": { "font": { "size": "2.4%" }, "color": "#FFFFFF", "background": { "color": "#000000", "opacity": 0.6, "padding": "0.6%", "radius": 8 } },
+  "layout": { "anchor": "video", "mode": "preset", "preset": "bottom-right" },
+  "behavior": { "priority": 45, "dismissible": true }
+}

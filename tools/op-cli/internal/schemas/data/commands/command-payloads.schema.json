@@ -1,0 +1,959 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/command-payloads/v1.json",
+  "title": "CommandPayloads",
+  "description": "Payload types of the built-in command catalogue (§S12.3). The root object has one optional property per command type so that every payload gets a generated type; command-envelope validates CommandEnvelope.payload against the entry for its type. It is not sent on the wire. Vendor types x-<vendor>.<name> have free-form payloads and are not listed.",
+  "x-spec": "S12.3",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "overlay.show": {
+      "$ref": "https://openplayer.dev/schemas/overlay-command/v1.json",
+      "description": "Show an EMM-class overlay: the payload is an overlay command (§S7.3). Acks: displayed when the first instance shows, completed when the last instance ends or a forced message is acknowledged."
+    },
+    "overlay.update": {
+      "$ref": "#/$defs/OverlayUpdatePayload",
+      "description": "Change an overlay shown earlier by the same issuer (§S7.5)."
+    },
+    "overlay.hide": {
+      "$ref": "#/$defs/OverlayHidePayload",
+      "description": "Hide an overlay shown earlier by the same issuer (§S7.5)."
+    },
+    "overlay.clear": {
+      "$ref": "#/$defs/OverlayClearPayload",
+      "description": "Hide every overlay of the issuer that matches a filter (§S7.5)."
+    },
+    "message.mail": {
+      "$ref": "#/$defs/MessageMailPayload",
+      "description": "Store a message in the inbox (§S12.3)."
+    },
+    "message.forced": {
+      "$ref": "#/$defs/MessageForcedPayload",
+      "description": "Shorthand for a forced-message overlay (§S12.3)."
+    },
+    "emergency.alert": {
+      "$ref": "#/$defs/EmergencyAlertPayload",
+      "description": "Emergency alert banner with optional tone and force-tune (§S12.3)."
+    },
+    "player.stop": {
+      "$ref": "#/$defs/PlayerStopPayload",
+      "description": "Stop playback with a message (§S12.3)."
+    },
+    "player.reload": {
+      "$ref": "#/$defs/PlayerReloadPayload",
+      "description": "Reload the current source (§S12.3)."
+    },
+    "player.tune": {
+      "$ref": "#/$defs/PlayerTunePayload",
+      "description": "Force-tune to a channel or stream (§S12.3)."
+    },
+    "device.block": {
+      "$ref": "#/$defs/DeviceBlockPayload",
+      "description": "Blacklist the device (§S12.3)."
+    },
+    "device.unblock": {
+      "$ref": "#/$defs/DeviceUnblockPayload",
+      "description": "Lift a device block (§S12.3)."
+    },
+    "config.refresh": {
+      "$ref": "#/$defs/ConfigRefreshPayload",
+      "description": "Fetch the remote configuration now (§S4.3)."
+    },
+    "config.patch": {
+      "$ref": "#/$defs/ConfigPatchPayload",
+      "description": "Apply a temporary signed configuration patch (§S12.3)."
+    },
+    "logs.upload": {
+      "$ref": "#/$defs/LogsUploadPayload",
+      "description": "Upload logs and a diagnostics snapshot (§S11)."
+    },
+    "diagnostics.set": {
+      "$ref": "#/$defs/DiagnosticsSetPayload",
+      "description": "Raise diagnostics for a limited time (§S11)."
+    },
+    "markers.add": {
+      "$ref": "#/$defs/MarkersAddPayload",
+      "description": "Add live timeline markers (§S8.2)."
+    },
+    "markers.update": {
+      "$ref": "#/$defs/MarkersUpdatePayload",
+      "description": "Replace timeline markers by id (§S8.2)."
+    },
+    "markers.remove": {
+      "$ref": "#/$defs/MarkersRemovePayload",
+      "description": "Remove timeline markers by id (§S8.2)."
+    },
+    "markers.clear": {
+      "$ref": "#/$defs/MarkersClearPayload",
+      "description": "Remove every command-delivered marker of a content or channel (§S8.2)."
+    },
+    "analytics.flush": {
+      "$ref": "#/$defs/AnalyticsFlushPayload",
+      "description": "Flush every analytics queue now (§S10.7)."
+    },
+    "analytics.set": {
+      "$ref": "#/$defs/AnalyticsSetPayload",
+      "description": "Adjust analytics sampling (§S10.9)."
+    },
+    "ads.break": {
+      "$ref": "#/$defs/AdsBreakPayload",
+      "description": "Trigger a live client-side ad break (§S9.2)."
+    },
+    "parental.update": {
+      "$ref": "#/$defs/ParentalUpdatePayload",
+      "description": "Update the parental policy (§S18)."
+    },
+    "ping": {
+      "$ref": "#/$defs/PingPayload",
+      "description": "Connectivity check; only acknowledged (§S12.3)."
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "OverlayUpdatePayload": {
+      "title": "OverlayUpdatePayload",
+      "description": "overlay.update (§S12.3): patch is an RFC 7396 JSON merge patch applied to the stored overlay command with this id that the same issuer delivered over the command channel. The result must validate as an overlay command and keeps id and kind; running instances re-render with the new content, style, layout, motion and behaviour without restarting their duration, and timing changes apply to instances that have not started. Failures are acked failed with reason overlay-not-found or overlay-invalid (6004).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+          "description": "id of the overlay to change (§S12.3)."
+        },
+        "patch": {
+          "description": "RFC 7396 merge patch over the overlay command; it may not contain id or kind. Validated only after merging (§S12.3).",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "not": {
+              "enum": [
+                "id",
+                "kind"
+              ]
+            }
+          },
+          "x-codegen": "json"
+        }
+      },
+      "required": [
+        "id",
+        "patch"
+      ],
+      "additionalProperties": false
+    },
+    "OverlayHidePayload": {
+      "title": "OverlayHidePayload",
+      "description": "overlay.hide (§S12.3): ends the running instance and cancels the remaining and persisted instances of the overlay with this id that the same issuer delivered over the command channel. An unknown id is acked failed with reason overlay-not-found.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+          "description": "id of the overlay to hide (§S12.3)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "OverlayClearPayload": {
+      "title": "OverlayClearPayload",
+      "description": "overlay.clear (§S12.3): hides and cancels every overlay that the same issuer delivered over the command channel and that matches both filters; with no filter, all of them. Overlays from in-band carriage, the API, the license piggyback, the local schedule and CAS bridges are not affected.",
+      "type": "object",
+      "properties": {
+        "layer": {
+          "$ref": "https://openplayer.dev/schemas/overlay-command/v1.json#/$defs/OverlayLayer",
+          "description": "Only overlays in this layer (§S12.3)."
+        },
+        "kind": {
+          "$ref": "https://openplayer.dev/schemas/overlay-command/v1.json#/$defs/OverlayKind",
+          "description": "Only overlays of this kind (§S12.3)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "MessageMailPayload": {
+      "title": "MessageMailPayload",
+      "description": "message.mail (§S12.3): stores a message in the inbox (encrypted at rest, §S16.5), shows the unread badge and a kind mail notification, and exposes it through commands.getInbox(), markRead() and deleteMessage(). A message with the id of a stored one from the same issuer replaces it; expired messages are deleted. Acks: executed when stored, displayed when the viewer opens it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+          "description": "Message identifier, unique per issuer (§S12.3)."
+        },
+        "subject": {
+          "description": "Subject line shown in the inbox list; plain text, never markup (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "body": {
+          "description": "Message text; plain text with line breaks, never markup (§S16.10).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "lang": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+          "description": "Language of subject and body; absent: the UI locale (§S12.3)."
+        },
+        "priority": {
+          "description": "Inbox order: higher first, then newest first (§S12.3).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 50
+        },
+        "expiresAt": {
+          "description": "The message is deleted from the inbox at this time; null or absent: kept until deleted (§S12.3).",
+          "anyOf": [
+            {
+              "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "subject",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "MessageForcedPayload": {
+      "title": "MessageForcedPayload",
+      "description": "message.forced (§S12.3): shorthand for the overlay command {id, kind: forced-message, scope: global, timing: {start: now, expiresAt}, content: {text, lang, dir, ackLabel}, behavior: {layer: forced, requireAck: true, modal, pausePlayback, persistAcrossUi: modal = app}}; every other field takes its default. Acks as for overlay.show.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+          "description": "Overlay id; absent: the envelope id (§S12.3)."
+        },
+        "text": {
+          "description": "Message text, at most 512 characters after macro substitution (§S7.4 rule 7).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "x-macros": true
+        },
+        "lang": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+          "description": "Language of the text; absent: the UI locale (§S12.3)."
+        },
+        "dir": {
+          "$ref": "https://openplayer.dev/schemas/overlay-command/v1.json#/$defs/OverlayTextDirection",
+          "default": "auto",
+          "description": "Base text direction (§S12.3)."
+        },
+        "ackLabel": {
+          "description": "Acknowledgement button label; absent: the localised default (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "modal": {
+          "$ref": "https://openplayer.dev/schemas/overlay-command/v1.json#/$defs/OverlayModal",
+          "default": "player",
+          "description": "What the message blocks until acknowledged (§S7.10)."
+        },
+        "pausePlayback": {
+          "description": "Pause playback until the message is acknowledged (§S12.3).",
+          "type": "boolean",
+          "default": false
+        },
+        "expiresAt": {
+          "description": "The message is withdrawn, unacknowledged, at this time (ack expired); null or absent: no expiry (§S12.3).",
+          "anyOf": [
+            {
+              "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "EmergencyAlertPayload": {
+      "title": "EmergencyAlertPayload",
+      "description": "emergency.alert (§S12.3): shows the overlay command {id, kind: emergency, scope: global, timing: {start: now, expiresAt}, content: {text, lang}, behavior: {layer: emergency, priority: 100, preempt: true, persistAcrossContent: true, persistAcrossUi: true}}, styled as a full-width high-contrast banner by the active profile (§S7.10), announced assertively (§S7.14), with the tone and audio below. With tuneTo the command is privileged (§S12.2 step 3) and also force-tunes like player.tune with force true.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+          "description": "Overlay id; absent: the envelope id (§S12.3)."
+        },
+        "text": {
+          "description": "Banner text, at most 512 characters; issuers include every language they must show (e.g. Korean and English, §S18.6).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "x-macros": true
+        },
+        "lang": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+          "description": "Main language of the text; absent: the UI locale (§S12.3)."
+        },
+        "severity": {
+          "$ref": "#/$defs/EmergencySeverity",
+          "description": "Severity of the event (CAP 1.2 severity) (§S12.3)."
+        },
+        "area": {
+          "description": "Affected area as human-readable text (CAP 1.2 areaDesc); recorded with the alert in logs, acks and proofs. Device selection uses the envelope target (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "expiresAt": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "The banner ends at this time (§S7.1: emergency alerts end at expiry)."
+        },
+        "cap": {
+          "description": "The original OASIS CAP 1.2 XML message relayed from the operator's alerting equipment (§S18.9 us-eas); kept with the command record as evidence, never rendered.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        },
+        "audio": {
+          "$ref": "#/$defs/EmergencyAudio",
+          "description": "Attention tone and optional audio message; absent: the tone per overlays.emergency.audioTone, no audio message (§S12.3)."
+        },
+        "tuneTo": {
+          "$ref": "#/$defs/EmergencyTuneTo",
+          "description": "Channel or stream to force-tune to (privileged) (§S12.3)."
+        }
+      },
+      "required": [
+        "text",
+        "severity",
+        "area",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    "EmergencySeverity": {
+      "title": "EmergencySeverity",
+      "description": "Severity of an emergency (OASIS CAP 1.2 <severity>, lower-cased) (§S12.3).",
+      "type": "string",
+      "enum": [
+        "extreme",
+        "severe",
+        "moderate",
+        "minor",
+        "unknown"
+      ],
+      "x-enum-descriptions": {
+        "extreme": "Extraordinary threat to life or property.",
+        "severe": "Significant threat to life or property.",
+        "moderate": "Possible threat to life or property.",
+        "minor": "Minimal to no known threat to life or property.",
+        "unknown": "Severity unknown."
+      }
+    },
+    "EmergencyAudio": {
+      "title": "EmergencyAudio",
+      "description": "Audio of an emergency alert; programme audio is ducked while it plays (§S12.3).",
+      "type": "object",
+      "properties": {
+        "tone": {
+          "description": "Play the attention tone when the banner appears; absent: overlays.emergency.audioTone (§S12.3).",
+          "type": "boolean"
+        },
+        "url": {
+          "description": "Audio message (AAC, MP3 or Opus) played once after the tone (§S12.3).",
+          "type": "string",
+          "pattern": "^(https|bundle)://\\S+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EmergencyTuneTo": {
+      "title": "EmergencyTuneTo",
+      "description": "Force-tune target of an emergency alert: exactly one of channelId and url (§S12.3).",
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "description": "Channel of the current lineup (liveTv) to tune to (§S12.3).",
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "description": "Absolute stream URL loaded as Source {url} (§S2.1).",
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:\\S+$"
+        },
+        "returnAfterSec": {
+          "description": "Return to the previous source after this many seconds; absent: stay until the viewer or a command changes channel after the alert expires (§S12.3).",
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "s"
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "channelId"
+          ]
+        },
+        {
+          "required": [
+            "url"
+          ]
+        }
+      ]
+    },
+    "PlayerStopPayload": {
+      "title": "PlayerStopPayload",
+      "description": "player.stop (§S12.3): stops playback as unload() does (§S3 rule 11) and shows message on the stop screen. Always signed (§S12.2). Ack executed after the stop.",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "Machine-readable reason recorded in acks and logs, e.g. piracy-suspected; never shown (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "message": {
+          "description": "Text shown to the viewer on the stop screen; absent: the localised generic stop message (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lang": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+          "description": "Language of message (§S12.3)."
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "PlayerReloadPayload": {
+      "title": "PlayerReloadPayload",
+      "description": "player.reload (§S12.3): reloads the current source at the current position (live: the live edge), like the automatic retry of §S13.4. Without a loaded source the command is acked failed with reason no-source. Always signed (§S12.2).",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "Machine-readable reason recorded in acks and logs (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "message": {
+          "description": "Text shown while the source reloads (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lang": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+          "description": "Language of message (§S12.3)."
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "PlayerTunePayload": {
+      "title": "PlayerTunePayload",
+      "description": "player.tune (§S12.3): loads a channel of the lineup or a stream URL now (zap method api). Exactly one of channelId and url. Always signed (§S12.2).",
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "description": "Channel of the current lineup (liveTv) to tune to (§S12.3).",
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "description": "Absolute stream URL loaded as Source {url} (§S2.1).",
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:\\S+$"
+        },
+        "force": {
+          "description": "true: the viewer cannot change channel (channel keys, EPG and zap() are ignored) until returnAfterSec elapses or another command tunes; false: the viewer may change channel at any time (§S12.3).",
+          "type": "boolean",
+          "default": false
+        },
+        "returnAfterSec": {
+          "description": "Return to the previous source after this many seconds; absent: stay (§S12.3).",
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "s"
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "channelId"
+          ]
+        },
+        {
+          "required": [
+            "url"
+          ]
+        }
+      ]
+    },
+    "DeviceBlockPayload": {
+      "title": "DeviceBlockPayload",
+      "description": "device.block (§S12.3): stops playback, raises 7012 DEVICE_BLOCKED and shows a persistent blocking screen with message until device.unblock or until; the block survives restarts and, where the platform allows, reinstallation (§S18.1). The command channel and OSD keep working while blocked. Always signed (§S12.2).",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "Machine-readable reason recorded in acks, logs and the device_blocked event (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "message": {
+          "description": "Text of the blocking screen (§S13.5 error.blocked).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lang": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+          "description": "Language of message (§S12.3)."
+        },
+        "until": {
+          "description": "The block lifts by itself at this time; null or absent: until device.unblock (§S12.3).",
+          "anyOf": [
+            {
+              "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "DeviceUnblockPayload": {
+      "title": "DeviceUnblockPayload",
+      "description": "device.unblock (§S12.3): lifts a device block; playback is possible again. Always signed (§S12.2).",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "Machine-readable reason recorded in acks and logs (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "message": {
+          "description": "Optional notice shown once when the block is lifted (§S12.3).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lang": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+          "description": "Language of message (§S12.3)."
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ConfigRefreshPayload": {
+      "title": "ConfigRefreshPayload",
+      "description": "config.refresh (§S12.3): fetches remote.url now with If-None-Match (§S4.3); always an empty object. Always signed (§S12.2).",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "ConfigPatchPayload": {
+      "title": "ConfigPatchPayload",
+      "description": "config.patch (§S12.3): an RFC 7396 merge patch applied on top of the remote-configuration layer (precedence 6, §S4.2) with the lock and guard rules of a signed remote layer, for ttlSec seconds; it survives restarts until it expires, then is removed and the configuration is re-merged. A patch that fails validation or a guard is rejected as a whole: ack failed, config:error with 7001. Always signed (§S12.2).",
+      "type": "object",
+      "properties": {
+        "patch": {
+          "description": "RFC 7396 merge patch over the configuration; validated only after merging, against config.schema.json and the active guards (§S12.3).",
+          "type": "object",
+          "minProperties": 1,
+          "x-codegen": "json"
+        },
+        "ttlSec": {
+          "description": "Lifetime of the patch from the moment it is applied (§S12.3).",
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "s"
+        }
+      },
+      "required": [
+        "patch",
+        "ttlSec"
+      ],
+      "additionalProperties": false
+    },
+    "LogsUploadPayload": {
+      "title": "LogsUploadPayload",
+      "description": "logs.upload (§S11): uploads the ring-buffer records in the range and at or above level, plus a diagnostics snapshot, as diagnostics.uploadLogs() does; the ticket returned by the upload is reported in the executed ack (details.ticket). Privileged type (§S12.2 step 3).",
+      "type": "object",
+      "properties": {
+        "since": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "Earliest record to include; absent: the oldest in the ring buffer (§S11)."
+        },
+        "until": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "Latest record to include; absent: now (§S11)."
+        },
+        "level": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LogLevel",
+          "default": "trace",
+          "description": "Lowest level included (§S11)."
+        },
+        "ticket": {
+          "description": "Support ticket the upload belongs to, sent with it (§S11).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "DiagnosticsSetPayload": {
+      "title": "DiagnosticsSetPayload",
+      "description": "diagnostics.set (§S11, §S18.1): raises diagnostics for durationMin minutes, then every changed setting reverts; at least one of logLevel, statsOverlay and auditMode. Privileged type (§S12.2 step 3).",
+      "type": "object",
+      "properties": {
+        "logLevel": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LogLevel",
+          "description": "Temporary value of logging.level (and of logging.remote.level when lower) (§S11)."
+        },
+        "statsOverlay": {
+          "description": "Show or hide the stats overlay (§S11).",
+          "type": "boolean"
+        },
+        "durationMin": {
+          "description": "How long the settings stay in force (§S11).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440,
+          "x-unit": "min"
+        },
+        "sessionIds": {
+          "description": "Limit the log-level change to these analytics sessions; absent: every session during the period (§S11).",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "auditMode": {
+          "description": "Regulatory audit mode (§S18.1): on-demand test fingerprint and OSD, export of render logs, screenshots and a configuration dump.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "durationMin"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "logLevel"
+          ]
+        },
+        {
+          "required": [
+            "statsOverlay"
+          ]
+        },
+        {
+          "required": [
+            "auditMode"
+          ]
+        }
+      ]
+    },
+    "MarkersAddPayload": {
+      "title": "MarkersAddPayload",
+      "description": "markers.add (§S8.2): adds markers to a content or channel (exactly one of contentId and channelId). Applied when that content or channel is loaded; otherwise ignored (ack executed with details.applied false). A marker whose id exists already replaces it.",
+      "type": "object",
+      "properties": {
+        "contentId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Content the markers belong to (Source.contentId) (§S8.2)."
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Channel the markers belong to (Source.channelId) (§S8.2)."
+        },
+        "markers": {
+          "description": "Markers to add (§S8.1).",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/marker/v1.json"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "markers"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "contentId"
+          ]
+        },
+        {
+          "required": [
+            "channelId"
+          ]
+        }
+      ]
+    },
+    "MarkersUpdatePayload": {
+      "title": "MarkersUpdatePayload",
+      "description": "markers.update (§S8.2): each marker replaces the command-delivered marker with the same id; unknown ids are ignored and listed in the ack (details.unknownIds). Exactly one of contentId and channelId.",
+      "type": "object",
+      "properties": {
+        "contentId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Content the markers belong to (§S8.2)."
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Channel the markers belong to (§S8.2)."
+        },
+        "markers": {
+          "description": "Complete replacement markers (§S8.1).",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/marker/v1.json"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "markers"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "contentId"
+          ]
+        },
+        {
+          "required": [
+            "channelId"
+          ]
+        }
+      ]
+    },
+    "MarkersRemovePayload": {
+      "title": "MarkersRemovePayload",
+      "description": "markers.remove (§S8.2): removes command-delivered markers by id; unknown ids are ignored. Exactly one of contentId and channelId.",
+      "type": "object",
+      "properties": {
+        "contentId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Content the markers belong to (§S8.2)."
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Channel the markers belong to (§S8.2)."
+        },
+        "ids": {
+          "description": "ids of the markers to remove (§S8.2).",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "contentId"
+          ]
+        },
+        {
+          "required": [
+            "channelId"
+          ]
+        }
+      ]
+    },
+    "MarkersClearPayload": {
+      "title": "MarkersClearPayload",
+      "description": "markers.clear (§S8.2): removes every marker of the content or channel that arrived through the command channel; manifest, sidecar, WebVTT, inline and API markers stay. Exactly one of contentId and channelId.",
+      "type": "object",
+      "properties": {
+        "contentId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Content whose markers are removed (§S8.2)."
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Channel whose markers are removed (§S8.2)."
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "contentId"
+          ]
+        },
+        {
+          "required": [
+            "channelId"
+          ]
+        }
+      ]
+    },
+    "AnalyticsFlushPayload": {
+      "title": "AnalyticsFlushPayload",
+      "description": "analytics.flush (§S12.3): sends every queued analytics batch now, like analytics.flush(); always an empty object.",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "AnalyticsSetPayload": {
+      "title": "AnalyticsSetPayload",
+      "description": "analytics.set (§S12.3): overrides analytics.sampling (§S10.9) for durationMin minutes, or until the app restarts when absent; session sampling applies from the next session_start, event sampling at once. Compliance, error, session_start and session_end events are never sampled. Privileged type (§S12.2 step 3).",
+      "type": "object",
+      "properties": {
+        "sampling": {
+          "$ref": "#/$defs/AnalyticsSetSampling",
+          "description": "New sampling rates (§S10.9)."
+        },
+        "durationMin": {
+          "description": "How long the override lasts (§S10.9).",
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "min"
+        }
+      },
+      "required": [
+        "sampling"
+      ],
+      "additionalProperties": false
+    },
+    "AnalyticsSetSampling": {
+      "title": "AnalyticsSetSampling",
+      "description": "Sampling rates with the shape of analytics.sampling (§S10.9); members that are absent keep their configured values.",
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction",
+          "description": "Fraction of sessions sampled, decided at session_start from a stable hash of the session ID (§S10.9)."
+        },
+        "events": {
+          "description": "Per-event sampling fractions keyed by snake_case event name, e.g. volume_change (§S10.9).",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction"
+          }
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "AdsBreakPayload": {
+      "title": "AdsBreakPayload",
+      "description": "ads.break (§S9.2): schedules a client-side mid-roll on the live content now (AdBreak source command), for live streams without SCTE-35. Ads come from vastUrl, or else from the vastUrl of the ads.schedule.breaks entry whose id equals id; with neither the command fails with reason no-ad-source. ads.rules apply (noAdsForGroups, frequency cap, maxPodDurationSec).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+          "description": "Ad break id; absent: the envelope id (§S9.2)."
+        },
+        "durationSec": {
+          "description": "Length of the break; content resumes at the live edge after it (§S9.2).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "x-unit": "s"
+        },
+        "vastUrl": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UrlTemplate",
+          "description": "VAST request; ${…} macros (§S4.5) and then IAB macros (§S9.2) are expanded."
+        }
+      },
+      "required": [
+        "durationSec"
+      ],
+      "additionalProperties": false
+    },
+    "ParentalUpdatePayload": {
+      "title": "ParentalUpdatePayload",
+      "description": "parental.update (§S12.3): changes the parental policy persistently; at least one member, and not both maxAllowedRating and removeLimit. Privileged type (§S12.2 step 3).",
+      "type": "object",
+      "properties": {
+        "maxAllowedRating": {
+          "description": "New parental.maxAllowedRating, a value of parental.ratingSystem; applied at once (hot, §S4.6).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "removeLimit": {
+          "description": "true removes the rating limit (parental.maxAllowedRating becomes null) (§S18).",
+          "type": "boolean",
+          "default": false
+        },
+        "pinReset": {
+          "description": "true clears local PIN unlocks and lockout counters, so the next restricted playback asks for the PIN again (verified at parental.pin.verifyUrl) (§S18).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "maxAllowedRating",
+          "removeLimit"
+        ]
+      }
+    },
+    "PingPayload": {
+      "title": "PingPayload",
+      "description": "ping (§S12.3): no effect besides the acknowledgements; always an empty object.",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  }
+}

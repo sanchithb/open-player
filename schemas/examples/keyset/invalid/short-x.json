@@ -1,0 +1,31 @@
+{
+  "keys": [
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "Ahq6jGooM_hAqwm2wIxCcCrT5z7sYGkRFzEfkQCD",
+      "kid": "cmd-2026-1",
+      "alg": "EdDSA",
+      "use": "sig",
+      "nbf": 1796083200,
+      "exp": 1811808000,
+      "op": {
+        "purposes": [
+          "command"
+        ],
+        "tenants": [
+          "example-in"
+        ],
+        "issuers": [
+          "sms.example.com"
+        ],
+        "types": [
+          "overlay.*",
+          "message.*",
+          "markers.*",
+          "ping"
+        ]
+      }
+    }
+  ]
+}

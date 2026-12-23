@@ -1,0 +1,30 @@
+name: Device compatibility
+description: A device or firmware needs a workaround (becomes a compat entry, §S19.6).
+labels: ["compat", "triage"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device, model code and firmware
+      placeholder: "Samsung UE55MU7000 (2017), Tizen 3.0, firmware T-KTMDEUC-1270.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: track
+    attributes:
+      label: Platform track
+      options: [TIZEN, WEBOS, TVWEB, ANDROIDTV, LINUX, ROKU, WINDOWS, APPLE, ANDROID, WEB, HARMONY]
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Symptom and the failing vector
+      description: What goes wrong, how often, and which conformance vector (or steps) shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Known workaround
+      description: Which compat flag or behaviour change fixes it (e.g. drm.compat.recreateMediaKeysOnLoad).

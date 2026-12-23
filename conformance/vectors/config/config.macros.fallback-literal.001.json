@@ -1,0 +1,40 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.fallback-literal.001",
+  "title": "Fallbacks (missing, empty, empty fallback) and the $${ literal",
+  "spec": ["S4.5"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["netMock", "virtualClock"],
+  "clock": "virtual",
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "host": { "attributes": { "empty": "" } },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": {
+      "url": "https://config.example.com/v1/f?ifa=${host.ifa|}&ab=${host.abtest|control}&e=${host.empty|fb}&lit=$${app.id}&v=${app.version|9.9}",
+      "signature": { "required": false }
+    }
+  },
+  "steps": [
+    {
+      "mock": [{ "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }]
+    },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://config.example.com/v1/f?ifa=&ab=control&e=fb&lit=${app.id}&v=4.2.0",
+        "count": 1
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S4.5: after the first |, the first segment that is not a filter name is the fallback, used verbatim when the value is missing or empty: host.ifa missing with an empty fallback → \"\"; host.abtest missing → control; host.empty is \"\" → fb; app.version present → 4.2.0 (fallback unused).",
+    "$${ produces a literal ${, so $${app.id} is sent as the text ${app.id} (literal template text is never encoded)."
+  ]
+}

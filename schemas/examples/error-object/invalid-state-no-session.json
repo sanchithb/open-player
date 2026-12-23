@@ -1,0 +1,1 @@
+{ "code": 9010, "name": "INVALID_STATE", "category": "platform", "severity": "warning", "message": "play() is not allowed in state idle", "retryable": false, "attempts": 0, "sessionId": null, "position": null, "ts": "2026-12-18T09:59:58.000Z", "supportCode": "OP-9010-6OBT", "userMessageKey": "error.generic" }

@@ -1,0 +1,747 @@
+{
+  "$schema": "https://openplayer.dev/schemas/drm-key-systems/v1.json",
+  "updated": "2026-12-22",
+  "registry": {
+    "name": "DASH-IF Content Protection Identifiers",
+    "url": "https://dashif.org/identifiers/content_protection/",
+    "checkedAt": "2026-12-22",
+    "note": "The page has no last-updated date; its footer reads \"Copyright DASH Industry Forum 2012-2024\". Every UUID below was compared character by character with the page on the date given."
+  },
+  "keySystems": [
+    {
+      "name": "widevine",
+      "displayName": "Google Widevine",
+      "vendor": "Google",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
+          "description": "Widevine PSSH and ContentProtection system ID; also the HLS KEYFORMAT for Widevine.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Widevine Content Protection",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "eme": [
+          {
+            "value": "com.widevine.alpha",
+            "status": "current",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "androidMediaDrm": [
+          {
+            "value": "edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
+            "status": "current",
+            "note": "MediaDrm.isCryptoSchemeSupported(uuid, mime, securityLevel) on API 29+, else isCryptoSchemeSupported(uuid) (§S6.3).",
+            "pinnedIn": "ANDROID-2",
+            "source": "plan.md §S6.1; Media3 C.WIDEVINE_UUID"
+          }
+        ],
+        "ocdm": [
+          {
+            "value": "com.widevine.alpha",
+            "status": "current",
+            "note": "Available when the STB vendor installed the Widevine CDM in the Thunder OCDM plugin.",
+            "pinnedIn": "LINUX-2",
+            "source": "plan.md §S6.1, §S18.1"
+          }
+        ],
+        "roku": [
+          {
+            "value": "Widevine",
+            "status": "current",
+            "note": "Value of drmParams.keySystem on the content node.",
+            "pinnedIn": "ROKU-2",
+            "source": "Roku content meta-data documentation (drmParams)"
+          }
+        ]
+      },
+      "hlsKeyFormats": [
+        {
+          "value": "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
+          "uriForm": "data: URI carrying the base64 Widevine PSSH box"
+        }
+      ],
+      "securityLevels": [
+        {
+          "api": "eme",
+          "value": "HW_SECURE_ALL",
+          "level": "hardware"
+        },
+        {
+          "api": "eme",
+          "value": "HW_SECURE_DECODE",
+          "level": "hardware"
+        },
+        {
+          "api": "eme",
+          "value": "HW_SECURE_CRYPTO",
+          "level": "hardware-crypto"
+        },
+        {
+          "api": "eme",
+          "value": "SW_SECURE_DECODE",
+          "level": "software"
+        },
+        {
+          "api": "eme",
+          "value": "SW_SECURE_CRYPTO",
+          "level": "software"
+        },
+        {
+          "api": "eme",
+          "value": "",
+          "level": "unknown"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "L1",
+          "level": "hardware"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "L2",
+          "level": "hardware-crypto"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "L3",
+          "level": "software"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_HW_SECURE_ALL",
+          "level": "hardware"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_HW_SECURE_DECODE",
+          "level": "hardware"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_HW_SECURE_CRYPTO",
+          "level": "hardware-crypto"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_SW_SECURE_DECODE",
+          "level": "software"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_SW_SECURE_CRYPTO",
+          "level": "software"
+        }
+      ],
+      "availability": "Chrome, Edge and Firefox (software L3 on desktop); Android MediaDrm (L1/L3); Android TV, Google TV, Fire OS; Chromecast; Tizen and webOS (EME; Tizen AVPlay too); Roku; RDK/Thunder STBs through OpenCDM (CDM licensed to the device maker); Electron only via castLabs ECS (VMP-signed, no Linux VMP).",
+      "tracks": [
+        "WEB",
+        "TIZEN",
+        "WEBOS",
+        "TVWEB",
+        "ANDROID",
+        "ANDROIDTV",
+        "LINUX",
+        "ROKU",
+        "XPF"
+      ],
+      "notes": [
+        "Candidates are every (video, audio) robustness pair of drm.keySystems.widevine.robustness, video-major, strongest first (§S6.3).",
+        "L1 needs a secure surface (Android SurfaceView, never TextureView) (§S6.9).",
+        "Android 7.0 (API 24) supports only the cenc scheme; cbcs from API 25 (§S6.2).",
+        "Tizen AVPlay DRM type names are pinned in TIZEN-2 and added to this file then."
+      ]
+    },
+    {
+      "name": "playready",
+      "displayName": "Microsoft PlayReady",
+      "vendor": "Microsoft",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:9a04f079-9840-4286-ab92-e65be0885f95",
+          "description": "PlayReady PSSH and ContentProtection system ID (mspr:pro carries the PlayReady Object).",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Microsoft PlayReady",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "eme": [
+          {
+            "value": "com.microsoft.playready.recommendation",
+            "status": "current",
+            "level": "2000",
+            "note": "SL2000: Edge; Chrome on Windows 11; Firefox 132+ on Windows 11 (SL2000 disabled on Windows 10).",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1, §S6.3"
+          },
+          {
+            "value": "com.microsoft.playready.recommendation.3000",
+            "status": "current",
+            "level": "3000",
+            "note": "SL3000 hardware: Edge on capable hardware; Chrome on Windows 11 only with hardware-secure decryption enabled; Firefox on Windows 10 accepts only SL3000.",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1, §S6.3"
+          },
+          {
+            "value": "com.microsoft.playready.recommendation.3000.clearlead",
+            "status": "current",
+            "level": "3000",
+            "note": "Firefox: SL3000 for content with a clear lead.",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1"
+          },
+          {
+            "value": "com.microsoft.playready",
+            "status": "legacy",
+            "note": "Legacy name, deprecated by Microsoft for browsers; still the name on TV web runtimes (Tizen, webOS), so it is tried only when the recommendation strings are unsupported.",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1"
+          },
+          {
+            "value": "com.chromecast.playready",
+            "status": "deprecated",
+            "note": "Chromecast receivers; deprecated on Cast.",
+            "pinnedIn": "TVWEB-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "androidMediaDrm": [
+          {
+            "value": "9a04f079-9840-4286-ab92-e65be0885f95",
+            "status": "current",
+            "note": "Only where the OEM ships the PlayReady plugin (some Android TV devices, Fire TV).",
+            "pinnedIn": "ANDROIDTV-2",
+            "source": "plan.md §S6.1; Media3 C.PLAYREADY_UUID"
+          }
+        ],
+        "windows": [
+          {
+            "value": "{F4637010-03C3-42CD-B932-B48ADF3A6A54}",
+            "status": "current",
+            "note": "Set as Windows.Media.Protection.MediaProtectionSystemId on the MediaProtectionManager; Windows.Media.Protection.MediaProtectionSystemIdMapping maps the PSSH system ID {9A04F079-9840-4286-AB92-E65BE0885F95} to it. Hardware DRM probe: PlayReadyStatics.CheckSupportedHardware (§S6.3).",
+            "pinnedIn": "WINDOWS-2",
+            "source": "Microsoft documentation: Windows.Media.Protection.PlayReady.PlayReadyStatics.MediaProtectionSystemId"
+          }
+        ],
+        "ocdm": [
+          {
+            "value": "com.microsoft.playready",
+            "status": "current",
+            "note": "Name used by Thunder OCDM PlayReady systems on RDK STBs.",
+            "pinnedIn": "LINUX-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "roku": [
+          {
+            "value": "PlayReady",
+            "status": "current",
+            "note": "Value of drmParams.keySystem on the content node.",
+            "pinnedIn": "ROKU-2",
+            "source": "Roku content meta-data documentation (drmParams)"
+          }
+        ]
+      },
+      "hlsKeyFormats": [
+        {
+          "value": "com.microsoft.playready",
+          "uriForm": "data: URI carrying the base64 PlayReady Object"
+        }
+      ],
+      "securityLevels": [
+        {
+          "api": "eme",
+          "value": "3000",
+          "level": "hardware"
+        },
+        {
+          "api": "eme",
+          "value": "2000",
+          "level": "software"
+        },
+        {
+          "api": "eme",
+          "value": "150",
+          "level": "software"
+        },
+        {
+          "api": "windows",
+          "value": "SL3000",
+          "level": "hardware"
+        },
+        {
+          "api": "windows",
+          "value": "SL2000",
+          "level": "software"
+        }
+      ],
+      "availability": "Edge (SL2000; SL3000 on capable hardware); Firefox 132+ on Windows (SL2000 disabled on Windows 10); Chrome on Windows 11 (SL3000 only with hardware-secure decryption enabled); Windows and Xbox apps (WinRT, Media Foundation); Tizen (not recommended by Samsung for new models); webOS; Fire TV and Vega OS (secure path covers video only); Android TV only where the OEM ships the plugin; Roku; PlayStation; RDK via OpenCDM.",
+      "tracks": [
+        "WEB",
+        "TIZEN",
+        "WEBOS",
+        "TVWEB",
+        "ANDROIDTV",
+        "LINUX",
+        "WINDOWS",
+        "ROKU"
+      ],
+      "notes": [
+        "On web the level is chosen by the key-system string with empty robustness: 3000 → com.microsoft.playready.recommendation.3000, 2000 → com.microsoft.playready.recommendation (§S6.3).",
+        "Level 150 is development-only and rejected by every compliance profile (§S6.3).",
+        "Challenges are UTF-16 XML (PlayReadyKeyMessage): the base64 <Challenge> is the request body and its <HttpHeaders> are applied (§S6.4).",
+        "Several hardware paths (Windows SL3000, Fire TV, Vega OS) decrypt only video securely; audio uses its own key (§S6.9)."
+      ]
+    },
+    {
+      "name": "fairplay",
+      "displayName": "Apple FairPlay Streaming",
+      "vendor": "Apple",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:94ce86fb-07ff-4f43-adb8-93d2fa968ca2",
+          "description": "FairPlay system ID for DASH and CMAF signalling; Apple players receive FairPlay content through HLS (KEYFORMAT com.apple.streamingkeydelivery).",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Apple FairPlay",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "eme": [
+          {
+            "value": "com.apple.fps",
+            "status": "current",
+            "note": "Standard EME in Safari (macOS, iOS, iPadOS, visionOS).",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1, §S6.9"
+          },
+          {
+            "value": "com.apple.fps.1_0",
+            "status": "legacy",
+            "note": "Prefixed WebKitMediaKeys of old Safari versions.",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1, §S6.9"
+          }
+        ],
+        "apple": [
+          {
+            "value": "AVContentKeySystem.fairPlayStreaming",
+            "status": "current",
+            "note": "AVContentKeySession(keySystem: .fairPlayStreaming); recipients are AVURLAsset/AVFragmentedAsset only, so protected content plays through AVPlayer from HLS.",
+            "pinnedIn": "APPLE-2",
+            "source": "plan.md §S6.9"
+          }
+        ]
+      },
+      "hlsKeyFormats": [
+        {
+          "value": "com.apple.streamingkeydelivery",
+          "uriForm": "skd:// URI; the content ID comes from drm.keySystems.fairplay.contentIdFrom (default skd-host)"
+        }
+      ],
+      "securityLevels": [
+        {
+          "api": "apple",
+          "value": "device",
+          "level": "hardware"
+        },
+        {
+          "api": "eme",
+          "value": "",
+          "level": "hardware"
+        }
+      ],
+      "availability": "Safari (macOS, iOS, iPadOS, visionOS); AVFoundation on every Apple OS (devices only, not the Simulator); AirPlay to Apple TV.",
+      "tracks": [
+        "WEB",
+        "APPLE",
+        "XPF"
+      ],
+      "notes": [
+        "certificateUrl is mandatory (§S6.4 step 2).",
+        "FairPlay credentials are granted only to teams running a consumer streaming service, so FairPlay vectors run in a partner lab (§S6.12)."
+      ]
+    },
+    {
+      "name": "clearkey",
+      "displayName": "W3C Clear Key",
+      "vendor": "W3C / DASH-IF",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e",
+          "description": "DASH-IF Clear Key system ID for ContentProtection elements.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key DASH-IF",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        },
+        {
+          "uuid": "urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b",
+          "description": "W3C Common PSSH box system ID: the initialization data of EME \"cenc\" init data, used by Clear Key.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "W3C Common PSSH box",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22",
+            "note": "The registry describes it as the SystemID for the Common PSSH box format; it is not specific to Clear Key."
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "eme": [
+          {
+            "value": "org.w3.clearkey",
+            "status": "current",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "androidMediaDrm": [
+          {
+            "value": "e2719d58-a985-b3c9-781a-b030af78d30e",
+            "status": "current",
+            "note": "Media3 FrameworkMediaDrm opens ClearKey through the common PSSH UUID 1077efec-c0b2-4d02-ace3-3c1e52e2fb4b on API levels below 27.",
+            "pinnedIn": "ANDROID-2",
+            "source": "plan.md §S6.1; Media3 C.CLEARKEY_UUID"
+          }
+        ],
+        "harmonyDrmKit": [
+          {
+            "value": "com.clearplay.drm",
+            "status": "current",
+            "note": "HarmonyOS reference ClearKey plugin.",
+            "pinnedIn": "HARMONY-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "ocdm": [
+          {
+            "value": "org.w3.clearkey",
+            "status": "current",
+            "note": "WPE/WebKitGTK through Thunder.",
+            "pinnedIn": "LINUX-2",
+            "source": "plan.md §S6.1"
+          }
+        ]
+      },
+      "hlsKeyFormats": [],
+      "securityLevels": [
+        {
+          "api": "eme",
+          "value": "",
+          "level": "software"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_SW_SECURE_CRYPTO",
+          "level": "software"
+        },
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_SW_CRYPTO",
+          "level": "software"
+        },
+        {
+          "api": "ocdm",
+          "value": "",
+          "level": "software"
+        }
+      ],
+      "availability": "Chrome, Edge, Firefox; Android; WPE/WebKitGTK via Thunder; HarmonyOS reference plugin; Safari through software decryption (WebCrypto) in the OpenPlayer MSE engine; Apple native only in the APPLE-8 sample-buffer engine (DASH).",
+      "tracks": [
+        "all"
+      ],
+      "notes": [
+        "License exchange: {\"kids\":[…],\"type\":\"temporary\"} → JWK Set with kty oct, base64url without padding (§S6.4).",
+        "Inline keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9).",
+        "ClearKey on Android uses DASH cenc (§S6.2)."
+      ]
+    },
+    {
+      "name": "opencdm",
+      "displayName": "OpenCDM (RDK Thunder OCDM)",
+      "vendor": "RDK Management",
+      "delivery": "built-in",
+      "systemIds": [],
+      "keySystemStrings": {
+        "ocdm": [
+          {
+            "value": "<drm.keySystems.opencdm.keySystem>",
+            "status": "current",
+            "note": "Placeholder: OpenCDM is a delegation layer, so the string is the configured drm.keySystems.opencdm.keySystem (e.g. com.widevine.alpha), created with opencdm_create_system and decrypted by GStreamer decryptor elements chosen by registry rank.",
+            "pinnedIn": "LINUX-2",
+            "source": "plan.md §S6.1, §S6.9"
+          }
+        ]
+      },
+      "hlsKeyFormats": [],
+      "securityLevels": [],
+      "availability": "RDK-V and other Thunder/WPE STBs.",
+      "tracks": [
+        "LINUX"
+      ],
+      "notes": [
+        "System IDs, HLS key formats and security levels are those of the delegated system; OCDM reports no level of its own, so the level is unknown unless the delegated CDM reports one.",
+        "CDMs are licensed to the STB vendor (§S6.9)."
+      ]
+    },
+    {
+      "name": "wiseplay",
+      "displayName": "Huawei WisePlay",
+      "vendor": "Huawei",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:3d5e6d35-9b9a-41e8-b843-dd3c6e72c42c",
+          "description": "System ID of WisePlay content per §S6.1 (WisePlay is ChinaDRM-based); the same UUID as chinadrm.",
+          "verification": {
+            "status": "registered-to-other-name",
+            "registryName": "ChinaDRM",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22",
+            "note": "The registry lists this UUID only as ChinaDRM and does not mention Huawei or WisePlay; that WisePlay content uses it comes from §S6.1 and is to be confirmed against Huawei documentation in HARMONY-2."
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "harmonyDrmKit": [
+          {
+            "value": "com.wiseplay.drm",
+            "status": "current",
+            "note": "drm.createMediaKeySystem(\"com.wiseplay.drm\").",
+            "pinnedIn": "HARMONY-2",
+            "source": "plan.md §S6.1, §S6.9"
+          }
+        ],
+        "eme": [
+          {
+            "value": "com.huawei.wiseplay",
+            "status": "current",
+            "note": "Only where a browser exposes it.",
+            "pinnedIn": "HARMONY-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "androidMediaDrm": [
+          {
+            "value": "3d5e6d35-9b9a-41e8-b843-dd3c6e72c42c",
+            "status": "current",
+            "note": "Huawei Android devices.",
+            "pinnedIn": "ANDROID-2",
+            "source": "plan.md §S6.1"
+          }
+        ]
+      },
+      "hlsKeyFormats": [],
+      "securityLevels": [
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_ENHANCED_HW_CRYPTO",
+          "level": "hardware"
+        },
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_HW_CRYPTO",
+          "level": "hardware"
+        },
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_SW_CRYPTO",
+          "level": "software"
+        }
+      ],
+      "availability": "HarmonyOS NEXT (DRM Kit); Huawei Android devices (MediaDrm).",
+      "tracks": [
+        "HARMONY",
+        "ANDROID"
+      ],
+      "notes": [
+        "drm.keySystems.wiseplay.securityLevel, when set, selects the DRM Kit level of the single candidate (§S6.3).",
+        "DRM Kit level names are confirmed in HARMONY-2."
+      ]
+    },
+    {
+      "name": "omadrm",
+      "displayName": "OMA DRM 2.x",
+      "vendor": "Open Mobile Alliance",
+      "delivery": "plugin",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:644fe7b5-260f-4fad-949a-0762ffb054b4",
+          "description": "CMLA OMA DRM system ID, for plugins that read DASH ContentProtection; §S6.1 lists no system ID for omadrm.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "CMLA (OMA DRM)",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22",
+            "note": "The registry writes the last group as 0762ffb054B4 (upper-case B); normalised to lower case here."
+          }
+        }
+      ],
+      "keySystemStrings": {},
+      "hlsKeyFormats": [],
+      "securityLevels": [],
+      "availability": "Legacy devices with an OMA DRM 2.x agent (no EME).",
+      "tracks": [
+        "plugin"
+      ],
+      "notes": [
+        "Integrator-supplied agent behind DrmSystemPlugin; reference integration only where a device still ships an OMA agent (Android android.drm.DrmManagerClient, deprecated since API 30) (§S6.9)."
+      ]
+    },
+    {
+      "name": "wmdrm",
+      "displayName": "Windows Media DRM",
+      "vendor": "Microsoft",
+      "delivery": "plugin",
+      "systemIds": [],
+      "keySystemStrings": {},
+      "hlsKeyFormats": [],
+      "securityLevels": [],
+      "availability": "Windows only, legacy protected ASF (WMV/WMA); no EME and no DASH system ID.",
+      "tracks": [
+        "WINDOWS plugin"
+      ],
+      "notes": [
+        "Microsoft documents WMDRM as deprecated in favour of PlayReady and retired its legacy DRM services in 2024; the wmdrm plugin plays what remaining system components allow, else fails with 9002 and a link to the migration guide (§S6.9)."
+      ]
+    },
+    {
+      "name": "marlin",
+      "displayName": "Marlin",
+      "vendor": "Marlin Trust Management Organization",
+      "delivery": "plugin",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:5e629af5-38da-4063-8977-97ffbd9902d4",
+          "description": "Marlin Adaptive Streaming Simple Profile system ID.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Marlin Adaptive Streaming Simple Profile V1.0",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "keySystemStrings": {},
+      "hlsKeyFormats": [],
+      "securityLevels": [],
+      "availability": "Some Japanese and European TVs and STBs (IPTV Forum Japan IP re-broadcast, §S18.7).",
+      "tracks": [
+        "plugin"
+      ],
+      "notes": [
+        "DrmSystemPlugin interface only, shipped when a partner supplies an implementation (§S6.9)."
+      ]
+    },
+    {
+      "name": "chinadrm",
+      "displayName": "ChinaDRM",
+      "vendor": "NRTA ChinaDRM Lab (GY/T 277-2019)",
+      "delivery": "plugin",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:3d5e6d35-9b9a-41e8-b843-dd3c6e72c42c",
+          "description": "ChinaDRM system ID (GY/T 277-2019); also carried in the MPEG-TS PMT descriptor.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "ChinaDRM",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "keySystemStrings": {},
+      "hlsKeyFormats": [],
+      "securityLevels": [
+        {
+          "api": "vendor",
+          "value": "software",
+          "level": "software"
+        },
+        {
+          "api": "vendor",
+          "value": "hardware",
+          "level": "hardware"
+        },
+        {
+          "api": "vendor",
+          "value": "enhanced-hardware",
+          "level": "hardware"
+        }
+      ],
+      "availability": "Chinese TVs and STBs certified by the ChinaDRM Lab, with a certified vendor CDM.",
+      "tracks": [
+        "plugin"
+      ],
+      "notes": [
+        "SM2/SM3/SM4 cryptography; CENC scheme types sm4c and sm4s, which parsers accept (§S18.8).",
+        "Integration GY/T 334-2020; compliance testing GY/T 335-2020 (§S6.1)."
+      ]
+    }
+  ],
+  "protectionMethods": [
+    {
+      "name": "hls-aes-128",
+      "displayName": "HLS AES-128 and SAMPLE-AES with the identity key format",
+      "hlsMethods": [
+        "AES-128",
+        "SAMPLE-AES"
+      ],
+      "hlsKeyFormats": [
+        "identity"
+      ],
+      "keyDelivery": "The 16-byte key is fetched from the EXT-X-KEY URI through the license pipeline as request type key (§S6.4), so token providers, headers, filters and retries apply.",
+      "securityLevel": "software",
+      "relatedSystemIds": [
+        {
+          "uuid": "urn:uuid:3ea8778f-7742-4bf9-b18b-e834b2acbd47",
+          "description": "Registry ID for Clear Key AES-128; not used by OpenPlayer 1.0 signalling, which reads EXT-X-KEY.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key AES-128",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        },
+        {
+          "uuid": "urn:uuid:be58615b-19c4-4684-88b3-c8c57e99e957",
+          "description": "Registry ID for Clear Key SAMPLE-AES; not used by OpenPlayer 1.0 signalling, which reads EXT-X-KEY.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key SAMPLE-AES",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "availability": "Every HLS engine.",
+      "tracks": [
+        "all HLS-capable tracks"
+      ],
+      "notes": [
+        "Not a key system: it is not configured in drm.keySystems and never appears in drm.preferred; it is tracked separately from ClearKey in vectors and capability reports because signalling and key exchange differ (RFC 8216 section 4.3.2.4 versus the W3C Clear Key protocol) (§S6.1).",
+        "An EXT-X-KEY without KEYFORMAT means identity (RFC 8216)."
+      ]
+    }
+  ]
+}

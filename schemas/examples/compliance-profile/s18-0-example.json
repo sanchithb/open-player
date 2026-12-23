@@ -1,0 +1,22 @@
+{ "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "in-trai-sch3", "version": "2026.1",
+  "title": "India — TRAI Interconnection (Addressable Systems) Regulations 2017, Schedule III",
+  "binds": ["dpo", "cas", "stb"],
+  "platforms": ["linux", "rdk", "androidtv"],
+  "preset": { "overlays": { "fingerprint": { "enabled": true, "schedule": { "intervalSec": 600, "durationSec": 10, "jitterSec": 0, "initialDelaySec": 0 } } } },
+  "locks": ["/overlays/fingerprint/enabled", "/overlays/fingerprint/schedule"],
+  "guards": [
+    { "id": "fp-enabled", "target": "config", "message": "Fingerprinting must stay enabled (Sch III (D)(13))",
+      "rule": { "eq": [{ "ptr": "/overlays/fingerprint/enabled" }, true] } },
+    { "id": "fp-max-gap", "target": "config", "message": "Largest gap between fingerprints ≤ 600 s",
+      "rule": { "lte": [{ "add": [{ "ptr": "/overlays/fingerprint/schedule/intervalSec" },
+                                  { "ptr": "/overlays/fingerprint/schedule/jitterSec" }] }, 600] } },
+    { "id": "system-scope", "target": "runtime", "platforms": ["linux", "rdk", "androidtv"],
+      "message": "Fingerprints must draw above every screen (Sch III (D)(7))",
+      "rule": { "eq": [{ "ptr": "/overlayScope" }, "system"] } },
+    { "id": "scroll-lower-third", "target": "overlay", "message": "Scroll messages only in the lower part of the screen (Sch III (D)(12))",
+      "when": { "in": [{ "ptr": "/command/kind" }, ["ticker", "marquee"]] },
+      "rule": { "gte": [{ "ptr": "/placed/y" }, 0.66] } }
+  ],
+  "tests": ["conformance/vectors/compliance/in-trai-sch3/*"],
+  "evidence": ["proofs", "schedule-report", "config-dump", "screenshots"] }

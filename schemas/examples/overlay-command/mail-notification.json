@@ -1,0 +1,10 @@
+{
+  "id": "mail-note-7781",
+  "kind": "mail",
+  "scope": "global",
+  "target": { "households": ["HH-7741"] },
+  "timing": { "start": "now", "durationMs": 8000 },
+  "content": { "text": "You have a new message from Example DPO", "lang": "en" },
+  "layout": { "anchor": "screen", "mode": "preset", "preset": "top-right" },
+  "behavior": { "dismissible": true }
+}

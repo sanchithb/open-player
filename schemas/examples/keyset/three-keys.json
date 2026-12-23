@@ -1,0 +1,8 @@
+{
+  "keys": [
+    {"kty": "OKP", "crv": "Ed25519", "x": "cyPHaPxvvSCqVwqi4DUQmFJnfbO0CUPcayOJ2E3QAiI", "kid": "cfg-2026-1", "alg": "EdDSA", "use": "sig", "nbf": 1796083200, "exp": 1827619200, "op": {"purposes": ["config"], "tenants": ["example-in"]}},
+    {"kty": "OKP", "crv": "Ed25519", "x": "Ahq6jGooM_hAqwm2wIxCcCrT5z7sYGkRFzEfkQCDJtI", "kid": "cmd-2026-1", "alg": "EdDSA", "use": "sig", "nbf": 1796083200, "exp": 1811808000, "op": {"purposes": ["command"], "tenants": ["example-in"], "issuers": ["sms.example.com"], "types": ["overlay.*", "message.*", "markers.*", "ping"]}},
+    {"kty": "EC", "crv": "P-256", "x": "ZpzInvcu2PEjcXIxxv8l8WkQIUDWIGpvJhDGpGmOda4", "y": "ZjFSVR6xMB0elqI79NNJ2i0hy_Q_h7dT97ao9tg1Bhc", "kid": "ovl-2026-1", "alg": "ES256", "use": "sig", "nbf": 1796083200, "exp": 1811808000, "op": {"purposes": ["overlay"], "tenants": ["example-in", "example-dpo"]}}
+  ],
+  "iat": 1797314400
+}

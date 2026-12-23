@@ -1,0 +1,13 @@
+{ "v": 1, "id": "cmd-01JFQAF6G8H0J2K4M6N8P0Q2R4", "seq": 88, "issuer": "eas-relay.example-cable.com", "type": "emergency.alert",
+  "issuedAt": "2026-12-18T04:12:00.000Z", "expiresAt": "2026-12-18T06:00:00.000Z",
+  "target": { "all": true, "regions": ["US-FL"] },
+  "payload": {
+    "id": "eas-20261218-0412",
+    "text": "EMERGENCY ALERT: Hurricane warning for Miami-Dade County until 6:00 AM. Follow evacuation orders from local officials.",
+    "lang": "en", "severity": "extreme", "area": "Miami-Dade County, FL", "expiresAt": "2026-12-18T06:00:00.000Z",
+    "cap": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><alert xmlns=\"urn:oasis:names:tc:emergency:cap:1.2\"><identifier>EAS-20261218-0412</identifier><sender>eas@example-cable.com</sender><sent>2026-12-18T04:11:30-05:00</sent><status>Actual</status><msgType>Alert</msgType><scope>Public</scope><info><category>Met</category><event>Hurricane Warning</event><urgency>Immediate</urgency><severity>Extreme</severity><certainty>Observed</certainty><area><areaDesc>Miami-Dade County, FL</areaDesc></area></info></alert>",
+    "audio": { "tone": true, "url": "https://eas.example-cable.com/audio/eas-20261218-0412.mp3" },
+    "tuneTo": { "channelId": "ch-news-local", "returnAfterSec": 300 }
+  },
+  "ack": { "required": true, "levels": ["received", "displayed", "completed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..IePcCk9T6QsUFlT83HD4fj3FuRnf4sOg0Pf4Jv473skDOK3TbA_1pws5k-c-PsWEvKGSBpuNHO73fBjY7L_RBg" }

@@ -1,0 +1,7 @@
+{
+  "schema": "openplayer.analytics/1.0",
+  "batch_id": "b",
+  "sent_at": "2026-12-18T10:00:10.000Z",
+  "context": { "device": { "id": "dev-1", "platform": "tizen" } },
+  "events": [{ "event_id": "e", "event": "teleport", "seq": 1, "ts": "2026-12-18T10:00:03.120Z", "data": {} }]
+}

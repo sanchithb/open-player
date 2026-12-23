@@ -1,0 +1,63 @@
+# Schemas and generated code (G0.7). go-task v3; included from the root Taskfile.
+# Every task runs from the repository root (or a package directory below it), whichever Taskfile
+# includes this one. Details: tools/schema-tools/README.md.
+version: "3"
+
+tasks:
+  validate:
+    desc: Validate every schema, example and data file under schemas/ (Ajv, schemas/README.md rules)
+    dir: "{{.TASKFILE_DIR}}/.."
+    cmds:
+      - node tools/schema-tools/src/cli.mjs validate
+
+  generate:
+    desc: Generate the TypeScript, Kotlin, Swift and C++ types from schemas/ and the generator fixtures
+    dir: "{{.TASKFILE_DIR}}/.."
+    cmds:
+      - node tools/schema-tools/src/cli.mjs generate
+
+  generate:check:
+    desc: Fail if a committed generated file differs from what the generator produces (CI)
+    dir: "{{.TASKFILE_DIR}}/.."
+    cmds:
+      - node tools/schema-tools/src/cli.mjs generate --check
+
+  test:ts:
+    desc: TypeScript round trip (type-check, Ajv, JSON) and generator unit tests
+    dir: "{{.TASKFILE_DIR}}/.."
+    cmds:
+      - pnpm --filter @openplayer/schema-tools test
+      - pnpm --filter @openplayer/schemas typecheck
+      - pnpm --filter @openplayer/schemas test
+
+  test:kotlin:
+    desc: Kotlin round trip (Gradle, JDK 17)
+    dir: "{{.TASKFILE_DIR}}/../packages/android"
+    cmds:
+      - cmd: sh ./gradlew :schema:test
+        platforms: [linux, darwin]
+      - cmd: gradlew.bat :schema:test
+        platforms: [windows]
+
+  test:cpp:
+    desc: C++ round trip (CMake, GoogleTest)
+    dir: "{{.TASKFILE_DIR}}/.."
+    cmds:
+      - cmake -S packages/cpp -B packages/cpp/build -DOPENPLAYER_BUILD_TESTS=ON
+      - cmake --build packages/cpp/build --config Debug
+      - ctest --test-dir packages/cpp/build -C Debug --output-on-failure
+
+  test:swift:
+    desc: Swift round trip (SwiftPM, macOS with Xcode only)
+    platforms: [darwin]
+    dir: "{{.TASKFILE_DIR}}/../packages/apple"
+    cmds:
+      - swift test
+
+  test:
+    desc: Every round-trip test this machine can run (Swift only on macOS)
+    cmds:
+      - task: test:ts
+      - task: test:kotlin
+      - task: test:cpp
+      - task: test:swift

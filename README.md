@@ -1,0 +1,42 @@
+# OpenPlayer
+
+OpenPlayer is an open-source video player project: **one specification, one configuration file and one analytics schema, implemented as a native package for every platform** — web browsers, Samsung Tizen, LG webOS and other web TVs, Android and Android TV, Apple platforms, Linux and RDK set-top boxes, Windows and Xbox, Roku, HarmonyOS, and the common cross-platform frameworks.
+
+It targets operators and streaming services that need the same behaviour on every screen: multi-DRM (Widevine, PlayReady, FairPlay, OpenCDM, ClearKey), operator on-screen messages and ECM/EMM-class fingerprinting, regulatory compliance profiles (India TRAI, US FCC, Korea, EU and others), detailed analytics sent to any URL, client- and server-side ads, and a fully themeable UI.
+
+> **Status: phase G0 (foundation), not usable yet.** No player package exists yet. The repository holds the specification, 44 JSON Schemas with typed code generated for TypeScript, Kotlin, Swift and C++, design tokens and icons, the conformance runner with its first 52 vectors, `op-cli`, and the project's governance. G0 progress: [docs/project/g0-status.md](docs/project/g0-status.md). The working name "OpenPlayer" is subject to name clearance (task G0.2) and may change before the first release.
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| [`plan.md`](plan.md) | Master plan and specification (Draft 1.1). Part III is the normative specification. |
+| [`spec/`](spec/) | Part III published as versioned Markdown (generated from plan.md until spec 1.0-beta). |
+| [`schemas/`](schemas/) | JSON Schemas for configuration, overlays, commands, analytics, errors and more, with examples. |
+| [`conformance/`](conformance/) | Conformance runner, test vectors and agents that prove every package behaves the same. |
+| [`packages/`](packages/) | Platform packages: `js/` (TypeScript), `android/` (Kotlin), `apple/` (Swift), `cpp/` (C++), and later `windows/`, `roku/`, `harmony/` and framework bindings. |
+| [`tools/`](tools/) | `op-cli` (Go) and the schema, design-token and spec tooling. |
+| [`docs/`](docs/) | Documentation site (Docusaurus), architecture decision records, project, security and legal documents. |
+| [`rfcs/`](rfcs/) | Proposals for changes to the specification. |
+
+## Getting started (contributors)
+
+Requirements: Node.js 22.12 or newer, pnpm 9.15, Go 1.26, JDK 17, CMake 3.25+ with Ninja and a C++20 compiler. Xcode 26 is needed for the Swift package. [go-task](https://taskfile.dev) is optional but recommended.
+
+```sh
+pnpm install --frozen-lockfile
+task --list            # every build, test and generation task
+task schemas:validate  # validate the schemas, examples and data files
+task check             # generated files up to date, plan references valid
+task test              # unit tests, round trips and the conformance suite against the reference agent
+```
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request: every commit needs a DCO sign-off, and changes to the specification go through an RFC.
+
+## Governance, security and licences
+
+- [GOVERNANCE.md](GOVERNANCE.md) — roles, decisions, RFCs, releases.
+- [SECURITY.md](SECURITY.md) — how to report a vulnerability privately.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1.
+- [TRADEMARKS.md](TRADEMARKS.md) — use of the project name and logo.
+- Code is licensed under the [Apache License 2.0](LICENSE). The specification and documentation are licensed under [CC BY 4.0](LICENSES/CC-BY-4.0.txt). [REUSE.toml](REUSE.toml) records the licence of every path, and [NOTICE](NOTICE) lists third-party material.

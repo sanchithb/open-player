@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "bad",
+  "kind": "osd",
+  "markerTypes": { "chapter": { "color": "#FFFFFF" } }
+}

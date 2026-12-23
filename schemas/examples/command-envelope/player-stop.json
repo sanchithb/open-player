@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAG7H9J1K3M5N7P9Q1R3S5", "seq": 1250, "issuer": "sms.example.com", "type": "player.stop",
+  "issuedAt": "2026-12-18T12:00:00.000Z", "expiresAt": "2026-12-18T12:05:00.000Z",
+  "target": { "devices": ["stb-7f3a9c21"] },
+  "payload": { "reason": "concurrent-stream-abuse", "message": "Playback was stopped by your service provider. Call 1800-000-000 for help.", "lang": "en" },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..vnwRCnw_N-NrZKM-POSc5prfwVCTcYExPrDBzwWbFeHpxZYMB8QT71ZvsxzKc3oTHKdy1KTp5A9XzigjXrvXDA" }

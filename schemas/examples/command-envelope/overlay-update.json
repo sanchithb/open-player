@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQ9A2B4C6D8E0F2G4H6J8K0", "seq": 1235, "issuer": "sms.example.com", "type": "overlay.update",
+  "issuedAt": "2026-12-18T10:20:00.000Z", "expiresAt": "2026-12-18T12:00:00.000Z",
+  "target": { "groups": ["lco:LCO-4411"] },
+  "payload": { "id": "fp-emm-20261218-1000", "patch": { "style": { "color": "#FFFF00", "background": { "color": "#1A237E" } }, "layout": { "mode": "random-hop", "hopIntervalMs": 4000 } } },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..RaT80eusg_JWAy1Uxwh-Kj7Sqj-GcPU61PyXXm9-BlcgL45q2-Gy3UiKvOnJzmt0aWHR5pvAD9_NMrAwI0JgDA" }

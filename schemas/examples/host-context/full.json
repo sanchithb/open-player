@@ -1,0 +1,11 @@
+{
+  "userId": "u-8f14e45f",
+  "profileId": "p-2",
+  "subscriberId": "SUB-00042917",
+  "householdId": "HH-7741",
+  "groups": ["plan:premium", "region:IN-KA", "lco:LCO-4411"],
+  "consent": { "analytics": true, "advertising": false, "diagnostics": true, "personalisation": false,
+               "tcfString": "CQGd2UAQGd2UAAHABBENBREgAP_AAH_AAAqIJtNV_H__bW9r-f5_aft0eY1P9_r37uQzDhfNk-8F3L_W_LwX52E7NF36tq4KmR4ku1LBIUNlHMHUDUmwaokVryHsak2cpzNKJ7BEknMZOydYGF9vmxtj-YKY7_5_d_bx2D-t_9v239z3z81Xn3d53-_03LCdV5_9Dfn9fR_bc9KPt_58v8v8_____3_e__3_7997BIiAaADgAJYAlwBqgFFgLqAYIA4ABBwCLAEZgJEATSAnYBQgCqgFbALaAXcAvcBhADEAGoAPQAhUBEAE2gKlAWwAu4Bh4DPgGkANSAdGA_8CYAGAA" },
+  "attributes": { "vc": "VC00012345678", "ifa": "6d8a4b7e-0f2c-4a8e-9b1d-3c5e7f9a1b2c", "ifaType": "aaid", "appTheme": "dark", "isFirstLaunch": false, "launchCount": 12 },
+  "geo": { "country": "IN", "region": "IN-KA" }
+}

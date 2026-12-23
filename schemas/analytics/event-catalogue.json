@@ -1,0 +1,1662 @@
+{
+  "$schema": "https://openplayer.dev/schemas/analytics-event-catalogue/v1.json",
+  "specVersion": "1.0",
+  "schema": "openplayer.analytics/1.0",
+  "groups": [
+    {
+      "id": "session",
+      "title": "Session"
+    },
+    {
+      "id": "play-pause",
+      "title": "Play/pause"
+    },
+    {
+      "id": "seeking",
+      "title": "Seeking"
+    },
+    {
+      "id": "buffering",
+      "title": "Buffering"
+    },
+    {
+      "id": "quality-tracks",
+      "title": "Quality/tracks"
+    },
+    {
+      "id": "display",
+      "title": "Display"
+    },
+    {
+      "id": "periodic",
+      "title": "Periodic"
+    },
+    {
+      "id": "drm",
+      "title": "DRM"
+    },
+    {
+      "id": "live-tv",
+      "title": "Live TV"
+    },
+    {
+      "id": "ui",
+      "title": "UI"
+    },
+    {
+      "id": "ads",
+      "title": "Ads"
+    },
+    {
+      "id": "overlays-commands",
+      "title": "Overlays/commands (compliance)"
+    },
+    {
+      "id": "policy",
+      "title": "Policy"
+    },
+    {
+      "id": "offline",
+      "title": "Offline"
+    },
+    {
+      "id": "diagnostics",
+      "title": "Diagnostics"
+    },
+    {
+      "id": "custom",
+      "title": "Custom"
+    }
+  ],
+  "events": [
+    {
+      "name": "player_init",
+      "group": "session",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "PlayerInitData",
+      "spec": [
+        "S10.3",
+        "S8"
+      ],
+      "since": "1.0",
+      "description": "The player was created and its persistent analytics queue restored (§8 F1 step 3); the first event of every player, outside any session."
+    },
+    {
+      "name": "session_start",
+      "group": "session",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "SessionStartData",
+      "spec": [
+        "S10.3",
+        "S10.6",
+        "S3"
+      ],
+      "since": "1.0",
+      "description": "A new analytics session began: load() was accepted, a zap replaced the source, the next play after a pause timeout, or a live rotation (§S10.6). The first event of every session."
+    },
+    {
+      "name": "manifest_loaded",
+      "group": "session",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "ManifestLoadedData",
+      "spec": [
+        "S10.3",
+        "S5"
+      ],
+      "since": "1.0",
+      "description": "The manifest was parsed and tracks were published (engine manifestloaded, §S5). Sources without a manifest (progressive, multicast, local, WHEP) report it when the media's tracks are known, with request_ms and parse_ms null."
+    },
+    {
+      "name": "session_end",
+      "group": "session",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "SessionEndData",
+      "spec": [
+        "S10.3",
+        "S10.4",
+        "S10.6"
+      ],
+      "since": "1.0",
+      "description": "The session ended. Carries the totals of §S10.4, computed from the state-machine intervals on the monotonic clock (§S3). The last event of every session."
+    },
+    {
+      "name": "play_requested",
+      "group": "play-pause",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "PlayRequestedData",
+      "spec": [
+        "S10.3",
+        "S10.4",
+        "S3"
+      ],
+      "since": "1.0",
+      "description": "A play intent while the session is not paused: the first play of the session, a restart from ended, or an automatic restart (§S10.4 Play log). A play intent while paused is reported as resume."
+    },
+    {
+      "name": "first_frame",
+      "group": "play-pause",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "FirstFrameData",
+      "spec": [
+        "S10.3",
+        "S10.4",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "The first frame of a play start was rendered. startup_ms is the §S10.4 startup time; the waterfall phases are the durations of the operations on the startup path, may overlap or precede the play intent, and do not necessarily sum to startup_ms (§S10.11 #10)."
+    },
+    {
+      "name": "playing",
+      "group": "play-pause",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "PlayingData",
+      "spec": [
+        "S10.3",
+        "S3"
+      ],
+      "since": "1.0",
+      "description": "The state machine entered playing (§S3); cause says what preceded it."
+    },
+    {
+      "name": "pause",
+      "group": "play-pause",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "PauseData",
+      "spec": [
+        "S10.3",
+        "S10.4"
+      ],
+      "since": "1.0",
+      "description": "Playback paused (§S10.4 Pause log); the position is in the envelope."
+    },
+    {
+      "name": "resume",
+      "group": "play-pause",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "ResumeData",
+      "spec": [
+        "S10.3",
+        "S10.4"
+      ],
+      "since": "1.0",
+      "description": "A play intent while paused (§S10.4 Pause duration)."
+    },
+    {
+      "name": "seek",
+      "group": "seeking",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "SeekData",
+      "spec": [
+        "S10.3",
+        "S10.4",
+        "S3"
+      ],
+      "since": "1.0",
+      "description": "A seek completed (§S10.4 Forward/Backward log, Seek latency). Seeks started while another is in progress merge into one event: from_s before the first, to_s of the last, latency from the first. Seeks recorded before ready (§S3 rule 13) are start positions, not seeks."
+    },
+    {
+      "name": "trickplay",
+      "group": "seeking",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "TrickplayData",
+      "spec": [
+        "S10.3",
+        "S10.4"
+      ],
+      "since": "1.0",
+      "description": "A trick-play run (fast-forward or rewind from the rewind/fast-forward keys or controls) ended: normal playback resumed, playback paused, or a seek committed the position (§S10.4 Forward/Backward log)."
+    },
+    {
+      "name": "rate_change",
+      "group": "seeking",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "RateChangeData",
+      "spec": [
+        "S10.3",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "The playback rate set through setPlaybackRate() or the speed control changed (§S10.11 #8). Low-latency catch-up and sign-language synchronisation adjustments are not reported."
+    },
+    {
+      "name": "rebuffer_start",
+      "group": "buffering",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "RebufferStartData",
+      "spec": [
+        "S10.3",
+        "S3"
+      ],
+      "since": "1.0",
+      "description": "A buffering interval with cause rebuffer began (§S3 rules 1–3); startup and seek waiting are never rebuffering."
+    },
+    {
+      "name": "rebuffer_end",
+      "group": "buffering",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "RebufferEndData",
+      "spec": [
+        "S10.3",
+        "S3",
+        "S10.4"
+      ],
+      "since": "1.0",
+      "description": "The rebuffering interval ended, for any reason."
+    },
+    {
+      "name": "stall_recovered",
+      "group": "buffering",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "StallRecoveredData",
+      "spec": [
+        "S10.3",
+        "S3"
+      ],
+      "since": "1.0",
+      "description": "The stall watchdog's recovery ladder resumed playback (§S3 rule 3)."
+    },
+    {
+      "name": "quality_change",
+      "group": "quality-tracks",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "QualityChangeData",
+      "spec": [
+        "S10.3",
+        "S5"
+      ],
+      "since": "1.0",
+      "description": "The rendered video variant changed: reported at the first frame of the new variant, not when it was requested."
+    },
+    {
+      "name": "audio_track_change",
+      "group": "quality-tracks",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AudioTrackChangeData",
+      "spec": [
+        "S10.3",
+        "S10.11",
+        "S15.4"
+      ],
+      "since": "1.0",
+      "description": "The selected audio track changed, including the initial automatic choice (§S10.11 #7, #17)."
+    },
+    {
+      "name": "text_track_change",
+      "group": "quality-tracks",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "TextTrackChangeData",
+      "spec": [
+        "S10.3",
+        "S15.1"
+      ],
+      "since": "1.0",
+      "description": "Captions or subtitles were switched on, off or to another track, including automatic forced-narrative selection (§S15.1)."
+    },
+    {
+      "name": "caption_style_change",
+      "group": "quality-tracks",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "CaptionStyleChangeData",
+      "spec": [
+        "S10.3",
+        "S15.2",
+        "S15.3"
+      ],
+      "since": "1.0",
+      "description": "The caption style changed (§S15.2, §S15.3), reported once the change is applied (a live-preview session reports its final result)."
+    },
+    {
+      "name": "volume_change",
+      "group": "quality-tracks",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": true,
+      "dataType": "VolumeChangeData",
+      "spec": [
+        "S10.3",
+        "S10.9",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "Volume or mute changed, throttled to one event per second: changes within a second are merged (from_* before the first, to_* after the last) (§S10.11 #5)."
+    },
+    {
+      "name": "fullscreen_change",
+      "group": "display",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "FullscreenChangeData",
+      "spec": [
+        "S10.3",
+        "S7.15"
+      ],
+      "since": "1.0",
+      "description": "Fullscreen was entered or left."
+    },
+    {
+      "name": "pip_change",
+      "group": "display",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "PipChangeData",
+      "spec": [
+        "S10.3",
+        "S7.15"
+      ],
+      "since": "1.0",
+      "description": "Picture-in-picture was entered or left."
+    },
+    {
+      "name": "cast_start",
+      "group": "display",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "CastStartData",
+      "spec": [
+        "S10.3",
+        "S7.15"
+      ],
+      "since": "1.0",
+      "description": "Playback moved to a cast or remote-playback receiver."
+    },
+    {
+      "name": "cast_end",
+      "group": "display",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "CastEndData",
+      "spec": [
+        "S10.3"
+      ],
+      "since": "1.0",
+      "description": "Remote playback ended."
+    },
+    {
+      "name": "visibility_change",
+      "group": "display",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "VisibilityChangeData",
+      "spec": [
+        "S10.3",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "The app or page moved to the foreground or background (§S10.11 #4)."
+    },
+    {
+      "name": "heartbeat",
+      "group": "periodic",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "HeartbeatData",
+      "spec": [
+        "S10.3",
+        "S10.5",
+        "S18.5"
+      ],
+      "since": "1.0",
+      "description": "Every analytics.heartbeatIntervalSec (VOD 30, live 10) while a session is active (§S10.5). Counters are deltas since the previous heartbeat of the session (since session_start for the first), so the backend can rebuild every duration when session_end is lost; latency_s, buffer_s, bandwidth_kbps and cdn are samples at heartbeat time."
+    },
+    {
+      "name": "timeupdate",
+      "group": "periodic",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": true,
+      "dataType": "TimeupdateData",
+      "spec": [
+        "S10.3",
+        "S10.9",
+        "S2.2"
+      ],
+      "since": "1.0",
+      "description": "Position tick at the player-event rate (4 Hz, §S2.2). High volume: event sampling applies and analytics.sampling.events.timeupdate defaults to 0, so it is off unless enabled (§S10.9). The position is in the envelope."
+    },
+    {
+      "name": "drm_keysystem_selected",
+      "group": "drm",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DrmKeysystemSelectedData",
+      "spec": [
+        "S10.3",
+        "S6.3",
+        "S6.5"
+      ],
+      "since": "1.0",
+      "description": "Key-system selection (§S6.3) chose a system for the session."
+    },
+    {
+      "name": "drm_license_requested",
+      "group": "drm",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DrmLicenseRequestedData",
+      "spec": [
+        "S10.3",
+        "S6.4"
+      ],
+      "since": "1.0",
+      "description": "A license-pipeline message was sent (§S6.4 step 3)."
+    },
+    {
+      "name": "drm_license_received",
+      "group": "drm",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DrmLicenseReceivedData",
+      "spec": [
+        "S10.3",
+        "S6.4"
+      ],
+      "since": "1.0",
+      "description": "A license was applied (§S6.4 step 7)."
+    },
+    {
+      "name": "drm_license_failed",
+      "group": "drm",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DrmLicenseFailedData",
+      "spec": [
+        "S10.3",
+        "S6.4"
+      ],
+      "since": "1.0",
+      "description": "A license exchange failed after retries and failover (§S6.4 step 8); an error event with the same code follows."
+    },
+    {
+      "name": "drm_key_status",
+      "group": "drm",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DrmKeyStatusData",
+      "spec": [
+        "S10.3",
+        "S6.5"
+      ],
+      "since": "1.0",
+      "description": "A key changed status (§S6.5); one event per key and status change."
+    },
+    {
+      "name": "drm_session_rebuilt",
+      "group": "drm",
+      "classes": [
+        "diagnostics"
+      ],
+      "consentByClass": {
+        "diagnostics": "diagnostics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DrmSessionRebuiltData",
+      "spec": [
+        "S10.3",
+        "S6.6"
+      ],
+      "since": "1.0",
+      "description": "MediaKeys and sessions were rebuilt after the platform closed them, and playback resumed at the position without an error screen (§S6.6 Session loss)."
+    },
+    {
+      "name": "zap",
+      "group": "live-tv",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "ZapData",
+      "spec": [
+        "S10.3",
+        "S10.4",
+        "S18.5"
+      ],
+      "since": "1.0",
+      "description": "A channel change reached the first frame of the new channel; emitted in the new session (§S10.4 Zap time). A zap that fails before its first frame produces only session_start (reason zap) and session_end."
+    },
+    {
+      "name": "epg_open",
+      "group": "live-tv",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "EpgOpenData",
+      "spec": [
+        "S10.3",
+        "S2.1"
+      ],
+      "since": "1.0",
+      "description": "The EPG was opened: from the player UI (epg control or guide key) or reported by the host through overlays.setAppScreen('epg')."
+    },
+    {
+      "name": "startover",
+      "group": "live-tv",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "StartoverData",
+      "spec": [
+        "S10.3",
+        "S2.1"
+      ],
+      "since": "1.0",
+      "description": "Playback jumped to the start of the current programme within the DVR window (liveTv.startOver())."
+    },
+    {
+      "name": "timeshift",
+      "group": "live-tv",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "TimeshiftData",
+      "spec": [
+        "S10.3",
+        "S14.4"
+      ],
+      "since": "1.0",
+      "description": "Live playback moved behind the live edge by more than the live threshold of §S14.4 (max(3 × segment duration, targetLatency + 2 s)), or returned within it."
+    },
+    {
+      "name": "ui_interaction",
+      "group": "ui",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "UiInteractionData",
+      "spec": [
+        "S10.3",
+        "S14.2"
+      ],
+      "since": "1.0",
+      "description": "The viewer activated a control of the built-in UI (§S14.2)."
+    },
+    {
+      "name": "settings_open",
+      "group": "ui",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "SettingsOpenData",
+      "spec": [
+        "S10.3",
+        "S14.6"
+      ],
+      "since": "1.0",
+      "description": "The settings menu, or one of its sections, was opened (§S14.6)."
+    },
+    {
+      "name": "thumbnail_scrub",
+      "group": "ui",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "ThumbnailScrubData",
+      "spec": [
+        "S10.3",
+        "S8.4",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "A scrub with thumbnail previews ended (§S10.11 #28 Scrub accuracy)."
+    },
+    {
+      "name": "marker_clicked",
+      "group": "ui",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "MarkerClickedData",
+      "spec": [
+        "S10.3",
+        "S8.3"
+      ],
+      "since": "1.0",
+      "description": "The viewer activated a timeline marker; the seek it triggers is reported as seek with method marker (§S8.3)."
+    },
+    {
+      "name": "marker_reached",
+      "group": "ui",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "MarkerReachedData",
+      "spec": [
+        "S10.3",
+        "S8.3"
+      ],
+      "since": "1.0",
+      "description": "The playhead crossed a marker, once per pass (§S8.3)."
+    },
+    {
+      "name": "chapter_change",
+      "group": "ui",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "ChapterChangeData",
+      "spec": [
+        "S10.3",
+        "S8.1"
+      ],
+      "since": "1.0",
+      "description": "The playhead entered another chapter."
+    },
+    {
+      "name": "rage_click",
+      "group": "ui",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "RageClickData",
+      "spec": [
+        "S10.3",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "Three or more activations of one control within 1 s with no state change (§S10.3, §S10.11 #9)."
+    },
+    {
+      "name": "still_watching_prompt",
+      "group": "ui",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "StillWatchingPromptData",
+      "spec": [
+        "S10.3",
+        "S14.6"
+      ],
+      "since": "1.0",
+      "description": "The Still watching? prompt was answered or timed out (§S14.6)."
+    },
+    {
+      "name": "ad_request",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdRequestData",
+      "spec": [
+        "S10.3",
+        "S9.2"
+      ],
+      "since": "1.0",
+      "description": "An ad request completed or failed (§S9.2)."
+    },
+    {
+      "name": "ad_break_start",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdBreakStartData",
+      "spec": [
+        "S10.3",
+        "S9.1"
+      ],
+      "since": "1.0",
+      "description": "An ad break began (AdTimeline state playing, §S9.1)."
+    },
+    {
+      "name": "ad_start",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdStartData",
+      "spec": [
+        "S10.3",
+        "S9.2"
+      ],
+      "since": "1.0",
+      "description": "An ad rendered its first frame (Impression, creativeView and start fire then, §S9.2)."
+    },
+    {
+      "name": "ad_quartile",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdQuartileData",
+      "spec": [
+        "S10.3",
+        "S9.2"
+      ],
+      "since": "1.0",
+      "description": "An ad reached 25, 50, 75 or 100 % of its played ad time (pauses and buffering excluded, §S9.2); q 4 is emitted immediately before ad_complete."
+    },
+    {
+      "name": "ad_click",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdClickData",
+      "spec": [
+        "S10.3",
+        "S9.2"
+      ],
+      "since": "1.0",
+      "description": "The viewer activated the ad's click-through (§S9.2)."
+    },
+    {
+      "name": "ad_skip",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdSkipData",
+      "spec": [
+        "S10.3",
+        "S9.2"
+      ],
+      "since": "1.0",
+      "description": "The viewer skipped the ad (§S9.2)."
+    },
+    {
+      "name": "ad_complete",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdCompleteData",
+      "spec": [
+        "S10.3",
+        "S9.2"
+      ],
+      "since": "1.0",
+      "description": "The ad played to its end."
+    },
+    {
+      "name": "ad_error",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdErrorData",
+      "spec": [
+        "S10.3",
+        "S9.2",
+        "S13.3"
+      ],
+      "since": "1.0",
+      "description": "An ad or ad request failed; the ad, then the break, is skipped (§S9.2). An error event with the same code is emitted as well."
+    },
+    {
+      "name": "ad_break_end",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdBreakEndData",
+      "spec": [
+        "S10.3",
+        "S9.1"
+      ],
+      "since": "1.0",
+      "description": "The ad break ended and content resumed or the break was abandoned."
+    },
+    {
+      "name": "ad_viewability",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdViewabilityData",
+      "spec": [
+        "S10.3",
+        "S9.6"
+      ],
+      "since": "1.0",
+      "description": "Viewability and audibility of an ad were measured (§S9.6)."
+    },
+    {
+      "name": "pause_ad_shown",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "PauseAdShownData",
+      "spec": [
+        "S10.3",
+        "S9.5"
+      ],
+      "since": "1.0",
+      "description": "A pause ad was displayed (§S9.5)."
+    },
+    {
+      "name": "ad_loudness_adjusted",
+      "group": "ads",
+      "classes": [
+        "advertising",
+        "analytics"
+      ],
+      "consentByClass": {
+        "advertising": "advertising",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "AdLoudnessAdjustedData",
+      "spec": [
+        "S10.3",
+        "S9.7"
+      ],
+      "since": "1.0",
+      "description": "The player attenuated a CSAI creative to the loudness target (§S9.7)."
+    },
+    {
+      "name": "overlay_displayed",
+      "group": "overlays-commands",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "OverlayDisplayedData",
+      "spec": [
+        "S10.3",
+        "S7.13"
+      ],
+      "since": "1.0",
+      "description": "Proof-of-display record (§S7.13): one per displayed interval of an overlay instance, emitted when the interval ends. Normally one interval per instance; an instance interrupted by the app going to the background (§S7.7 rule 10) yields one record per interval, with the same overlay_id and instance. The proof fields event, content_id, channel_id and device_id travel as the envelope event, content.id, content.channel_id and context device.id."
+    },
+    {
+      "name": "overlay_hidden",
+      "group": "overlays-commands",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "OverlayHiddenData",
+      "spec": [
+        "S10.3",
+        "S7.13"
+      ],
+      "since": "1.0",
+      "description": "Any overlay instance (with or without proof logging) stopped being displayed."
+    },
+    {
+      "name": "overlay_ack",
+      "group": "overlays-commands",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "OverlayAckData",
+      "spec": [
+        "S10.3",
+        "S7.1"
+      ],
+      "since": "1.0",
+      "description": "The viewer acknowledged a forced message (§S7.1 forced-message)."
+    },
+    {
+      "name": "overlay_tamper",
+      "group": "overlays-commands",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "OverlayTamperData",
+      "spec": [
+        "S10.3",
+        "S7.12"
+      ],
+      "since": "1.0",
+      "description": "A tamper check kept failing beyond tamperPolicy.graceMs and the tamperAction was applied (§S7.12); 6003 is raised as well."
+    },
+    {
+      "name": "command_received",
+      "group": "overlays-commands",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "CommandReceivedData",
+      "spec": [
+        "S10.3",
+        "S12.2"
+      ],
+      "since": "1.0",
+      "description": "A command envelope that passed schema validation (§S12.2 step 1) was received, before the remaining verification steps."
+    },
+    {
+      "name": "command_rejected",
+      "group": "overlays-commands",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "CommandRejectedData",
+      "spec": [
+        "S10.3",
+        "S12.2",
+        "S7.4"
+      ],
+      "since": "1.0",
+      "description": "A command, or an in-band, license or API overlay, failed verification (§S12.2 steps 1–5 and 7, §S7.4 rule 9). Not-targeted envelopes are dropped silently and are not reported (§S12.2 step 6)."
+    },
+    {
+      "name": "command_executed",
+      "group": "overlays-commands",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "CommandExecutedData",
+      "spec": [
+        "S10.3",
+        "S12.2",
+        "S12.4"
+      ],
+      "since": "1.0",
+      "description": "A verified command was dispatched and its handler finished (§S12.2 step 8)."
+    },
+    {
+      "name": "rating_card_shown",
+      "group": "policy",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "RatingCardShownData",
+      "spec": [
+        "S10.3",
+        "S18.3",
+        "S18.6"
+      ],
+      "since": "1.0",
+      "description": "A rating card was displayed (§S7.1 rating-card, §S18)."
+    },
+    {
+      "name": "parental_block",
+      "group": "policy",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "ParentalBlockData",
+      "spec": [
+        "S10.3",
+        "S18.3",
+        "S14.6"
+      ],
+      "since": "1.0",
+      "description": "Parental control blocked the content (7013) or locked the PIN entry."
+    },
+    {
+      "name": "parental_unlock",
+      "group": "policy",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "ParentalUnlockData",
+      "spec": [
+        "S10.3",
+        "S18.3"
+      ],
+      "since": "1.0",
+      "description": "Blocked content was unlocked."
+    },
+    {
+      "name": "concurrency_denied",
+      "group": "policy",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "ConcurrencyDeniedData",
+      "spec": [
+        "S10.3",
+        "S6.7"
+      ],
+      "since": "1.0",
+      "description": "The concurrency heartbeat answered allow: false (§S6.7); 4020 is raised as well."
+    },
+    {
+      "name": "device_blocked",
+      "group": "policy",
+      "classes": [
+        "compliance"
+      ],
+      "consentByClass": {
+        "compliance": "necessary"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "DeviceBlockedData",
+      "spec": [
+        "S10.3",
+        "S12.3",
+        "S6.10"
+      ],
+      "since": "1.0",
+      "description": "The device was blocked by a device.block command or a CAS blacklist event (§S12.3, §S6.10); 7012 is raised as well."
+    },
+    {
+      "name": "download_start",
+      "group": "offline",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DownloadStartData",
+      "spec": [
+        "S10.3",
+        "S6.8"
+      ],
+      "since": "1.0",
+      "description": "An offline download started (OfflineApi.download, §S6.8)."
+    },
+    {
+      "name": "download_progress",
+      "group": "offline",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": true,
+      "dataType": "DownloadProgressData",
+      "spec": [
+        "S10.3",
+        "S10.9"
+      ],
+      "since": "1.0",
+      "description": "Download progress (sampled, §S10.9)."
+    },
+    {
+      "name": "download_complete",
+      "group": "offline",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DownloadCompleteData",
+      "spec": [
+        "S10.3",
+        "S6.8"
+      ],
+      "since": "1.0",
+      "description": "An offline download completed."
+    },
+    {
+      "name": "download_failed",
+      "group": "offline",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DownloadFailedData",
+      "spec": [
+        "S10.3",
+        "S6.8"
+      ],
+      "since": "1.0",
+      "description": "An offline download failed (8006 or the underlying error)."
+    },
+    {
+      "name": "offline_play",
+      "group": "offline",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "OfflinePlayData",
+      "spec": [
+        "S10.3",
+        "S6.8"
+      ],
+      "since": "1.0",
+      "description": "Playback of a downloaded item started."
+    },
+    {
+      "name": "error",
+      "group": "diagnostics",
+      "classes": [
+        "diagnostics",
+        "analytics"
+      ],
+      "consentByClass": {
+        "diagnostics": "diagnostics",
+        "analytics": "analytics"
+      },
+      "critical": true,
+      "sampleable": false,
+      "dataType": "ErrorData",
+      "spec": [
+        "S10.3",
+        "S13.1"
+      ],
+      "since": "1.0",
+      "description": "An error of any severity (§S13.1): the error object in snake_case; session_id, position and ts are in the envelope. Never event-sampled (§S10.9). Without diagnostics or analytics consent it is captured through analytics.consent.necessaryEvents only when its severity is fatal (§S10.10)."
+    },
+    {
+      "name": "capability_report",
+      "group": "diagnostics",
+      "classes": [
+        "diagnostics",
+        "analytics"
+      ],
+      "consentByClass": {
+        "diagnostics": "diagnostics",
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "CapabilityReportData",
+      "spec": [
+        "S10.3",
+        "S6.3",
+        "S18.0",
+        "S19.6"
+      ],
+      "since": "1.0",
+      "description": "Device capabilities, once per install and once per package version (§S10.3, §S10.11 #13); outside any session."
+    },
+    {
+      "name": "memory_warning",
+      "group": "diagnostics",
+      "classes": [
+        "diagnostics"
+      ],
+      "consentByClass": {
+        "diagnostics": "diagnostics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "MemoryWarningData",
+      "spec": [
+        "S10.3",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "The OS signalled memory pressure (§S10.11 #16); 9008 is raised as well."
+    },
+    {
+      "name": "thermal_warning",
+      "group": "diagnostics",
+      "classes": [
+        "diagnostics"
+      ],
+      "consentByClass": {
+        "diagnostics": "diagnostics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "ThermalWarningData",
+      "spec": [
+        "S10.3",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "The thermal state changed and the new or previous state is not nominal (§S10.11 #16). Android statuses map NONE → nominal, LIGHT and MODERATE → fair, SEVERE → serious, CRITICAL and above → critical."
+    },
+    {
+      "name": "decoder_reset",
+      "group": "diagnostics",
+      "classes": [
+        "diagnostics"
+      ],
+      "consentByClass": {
+        "diagnostics": "diagnostics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "DecoderResetData",
+      "spec": [
+        "S10.3",
+        "S3"
+      ],
+      "since": "1.0",
+      "description": "The decoder or pipeline was reset (§S3 rule 3 step d, 3001 recovery, surface loss)."
+    },
+    {
+      "name": "abr_decision",
+      "group": "diagnostics",
+      "classes": [
+        "diagnostics"
+      ],
+      "consentByClass": {
+        "diagnostics": "diagnostics"
+      },
+      "critical": false,
+      "sampleable": true,
+      "dataType": "AbrDecisionData",
+      "spec": [
+        "S10.3",
+        "S5.1",
+        "S10.11"
+      ],
+      "since": "1.0",
+      "description": "One ABR decision (§S5.1), sampled at analytics.abrTrace.sampleRate when analytics.abrTrace.enabled (§S10.11 #30)."
+    },
+    {
+      "name": "custom",
+      "group": "custom",
+      "classes": [
+        "analytics"
+      ],
+      "consentByClass": {
+        "analytics": "analytics"
+      },
+      "critical": false,
+      "sampleable": false,
+      "dataType": "CustomData",
+      "spec": [
+        "S10.3",
+        "S2.1"
+      ],
+      "since": "1.0",
+      "description": "A host event from analytics.track(name, props)."
+    }
+  ]
+}

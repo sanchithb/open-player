@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cmd-01JF000001",
+  "seq": 1,
+  "type": "ping",
+  "issuedAt": "2026-12-18T09:59:58Z",
+  "notBefore": null,
+  "payload": {}
+}

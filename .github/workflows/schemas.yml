@@ -1,0 +1,137 @@
+# Schemas and generated code (G0.7): validation, generated-code freshness and the round-trip tests in
+# TypeScript, Kotlin, C++ (GCC, Clang, MSVC) and Swift. See tools/schema-tools/README.md.
+# Actions are pinned by full commit SHA; the comment gives the release tag.
+name: schemas
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "schemas/**"
+      - "tools/schema-tools/**"
+      - "packages/js/schemas/**"
+      - "packages/android/**"
+      - "packages/apple/**"
+      - "packages/cpp/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
+      - ".github/workflows/schemas.yml"
+  pull_request:
+    paths:
+      - "schemas/**"
+      - "tools/schema-tools/**"
+      - "packages/js/schemas/**"
+      - "packages/android/**"
+      - "packages/apple/**"
+      - "packages/cpp/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
+      - ".github/workflows/schemas.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schemas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typescript:
+    name: Validate, generate --check, TypeScript round trip
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm version comes from "packageManager" in package.json (pnpm@9.15.4).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Validate schemas, examples and data files
+        run: pnpm --filter @openplayer/schema-tools validate
+      - name: Generated code is up to date
+        run: pnpm --filter @openplayer/schema-tools generate:check
+      - name: Generator unit tests
+        run: pnpm --filter @openplayer/schema-tools test
+      - name: Type-check the generated TypeScript
+        run: pnpm --filter @openplayer/schemas typecheck
+      - name: TypeScript round trip
+        run: pnpm --filter @openplayer/schemas test
+
+  kotlin:
+    name: Kotlin round trip
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      # Also validates the checksum of gradle/wrapper/gradle-wrapper.jar.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Gradle :schema:test
+        working-directory: packages/android
+        run: sh ./gradlew :schema:test --console=plain
+
+  cpp:
+    name: C++ round trip (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu-gcc
+            os: ubuntu-latest
+            cxx: g++
+          - name: ubuntu-clang
+            os: ubuntu-latest
+            cxx: clang++
+          - name: windows-msvc
+            os: windows-latest
+            cxx: ""
+          - name: macos-clang
+            os: macos-latest
+            cxx: clang++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure
+        shell: bash
+        run: >
+          cmake -S packages/cpp -B packages/cpp/build
+          -DCMAKE_BUILD_TYPE=Release
+          -DOPENPLAYER_BUILD_TESTS=ON
+          -DOPENPLAYER_WARNINGS_AS_ERRORS=ON
+          ${{ matrix.cxx && format('-DCMAKE_CXX_COMPILER={0}', matrix.cxx) || '' }}
+      - name: Build
+        run: cmake --build packages/cpp/build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir packages/cpp/build -C Release --output-on-failure
+
+  swift:
+    name: Swift round trip
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+      - run: swift --version
+      - name: swift test
+        working-directory: packages/apple
+        run: swift test

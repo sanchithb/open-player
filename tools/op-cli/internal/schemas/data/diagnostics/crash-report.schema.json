@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/crash-report/v1.json",
+  "title": "CrashReport",
+  "description": "Crash report (§S11), POSTed to logging.crash.url as application/json: web error/unhandledrejection filtered to OpenPlayer frames; Android UncaughtExceptionHandler and ApplicationExitInfo (native crashes, ANRs, API 30+); Apple MetricKit MXCrashDiagnostic and MXHangDiagnostic; Crashpad minidumps (Linux, Windows); HarmonyOS hiAppEvent crash events; Roku: last-session error only. Reports of a crash that killed the process are sent at the next start. Diagnostics data: sent only with diagnostics consent (§S17.1).",
+  "x-spec": "S11",
+  "type": "object",
+  "properties": {
+    "schema": { "type": "string", "minLength": 1, "pattern": "^openplayer\\.crash/1\\.(0|[1-9][0-9]*)$", "description": "Crash format version openplayer.crash/1.<minor>; this schema describes 1.0." },
+    "report_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7", "description": "Unique report ID; the collector de-duplicates by it." },
+    "kind": {
+      "type": "string",
+      "enum": ["crash", "anr", "hang", "exception", "native"],
+      "description": "What happened.",
+      "x-enum-descriptions": {
+        "crash": "An uncaught managed exception terminated the process (Kotlin/Java, Swift runtime trap, ArkTS).",
+        "anr": "Android Application Not Responding (ApplicationExitInfo REASON_ANR).",
+        "hang": "Main-thread hang (MetricKit MXHangDiagnostic, watchdog).",
+        "exception": "An uncaught exception or unhandled rejection that did not terminate the process (web error and unhandledrejection with OpenPlayer frames).",
+        "native": "A native crash: signal or structured exception in C/C++ code (Crashpad minidump, ApplicationExitInfo REASON_CRASH_NATIVE)."
+      }
+    },
+    "ts": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Time of the crash when the platform reports it, else the time it was detected." },
+    "detected_at": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Time the report was built (the next start for crashes that killed the process)." },
+    "platform": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId", "description": "Platform (§S1)." },
+    "device": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsContextDevice", "description": "The device; device.id is the analytics ID (§S17.2)." },
+    "app_id": { "type": "string", "minLength": 1, "description": "app.id." },
+    "versions": { "$ref": "https://openplayer.dev/schemas/log-record/v1.json#/$defs/DiagnosticsVersions", "description": "Versions at the time of the crash." },
+    "session_id": {
+      "oneOf": [{ "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7" }, { "type": "null" }],
+      "description": "Analytics session active at the crash; null when none."
+    },
+    "player_id": {
+      "oneOf": [{ "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7" }, { "type": "null" }],
+      "description": "Player active at the crash; null when none or unknown."
+    },
+    "player_state": {
+      "oneOf": [
+        { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsPlayerState" },
+        { "type": "null" }
+      ],
+      "description": "State-machine state at the crash; null when unknown."
+    },
+    "position_s": { "type": ["number", "null"], "x-unit": "s", "description": "Content position at the crash; null when unknown." },
+    "exception": {
+      "title": "CrashReportException",
+      "description": "Managed exception; present for kinds crash and exception.",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "minLength": 1, "description": "Exception class or error name, e.g. java.lang.IllegalStateException, TypeError." },
+        "message": { "type": ["string", "null"], "minLength": 1, "description": "Exception message, redacted per logging.redact; null when empty." }
+      },
+      "required": ["type", "message"],
+      "additionalProperties": false
+    },
+    "signal": {
+      "title": "CrashReportSignal",
+      "description": "Native signal; present for kind native.",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Signal or exception name, e.g. SIGSEGV, EXCEPTION_ACCESS_VIOLATION." },
+        "number": { "type": ["integer", "null"], "description": "Signal number or exception code; null when unknown." },
+        "code": { "type": ["string", "null"], "minLength": 1, "description": "Signal code, e.g. SEGV_MAPERR; null when unknown." },
+        "fault_address": { "type": ["string", "null"], "minLength": 1, "pattern": "^0x[0-9a-f]+$", "description": "Faulting address, 0x-prefixed hex; null when unknown." }
+      },
+      "required": ["name", "number", "code", "fault_address"],
+      "additionalProperties": false
+    },
+    "exit_reason": { "type": "string", "minLength": 1, "description": "Platform description of the termination where one exists: ApplicationExitInfo reason and description, MetricKit exception type and code, Roku last-session error." },
+    "frames": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/CrashReportStackFrame", "description": "A frame." },
+      "description": "Stack of the crashing (or hung) thread, innermost frame first; empty when the platform gives none."
+    },
+    "threads": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/CrashReportThread", "description": "A thread." },
+      "description": "Other threads, when the platform reports them (native crashes, hangs)."
+    },
+    "logs": {
+      "type": "array",
+      "items": { "$ref": "https://openplayer.dev/schemas/log-record/v1.json", "description": "A record without its context member." },
+      "maxItems": 200,
+      "description": "The last log records before the crash, oldest first: at most 200 (§S11)."
+    },
+    "attachments": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/CrashReportAttachment", "description": "An attachment." },
+      "description": "Binary diagnostics such as a Crashpad minidump."
+    }
+  },
+  "required": [
+    "schema", "report_id", "kind", "ts", "detected_at", "platform", "device", "app_id", "versions", "session_id", "player_id", "player_state",
+    "position_s", "frames", "logs"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "enum": ["crash", "exception"] } }, "required": ["kind"] },
+      "then": { "required": ["exception"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "native" } }, "required": ["kind"] },
+      "then": { "required": ["signal"] }
+    }
+  ],
+  "$defs": {
+    "CrashReportStackFrame": {
+      "title": "CrashReportStackFrame",
+      "description": "One stack frame, innermost first (§S11).",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "function": { "type": ["string", "null"], "minLength": 1, "description": "Function or method name; null when unknown (no symbols)." },
+        "module": { "type": ["string", "null"], "minLength": 1, "description": "Module, library, package or script URL path (query removed) that contains the frame." },
+        "file": { "type": ["string", "null"], "minLength": 1, "description": "Source file when known." },
+        "line": { "type": ["integer", "null"], "minimum": 1, "description": "1-based line when known." },
+        "column": { "type": ["integer", "null"], "minimum": 1, "description": "1-based column when known." },
+        "address": { "type": ["string", "null"], "minLength": 1, "pattern": "^0x[0-9a-f]+$", "description": "Instruction address for native frames, 0x-prefixed hex." },
+        "in_openplayer": { "type": "boolean", "description": "Whether the frame belongs to an OpenPlayer package (web reports keep only such frames, §S11)." }
+      },
+      "required": ["function", "module", "file", "line", "column", "address", "in_openplayer"],
+      "additionalProperties": false
+    },
+    "CrashReportThread": {
+      "title": "CrashReportThread",
+      "description": "A thread other than the crashing one.",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "name": { "type": ["string", "null"], "minLength": 1, "description": "Thread name; null when unnamed." },
+        "crashed": { "type": "boolean", "description": "Always false here: the crashing thread is in frames." },
+        "frames": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CrashReportStackFrame", "description": "A frame." },
+          "description": "Stack, innermost frame first."
+        }
+      },
+      "required": ["name", "crashed", "frames"],
+      "additionalProperties": false
+    },
+    "CrashReportAttachment": {
+      "title": "CrashReportAttachment",
+      "description": "A binary attachment.",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "File name, e.g. minidump.dmp." },
+        "content_type": { "type": "string", "minLength": 1, "description": "Media type, e.g. application/x-dmp." },
+        "size_bytes": { "type": "integer", "minimum": 0, "x-unit": "bytes", "description": "Size in bytes." },
+        "sha256": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex", "description": "SHA-256 of the content." },
+        "data": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Base64Url", "description": "Content, base64url without padding; absent when the attachment was uploaded separately (Crashpad's own upload) and is referenced by sha256 only." }
+      },
+      "required": ["name", "content_type", "size_bytes", "sha256"],
+      "additionalProperties": false
+    }
+  }
+}

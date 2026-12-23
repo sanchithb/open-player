@@ -1,0 +1,51 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.autoplay-off.001",
+  "title": "playback.autoplay off: load() resolves at ready and the player stays in ready",
+  "spec": ["S3", "S4.7"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json", "playback": { "autoplay": false } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "advanceMs": 100 },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ],
+      "comment": "manifest parsed and tracks published: loading → ready (rule 9)"
+    },
+    { "waitFor": { "call": "load1" } },
+    { "advanceMs": 5000, "comment": "nothing starts on its own" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["statechange", "loadstart", "loaded", "play", "buffering", "playing", "firstframe"],
+      "items": [
+        { "type": "statechange", "match": { "from": "idle", "to": "loading" } },
+        { "type": "loadstart", "match": { "source": { "contentId": "bbb" } } },
+        { "type": "statechange", "match": { "from": "loading", "to": "ready" } },
+        { "type": "loaded", "match": { "durationSec": 596.48, "isLive": false } }
+      ]
+    },
+    "results": [{ "pointer": "/load1/status", "match": "fulfilled" }],
+    "state": { "state": "ready", "isStarting": false, "generation": 1, "context": "content" },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 9: load() resolves when the state reaches ready; playback starts only with playback.autoplay or play(), otherwise the player stays in ready.",
+    "No play intent exists, so isStarting stays false and no play/buffering/playing event may appear."
+  ]
+}

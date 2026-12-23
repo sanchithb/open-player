@@ -1,0 +1,1 @@
+{ "version": 1, "commands": { "transports": [{ "type": "websocket", "url": "https://cmd.example.com/v1/connect" }] } }

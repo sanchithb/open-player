@@ -1,0 +1,1 @@
+{ "id": "x", "platform": "tizen", "match": {}, "flags": { "/drm/compat/recreateMediaKeysOnLoad": true }, "reason": "r", "evidence": "conformance/vectors/drm/x.json", "added": "2027-03-01", "reviewBy": "2027-09-01" }

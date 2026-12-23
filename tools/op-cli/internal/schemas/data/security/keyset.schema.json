@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/keyset/v1.json",
+  "title": "Keyset",
+  "description": "Payload of keyset.jws (§S16.2, G0 clarification C8): the JWKS of operational signing keys. keyset.jws is a JWS compact serialisation with an attached payload (this JSON) signed by a root key of security.trustedKeys (protected header {alg: EdDSA | ES256, kid: <root kid>}), served at security.keysetUrl. A keyset whose signature fails, or that holds two keys with the same kid, is ignored and the last verified keyset stays in use. Rotation needs no app release; revocation removes a key from the keyset or lists its kid in security.revokedKids.",
+  "x-spec": "S16.2",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "keys": {
+      "description": "Operational keys (§S16.2); kid values are unique.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/KeysetKey"
+      },
+      "minItems": 1,
+      "maxItems": 64
+    },
+    "iat": {
+      "$ref": "#/$defs/NumericDate",
+      "description": "Issue time of this keyset. A client keeps the newest verified keyset and ignores one whose iat is older than the iat it holds (rollback protection); absent counts as 0 (§S16.2)."
+    }
+  },
+  "required": [
+    "keys"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "NumericDate": {
+      "title": "NumericDate",
+      "description": "Seconds since 1970-01-01T00:00:00Z, ignoring leap seconds (RFC 7519 NumericDate) (§S16.2).",
+      "type": "integer",
+      "minimum": 0,
+      "x-unit": "s"
+    },
+    "KeysetKey": {
+      "title": "KeysetKey",
+      "description": "Operational public key as a JWK (RFC 7517; RFC 8037 for Ed25519): kty OKP + crv Ed25519 + alg EdDSA, or kty EC + crv P-256 + alg ES256 with y. A signature is accepted only while nbf ≤ now < exp (device clock corrected by the server clock offset, §S10.8), when the kid is not in security.revokedKids, and when op authorises the document (§S16.2).",
+      "type": "object",
+      "properties": {
+        "kty": {
+          "description": "JWK key type: OKP for Ed25519, EC for P-256 (§S16.2).",
+          "type": "string",
+          "enum": [
+            "OKP",
+            "EC"
+          ]
+        },
+        "crv": {
+          "description": "Curve: Ed25519 (with OKP) or P-256 (with EC) (§S16.2).",
+          "type": "string",
+          "enum": [
+            "Ed25519",
+            "P-256"
+          ]
+        },
+        "x": {
+          "description": "Ed25519 public key or P-256 x coordinate: 32 bytes, base64url without padding (43 characters) (§S16.2).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "y": {
+          "description": "P-256 y coordinate: 32 bytes, base64url without padding (43 characters); EC keys only (§S16.2).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "kid": {
+          "description": "Key ID matched against the kid header of signatures. By convention cfg-*, cmd-* and ovl-* name keys that sign configs, commands and in-band overlays (§S16.2); authorisation always comes from op, never from the kid.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "alg": {
+          "description": "Signature algorithm (§S16.2).",
+          "type": "string",
+          "enum": [
+            "EdDSA",
+            "ES256"
+          ],
+          "x-enum-descriptions": {
+            "EdDSA": "Ed25519 (RFC 8037).",
+            "ES256": "ECDSA P-256 with SHA-256, for operators whose KMS lacks Ed25519."
+          }
+        },
+        "use": {
+          "description": "Public key use: signatures only (§S16.2).",
+          "const": "sig"
+        },
+        "nbf": {
+          "$ref": "#/$defs/NumericDate",
+          "description": "The key is not valid before this time (§S16.2)."
+        },
+        "exp": {
+          "$ref": "#/$defs/NumericDate",
+          "description": "The key is not valid at or after this time; must be later than nbf (§S16.2)."
+        },
+        "op": {
+          "$ref": "#/$defs/KeyAuthorisation",
+          "description": "What the key may sign (§S16.2)."
+        }
+      },
+      "required": [
+        "kty",
+        "crv",
+        "x",
+        "kid",
+        "alg",
+        "use",
+        "nbf",
+        "exp",
+        "op"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kty": {
+                "const": "OKP"
+              }
+            },
+            "required": [
+              "kty"
+            ]
+          },
+          "then": {
+            "properties": {
+              "crv": {
+                "const": "Ed25519"
+              },
+              "alg": {
+                "const": "EdDSA"
+              }
+            },
+            "not": {
+              "required": [
+                "y"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kty": {
+                "const": "EC"
+              }
+            },
+            "required": [
+              "kty"
+            ]
+          },
+          "then": {
+            "properties": {
+              "crv": {
+                "const": "P-256"
+              },
+              "alg": {
+                "const": "ES256"
+              }
+            },
+            "required": [
+              "y"
+            ]
+          }
+        }
+      ]
+    },
+    "KeyAuthorisation": {
+      "title": "KeyAuthorisation",
+      "description": "Authorisation claims of an operational key (§S16.2, §S12.2 step 3). A config needs purpose config and the app tenant; a command needs purpose command, its issuer, the tenant and a matching type pattern; an in-band overlay (and an overlay in a license response) needs purpose overlay and the tenant. Failures raise 6101 (commands, reason key-not-authorised), 6001 (overlays) or 7002 (configs).",
+      "type": "object",
+      "properties": {
+        "purposes": {
+          "description": "What the key may sign (§S16.2).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KeyPurpose"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "tenants": {
+          "description": "app.tenantId values the key may sign for, compared exactly (§S16.2).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "issuers": {
+          "description": "Command issuers (CommandEnvelope.issuer) the key may sign for, compared exactly; required with purpose command (§S16.2).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,253}$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "types": {
+          "description": "Command-type patterns the key may sign; required with purpose command (§S16.2).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommandTypePattern"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "purposes",
+        "tenants"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "purposes": {
+                "type": "array",
+                "contains": {
+                  "const": "command"
+                }
+              }
+            },
+            "required": [
+              "purposes"
+            ]
+          },
+          "then": {
+            "required": [
+              "issuers",
+              "types"
+            ]
+          }
+        }
+      ]
+    },
+    "KeyPurpose": {
+      "title": "KeyPurpose",
+      "description": "Kind of document an operational key may sign (§S16.2).",
+      "type": "string",
+      "enum": [
+        "config",
+        "command",
+        "overlay"
+      ],
+      "x-enum-descriptions": {
+        "config": "Remote configuration documents (§S4.3).",
+        "command": "Command envelopes (§S12.2).",
+        "overlay": "Overlay commands carried in-band or in a license response (§S7.4 rule 9, §S7.5)."
+      }
+    },
+    "CommandTypePattern": {
+      "title": "CommandTypePattern",
+      "description": "Command-type pattern (§S16.2): dot-separated segments where * matches exactly one segment, and a final * matches one or more remaining segments; * alone matches every non-privileged type. A privileged type (player.*, device.*, config.*, logs.upload, diagnostics.set, parental.update, analytics.set, and emergency.alert carrying tuneTo) matches only a pattern whose first segment is literally its own (player.tune, device.*, emergency.alert), never one that starts with *.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^(\\*|[a-z][a-z0-9]*(-[a-z0-9]+)*)(\\.(\\*|[a-z][a-z0-9]*(-[a-z0-9]+)*))*$"
+    }
+  }
+}

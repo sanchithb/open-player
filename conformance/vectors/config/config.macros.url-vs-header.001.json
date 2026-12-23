@@ -1,0 +1,68 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.url-vs-header.001",
+  "title": "The same value is percent-encoded in the license URL and inserted unchanged in headers",
+  "spec": ["S4.5", "S6.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "netMock", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001", "engine": "scripted" },
+  "host": { "userId": "user-42", "subscriberId": "SUB-9001", "attributes": { "campaign": "Diwali Sale/2026 & more" } },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": { "url": null },
+    "drm": {
+      "preferred": { "default": ["widevine"] },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv?c=${content.id}&campaign=${host.campaign}",
+          "headers": { "X-Campaign": "${host.campaign}", "X-Content": "${content.id}" }
+        }
+      }
+    }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": { "method": "POST", "urlPattern": "^https://license\\.example\\.com/" },
+          "respond": { "status": 200, "bodyBase64": "AQID" }
+        },
+        { "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }
+      ]
+    },
+    { "call": "load", "await": false, "saveAs": "load1" },
+    {
+      "emit": { "type": "drm", "kind": "challenge", "keySystem": "widevine", "challengeBase64": "Q0hBTExFTkdFLTE=" },
+      "comment": "during loading the CDM asks for a license: the player builds the request from drm.keySystems.widevine (§S6.4)"
+    },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        { "type": "tracks", "video": [{ "id": "v1080", "width": 1920, "height": 1080 }], "audio": [], "text": [] }
+      ]
+    },
+    { "waitFor": { "call": "load1" } }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "count": 1,
+        "url": "https://license.example.com/wv?c=bbb&campaign=Diwali%20Sale%2F2026%20%26%20more",
+        "headers": { "X-Campaign": "Diwali Sale/2026 & more", "X-Content": "bbb" },
+        "body": "CHALLENGE-1"
+      }
+    ],
+    "results": [{ "pointer": "/load1/status", "match": "fulfilled" }],
+    "state": { "state": "ready" },
+    "errors": []
+  },
+  "notes": [
+    "§S4.5: inside a URL every substituted value is percent-encoded as a URI component (space %20, / %2F, & %26); outside URLs (headers, bodies) values are inserted unchanged.",
+    "content.id comes from Source.contentId; the license request (§S6.4) is built when the scripted engine reports a challenge (the bytes of \"CHALLENGE-1\", sent as the raw body, drm.keySystems.widevine.request.format raw); the 200 response completes the exchange."
+  ]
+}

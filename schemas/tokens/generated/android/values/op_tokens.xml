@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Generated from schemas/tokens/openplayer.tokens.json - do not edit.
+  Regenerate with: pnpm --filter @openplayer/design-tokens build (spec S14.1).
+  Values of theme "dark" and layout "mobile". The other themes and layouts are applied at runtime
+  from OpTokens.kt (dev.openplayer.ui.tokens.OpTokens.resolve(theme, layout)), because ui.theme and
+  ui.layout are configuration, not Android resource qualifiers. See schemas/tokens/README.md.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- color.primary: Accent colour: played part of the playback bar, selected menu items, primary buttons (S14.1, S14.4). -->
+    <color name="op_color_primary">#3D7EFF</color>
+    <!-- color.onPrimary: Text and icons drawn on color.primary (S14.1). Black on the dark theme's bright accent (5.6:1; white would give 3.7:1, below WCAG 1.4.3), white on the light theme's darker accent. -->
+    <color name="op_color_on_primary">#000000</color>
+    <!-- color.surface: Control surfaces: control bars, buttons, menus, tooltips and badges sit on this colour at opacity.surface, above the scrim (S14.1, S15.8). -->
+    <color name="op_color_surface">#000000</color>
+    <!-- color.onSurface: Icons and primary text on control surfaces; the tint of monochrome icons (S14.1, S14.3). -->
+    <color name="op_color_on_surface">#FFFFFF</color>
+    <!-- color.onSurfaceMuted: Secondary text on control surfaces: durations, descriptions, the inactive GO LIVE badge (S14.1, S14.4). -->
+    <color name="op_color_on_surface_muted">#B3FFFFFF</color>
+    <!-- color.progress.track: Playback bar: full-length track, the bottom layer (S14.4). -->
+    <color name="op_color_progress_track">#33FFFFFF</color>
+    <!-- color.progress.seekable: Playback bar: seekable window of a live DVR stream, above the track (S14.4). -->
+    <color name="op_color_progress_seekable">#4DFFFFFF</color>
+    <!-- color.progress.buffered: Playback bar: buffered ranges (S14.4). -->
+    <color name="op_color_progress_buffered">#66FFFFFF</color>
+    <!-- color.progress.played: Playback bar: played part, from the start of the range to the playhead (S14.4). -->
+    <color name="op_color_progress_played">@color/op_color_primary</color>
+    <!-- color.progress.thumb: Playback bar: scrubber thumb, sized by size.progress.thumb (S14.4). -->
+    <color name="op_color_progress_thumb">@color/op_color_progress_played</color>
+    <!-- color.progress.ad: Playback bar: ad-break markers from AdsManager (S8.3, S14.4). -->
+    <color name="op_color_progress_ad">#FFC107</color>
+    <!-- color.progress.heatmap: Playback bar: "most replayed" heatmap area drawn above the bar (S8.3). -->
+    <color name="op_color_progress_heatmap">#40FFFFFF</color>
+    <!-- color.live: Dot of the LIVE badge while the playhead is at the live edge (S14.4). Supplementary: the LIVE text carries the meaning; away from the edge the GO LIVE badge uses color.onSurfaceMuted. -->
+    <color name="op_color_live">#E53935</color>
+    <!-- color.focus: Focus ring of the focused control, focus.ringWidth wide (S14.5, WCAG 2.4.7). -->
+    <color name="op_color_focus">#FFFFFF</color>
+    <!-- color.error: Error icon and accents on the error screen and in error messages (S13.5, S14.6). -->
+    <color name="op_color_error">#FF5252</color>
+    <!-- color.scrim: Layer between the video and the control surfaces while controls are visible, drawn at opacity.scrim (S14.1). -->
+    <color name="op_color_scrim">#000000</color>
+    <!-- color.badge.background: Badge background, drawn on the control surface (S14.4). -->
+    <color name="op_color_badge_background">#26FFFFFF</color>
+    <!-- color.badge.text: Badge text (S14.4). -->
+    <color name="op_color_badge_text">@color/op_color_on_surface</color>
+    <!-- color.badge.border: Badge outline; transparent unless the theme needs one (S14.4). -->
+    <color name="op_color_badge_border">#00FFFFFF</color>
+    <!-- color.marker.default: Marker icon colour when markers.types[type].color is not set (S8.1, S8.3). -->
+    <color name="op_color_marker_default">@color/op_color_on_surface</color>
+    <!-- opacity.controls: Multiplies the opacity of the whole control layer ("transparency"). Below 1 the built-in themes no longer guarantee their contrast (S14.1, S15.8). -->
+    <item name="op_opacity_controls" type="dimen" format="float">1</item>
+    <!-- opacity.surface: Opacity of color.surface behind controls, menus, tooltips and badges (S14.1). -->
+    <item name="op_opacity_surface" type="dimen" format="float">0.6</item>
+    <!-- opacity.scrim: Opacity of color.scrim over the video while controls are visible (S14.1). -->
+    <item name="op_opacity_scrim" type="dimen" format="float">0.5</item>
+    <!-- opacity.disabled: Opacity of disabled controls (S14.1). Disabled controls are exempt from the contrast requirements (WCAG 1.4.3, 1.4.11). -->
+    <item name="op_opacity_disabled" type="dimen" format="float">0.38</item>
+    <!-- size.icon: Icon size (S14.1, S14.3). -->
+    <dimen name="op_size_icon">24dp</dimen>
+    <!-- size.touchTarget: Minimum size of an interactive target; never below 24 (WCAG 2.5.8) (S14.1, S15.8). -->
+    <dimen name="op_size_touch_target">48dp</dimen>
+    <!-- size.progress.height: Height of the playback bar at rest (S14.4). -->
+    <dimen name="op_size_progress_height">4dp</dimen>
+    <!-- size.progress.hover: Height of the playback bar while hovered or scrubbed. On TV the bar does not grow (the table's "-"), so the value equals size.progress.height (S14.4). -->
+    <dimen name="op_size_progress_hover">6dp</dimen>
+    <!-- size.progress.thumb: Diameter of the scrubber thumb (S14.4). -->
+    <dimen name="op_size_progress_thumb">12dp</dimen>
+    <!-- size.progress.chapterGap: Gap that separates chapters on the playback bar (S8.3). -->
+    <dimen name="op_size_progress_chapter_gap">2dp</dimen>
+    <!-- size.marker: Size of timeline marker icons on the playback bar (S8.3). -->
+    <dimen name="op_size_marker">16dp</dimen>
+    <!-- size.thumbnail.width: Width of the scrubbing thumbnail preview; the height follows the aspect ratio of the tile (S8.4). -->
+    <dimen name="op_size_thumbnail_width">160dp</dimen>
+    <!-- radius.control: Corner radius of buttons, badges and tooltips (S14.1). -->
+    <dimen name="op_radius_control">8dp</dimen>
+    <!-- radius.menu: Corner radius of menus and panels (S14.1). -->
+    <dimen name="op_radius_menu">12dp</dimen>
+    <!-- spacing.xs: Spacing step xs (S14.1). -->
+    <dimen name="op_spacing_xs">4dp</dimen>
+    <!-- spacing.sm: Spacing step sm (S14.1). -->
+    <dimen name="op_spacing_sm">8dp</dimen>
+    <!-- spacing.md: Spacing step md (S14.1). -->
+    <dimen name="op_spacing_md">12dp</dimen>
+    <!-- spacing.lg: Spacing step lg (S14.1). -->
+    <dimen name="op_spacing_lg">16dp</dimen>
+    <!-- spacing.xl: Spacing step xl (S14.1). -->
+    <dimen name="op_spacing_xl">24dp</dimen>
+    <!-- font.family.ui: UI font family. "system" selects the platform UI font: the system-ui stack on web, sans-serif (Roboto) on Android, the system font on Apple, HarmonyOS Sans, the Roku system font (S14.1). -->
+    <string name="op_font_family_ui" translatable="false">sans-serif</string>
+    <!-- font.size.body: Body text: menus, buttons, tooltips (S14.1). -->
+    <dimen name="op_font_size_body">14sp</dimen>
+    <!-- font.size.caption: Small text: badges, secondary labels (S14.1). -->
+    <dimen name="op_font_size_caption">12sp</dimen>
+    <!-- font.size.title: Titles: content title, screen headings (S14.1). -->
+    <dimen name="op_font_size_title">18sp</dimen>
+    <!-- font.size.time: Elapsed, remaining and duration time display (S14.1). -->
+    <dimen name="op_font_size_time">14sp</dimen>
+    <!-- font.weight.regular: Regular text weight (S14.1). -->
+    <integer name="op_font_weight_regular">400</integer>
+    <!-- font.weight.bold: Bold text weight: titles, badges, emphasis (S14.1). -->
+    <integer name="op_font_weight_bold">700</integer>
+    <!-- motion.duration.fast: Short transitions: focus changes, toggles, tooltips (S14.1). -->
+    <integer name="op_motion_duration_fast">100</integer>
+    <!-- motion.duration.normal: Default transitions: showing and hiding controls, menus (S14.1). -->
+    <integer name="op_motion_duration_normal">200</integer>
+    <!-- motion.duration.slow: Large transitions: screens and panels (S14.1). -->
+    <integer name="op_motion_duration_slow">300</integer>
+    <!-- motion.easing.standard: Standard easing curve of UI transitions, cubic-bezier(0.2, 0, 0, 1) (S14.1). -->
+    <item name="op_motion_easing_standard_x1" type="dimen" format="float">0.2</item>
+    <item name="op_motion_easing_standard_y1" type="dimen" format="float">0</item>
+    <item name="op_motion_easing_standard_x2" type="dimen" format="float">0</item>
+    <item name="op_motion_easing_standard_y2" type="dimen" format="float">1</item>
+    <!-- focus.scale: Scale of the focused control when ui.tv.focusStyle is scale or both (S14.1, S14.5). -->
+    <item name="op_focus_scale" type="dimen" format="float">1.1</item>
+    <!-- focus.ringWidth: Width of the focus ring when ui.tv.focusStyle is ring or both, and on non-TV layouts (S14.1, S14.5). -->
+    <dimen name="op_focus_ring_width">3dp</dimen>
+</resources>

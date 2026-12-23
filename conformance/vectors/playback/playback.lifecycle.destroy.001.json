@@ -1,0 +1,71 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.destroy.001",
+  "title": "Rule 12: destroy() from playing and from idle; a second destroy() resolves; every other call rejects with 9010",
+  "spec": ["S3", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "call": "play", "await": false, "saveAs": "play1" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ]
+    },
+    {
+      "emit": { "type": "firstframe" },
+      "comment": "t = 0: startup ends, the player is playing (the stall watchdog is armed from here)"
+    },
+    { "waitFor": { "call": "play1" } },
+    { "call": "destroy", "saveAs": "d1" },
+    { "call": "destroy", "saveAs": "d2", "comment": "again: resolves immediately" },
+    { "call": "load", "expectError": 9010 },
+    { "call": "play", "expectError": 9010 },
+    { "call": "seek", "args": [5], "expectError": 9010 },
+    { "call": "unload", "expectError": 9010 },
+    { "call": "pause", "expectError": 9010, "comment": "synchronous method: throws 9010" },
+    {
+      "assert": {
+        "state": { "state": "destroyed" },
+        "events": {
+          "mode": "subsequence",
+          "items": [
+            { "type": "statechange", "match": { "from": "playing", "to": "stopped" } },
+            "unloaded",
+            { "type": "statechange", "match": { "from": "stopped", "to": "destroyed" } },
+            "destroyed"
+          ]
+        }
+      }
+    },
+    { "destroy": true },
+    { "create": {} },
+    { "call": "destroy", "comment": "from idle" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "statechange", "match": { "from": "idle", "to": "destroyed" } }, "destroyed"]
+    },
+    "results": [{ "pointer": "/d1/status", "match": "fulfilled" }, { "pointer": "/d2/status", "match": "fulfilled" }],
+    "state": { "state": "destroyed" },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 12: destroy() is accepted in every state, performs unload() if needed (playing → stopped, unloaded) and moves to destroyed; calling it again resolves; any other call rejects (synchronous methods throw) 9010 INVALID_STATE.",
+    "The second part creates a new player and destroys it from idle: idle → destroyed (diagram)."
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "updated": "2026-12-22",
+  "registry": {
+    "name": "DASH-IF Content Protection Identifiers",
+    "url": "https://dashif.org/identifiers/content_protection/",
+    "checkedAt": "2026-12-22",
+    "note": "The page has no last-updated date; its footer reads \"Copyright DASH Industry Forum 2012-2024\". Every UUID below was compared character by character with the page on the date given."
+  },
+  "keySystems": [
+    {
+      "name": "wiseplay",
+      "displayName": "Huawei WisePlay",
+      "vendor": "Huawei",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:3d5e6d35-9b9a-41e8-b843-dd3c6e72c42c",
+          "description": "System ID of WisePlay content per §S6.1 (WisePlay is ChinaDRM-based); the same UUID as chinadrm.",
+          "verification": {
+            "status": "registered-to-other-name",
+            "registryName": "ChinaDRM",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "harmonyDrmKit": [
+          {
+            "value": "com.wiseplay.drm",
+            "status": "current",
+            "note": "drm.createMediaKeySystem(\"com.wiseplay.drm\").",
+            "pinnedIn": "HARMONY-2",
+            "source": "plan.md §S6.1, §S6.9"
+          }
+        ],
+        "eme": [
+          {
+            "value": "com.huawei.wiseplay",
+            "status": "current",
+            "note": "Only where a browser exposes it.",
+            "pinnedIn": "HARMONY-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "androidMediaDrm": [
+          {
+            "value": "3d5e6d35-9b9a-41e8-b843-dd3c6e72c42c",
+            "status": "current",
+            "note": "Huawei Android devices.",
+            "pinnedIn": "ANDROID-2",
+            "source": "plan.md §S6.1"
+          }
+        ]
+      },
+      "hlsKeyFormats": [],
+      "securityLevels": [
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_ENHANCED_HW_CRYPTO",
+          "level": "hardware"
+        },
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_HW_CRYPTO",
+          "level": "hardware"
+        },
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_SW_CRYPTO",
+          "level": "software"
+        }
+      ],
+      "availability": "HarmonyOS NEXT (DRM Kit); Huawei Android devices (MediaDrm).",
+      "tracks": [
+        "HARMONY",
+        "ANDROID"
+      ],
+      "notes": [
+        "drm.keySystems.wiseplay.securityLevel, when set, selects the DRM Kit level of the single candidate (§S6.3).",
+        "DRM Kit level names are confirmed in HARMONY-2."
+      ]
+    }
+  ],
+  "protectionMethods": [
+    {
+      "name": "hls-aes-128",
+      "displayName": "HLS AES-128 and SAMPLE-AES with the identity key format",
+      "hlsMethods": [
+        "AES-128",
+        "SAMPLE-AES"
+      ],
+      "hlsKeyFormats": [
+        "identity"
+      ],
+      "keyDelivery": "The 16-byte key is fetched from the EXT-X-KEY URI through the license pipeline as request type key (§S6.4), so token providers, headers, filters and retries apply.",
+      "securityLevel": "software",
+      "relatedSystemIds": [
+        {
+          "uuid": "urn:uuid:3ea8778f-7742-4bf9-b18b-e834b2acbd47",
+          "description": "Registry ID for Clear Key AES-128; not used by OpenPlayer 1.0 signalling, which reads EXT-X-KEY.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key AES-128",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        },
+        {
+          "uuid": "urn:uuid:be58615b-19c4-4684-88b3-c8c57e99e957",
+          "description": "Registry ID for Clear Key SAMPLE-AES; not used by OpenPlayer 1.0 signalling, which reads EXT-X-KEY.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key SAMPLE-AES",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "availability": "Every HLS engine.",
+      "tracks": [
+        "all HLS-capable tracks"
+      ],
+      "notes": [
+        "Not a key system: it is not configured in drm.keySystems and never appears in drm.preferred; it is tracked separately from ClearKey in vectors and capability reports because signalling and key exchange differ (RFC 8216 section 4.3.2.4 versus the W3C Clear Key protocol) (§S6.1).",
+        "An EXT-X-KEY without KEYFORMAT means identity (RFC 8216)."
+      ]
+    }
+  ]
+}

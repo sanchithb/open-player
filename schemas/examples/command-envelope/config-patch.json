@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAPDQ5R7S9T1V3W5X7Y9Z1", "seq": 1271, "issuer": "sms.example.com", "type": "config.patch",
+  "issuedAt": "2026-12-18T14:05:00.000Z", "expiresAt": "2026-12-18T15:00:00.000Z",
+  "target": { "platforms": ["tizen"], "regions": ["IN"] },
+  "payload": { "patch": { "streaming": { "abr": { "maxHeight": 720 } }, "analytics": { "heartbeatIntervalSec": { "live": 30 } } }, "ttlSec": 7200 },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..h4eaLPY6j5v3-98OO47vOSqZhdWcjOf69-h0cqDWocMS7voYjxaUfT2LyTY_JVMCbsRxu6Gsrvme8fwPdTqVAQ" }

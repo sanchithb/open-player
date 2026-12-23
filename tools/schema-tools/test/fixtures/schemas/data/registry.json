@@ -1,0 +1,33 @@
+{
+  "$schema": "https://openplayer.dev/schemas/registry/v1.json",
+  "version": "1.0.0-alpha.1",
+  "entries": [
+    {
+      "code": 3005,
+      "name": "STALL_UNRECOVERABLE",
+      "category": "network",
+      "fatal": true,
+      "retry": false,
+      "message": { "en": "Playback stalled.", "hi": "प्लेबैक रुक गया।" },
+      "platforms": { "android": ["ERROR_CODE_IO_UNSPECIFIED"], "web": [] }
+    },
+    {
+      "code": 2001,
+      "name": "MANIFEST_LOAD_FAILED",
+      "category": "network",
+      "fatal": false,
+      "retry": { "maxAttempts": 4, "delayMs": [500, 1000, 2000, 4000] },
+      "retired": false
+    },
+    {
+      "code": 6001,
+      "name": "LICENSE_REQUEST_FAILED",
+      "category": "drm",
+      "fatal": true,
+      "retry": { "maxAttempts": 3 }
+    }
+  ],
+  "aliases": {
+    "STALL_UNRECOVERABLE": [{ "name": "STALLED", "since": "0.9.0" }, { "name": "STUCK" }]
+  }
+}

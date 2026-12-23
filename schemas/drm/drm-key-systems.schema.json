@@ -1,0 +1,570 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/drm-key-systems/v1.json",
+  "title": "DrmKeySystems",
+  "description": "Normative DRM identifier data (§S6.1, G0.4), stored in schemas/drm/keysystems.json and generated into every package: for each configuration name, the DASH system IDs with their DASH-IF registry confirmation, the key-system strings of every platform API, HLS KEYFORMAT values and the mapping of native security levels to hardware | hardware-crypto | software | unknown (§S6.3); plus protection methods that are not key systems (HLS AES-128).",
+  "x-spec": [
+    "S6.1",
+    "S6.2",
+    "S6.3"
+  ],
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "The $id of this schema (schemas/README.md rule 11) (§S6.1).",
+      "const": "https://openplayer.dev/schemas/drm-key-systems/v1.json"
+    },
+    "updated": {
+      "description": "Date the data was last changed (YYYY-MM-DD) (§S6.1).",
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "registry": {
+      "$ref": "#/$defs/DrmRegistryCheck",
+      "description": "The registry the system IDs were confirmed against (G0.4) (§S6.1)."
+    },
+    "keySystems": {
+      "description": "One entry per configuration name of §S6.1, each name once.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DrmKeySystemEntry"
+      },
+      "minItems": 1
+    },
+    "protectionMethods": {
+      "description": "Protection methods that are not key systems and are tracked separately in vectors and capability reports (§S6.1).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DrmProtectionMethod"
+      }
+    }
+  },
+  "required": [
+    "updated",
+    "registry",
+    "keySystems"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "DrmRegistryCheck": {
+      "title": "DrmRegistryCheck",
+      "description": "A check of the DASH-IF content-protection identifier registry (§S6.1).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Registry name (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "description": "Registry URL (§S6.1).",
+          "type": "string",
+          "format": "uri"
+        },
+        "checkedAt": {
+          "description": "Date of the check (YYYY-MM-DD) (§S6.1).",
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "note": {
+          "description": "What the registry page said about its own currency (§S6.1).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "url",
+        "checkedAt"
+      ],
+      "additionalProperties": false
+    },
+    "DrmKeySystemEntry": {
+      "title": "DrmKeySystemEntry",
+      "description": "Identifiers of one key system (§S6.1).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/KeySystemName",
+          "description": "Stable configuration name (drm.keySystems.<name>, drm.preferred) (§S6.1)."
+        },
+        "displayName": {
+          "description": "Product name (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "vendor": {
+          "description": "Owner of the system (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "delivery": {
+          "$ref": "#/$defs/DrmDelivery",
+          "description": "Whether packages implement it or a DrmSystemPlugin must (§S6.9)."
+        },
+        "systemIds": {
+          "description": "DASH system IDs (ContentProtection@schemeIdUri, PSSH SystemID); empty when the system has none of its own (§S6.1).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmSystemId"
+          }
+        },
+        "keySystemStrings": {
+          "$ref": "#/$defs/DrmPlatformStrings",
+          "description": "Identifier of the system on each platform API; absent API: not available there (§S6.1)."
+        },
+        "hlsKeyFormats": {
+          "description": "HLS EXT-X-KEY / EXT-X-SESSION-KEY KEYFORMAT values that select this system (§S6.2).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmHlsKeyFormat"
+          }
+        },
+        "securityLevels": {
+          "description": "Native security-level values and the uniform level reported for them (§S6.3); values not listed report unknown.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmSecurityLevelMapping"
+          }
+        },
+        "availability": {
+          "description": "Where the system is available (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "tracks": {
+          "description": "Platform tracks or plugin that implement it (§S6.1).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "notes": {
+          "description": "Further facts implementers need (§S6.1).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "name",
+        "displayName",
+        "vendor",
+        "delivery",
+        "systemIds",
+        "keySystemStrings",
+        "securityLevels",
+        "availability",
+        "tracks"
+      ],
+      "additionalProperties": false
+    },
+    "DrmDelivery": {
+      "title": "DrmDelivery",
+      "description": "How a key system reaches a package (§S6.1).",
+      "type": "string",
+      "enum": [
+        "built-in",
+        "plugin"
+      ],
+      "x-enum-descriptions": {
+        "built-in": "Implemented by the packages of the listed tracks.",
+        "plugin": "Only through a DrmSystemPlugin supplied by a partner or integrator (§S6.9)."
+      }
+    },
+    "DrmSystemId": {
+      "title": "DrmSystemId",
+      "description": "A DASH system ID and its confirmation (G0.4) (§S6.1).",
+      "type": "object",
+      "properties": {
+        "uuid": {
+          "description": "System ID in the lower-case URN form used by ContentProtection@schemeIdUri (urn:uuid:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx) (§S6.1).",
+          "type": "string",
+          "pattern": "^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "description": {
+          "description": "What the ID identifies and when it is used (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "verification": {
+          "$ref": "#/$defs/DrmVerification",
+          "description": "Confirmation against the registry (§S6.1)."
+        }
+      },
+      "required": [
+        "uuid",
+        "description",
+        "verification"
+      ],
+      "additionalProperties": false
+    },
+    "DrmVerification": {
+      "title": "DrmVerification",
+      "description": "Result of confirming a system ID against the DASH-IF registry (G0.4) (§S6.1).",
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/DrmVerificationStatus",
+          "description": "Outcome of the check (§S6.1)."
+        },
+        "registryName": {
+          "description": "Name under which the registry lists the UUID; null when not listed (§S6.1).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "URL that was checked (§S6.1).",
+          "type": "string",
+          "format": "uri"
+        },
+        "checkedAt": {
+          "description": "Date of the check (YYYY-MM-DD) (§S6.1).",
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "note": {
+          "description": "Reason for a status other than confirmed, or other remarks (§S6.1).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "registryName",
+        "source",
+        "checkedAt"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "registered-to-other-name",
+                  "unconfirmed"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ]
+          }
+        }
+      ]
+    },
+    "DrmVerificationStatus": {
+      "title": "DrmVerificationStatus",
+      "description": "Outcome of a registry check (§S6.1).",
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "registered-to-other-name",
+        "unconfirmed"
+      ],
+      "x-enum-descriptions": {
+        "confirmed": "The registry lists this exact UUID for this system.",
+        "registered-to-other-name": "The registry lists this exact UUID, but under another system name; the association with this system comes from the specification or the vendor and is not confirmed by the registry (note says why).",
+        "unconfirmed": "Not found in the registry or not checked; note gives the reason."
+      }
+    },
+    "DrmPlatformStrings": {
+      "title": "DrmPlatformStrings",
+      "description": "Key-system identifiers per platform API (§S6.1, §S6.3 probe table).",
+      "type": "object",
+      "properties": {
+        "eme": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmKeySystemString"
+          },
+          "minItems": 1,
+          "description": "W3C EME key-system strings for navigator.requestMediaKeySystemAccess (web, TV web runtimes, Chromecast, WPE) (§S6.1)."
+        },
+        "androidMediaDrm": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmKeySystemString"
+          },
+          "minItems": 1,
+          "description": "UUIDs for android.media.MediaDrm (Media3 C.*_UUID constants), without the urn:uuid: prefix (§S6.1)."
+        },
+        "apple": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmKeySystemString"
+          },
+          "minItems": 1,
+          "description": "AVFoundation key systems (AVContentKeySession) (§S6.1)."
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmKeySystemString"
+          },
+          "minItems": 1,
+          "description": "Windows Media Foundation / WinRT protection system identifiers (§S6.1)."
+        },
+        "harmonyDrmKit": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmKeySystemString"
+          },
+          "minItems": 1,
+          "description": "HarmonyOS DRM Kit names for drm.createMediaKeySystem(name) and drm.isMediaKeySystemSupported() (§S6.1)."
+        },
+        "ocdm": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmKeySystemString"
+          },
+          "minItems": 1,
+          "description": "Key-system strings for RDK/Thunder OpenCDM (opencdm_is_type_supported, opencdm_create_system) (§S6.1)."
+        },
+        "roku": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmKeySystemString"
+          },
+          "minItems": 1,
+          "description": "Roku content-node drmParams.keySystem values (§S6.1)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "DrmKeySystemString": {
+      "title": "DrmKeySystemString",
+      "description": "One platform identifier of a key system (§S6.1).",
+      "type": "object",
+      "properties": {
+        "value": {
+          "description": "The identifier exactly as the platform API expects it (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "$ref": "#/$defs/DrmStringStatus",
+          "description": "Whether new code should use it (§S6.1)."
+        },
+        "level": {
+          "description": "Security level the identifier selects, where the identifier itself selects it (PlayReady 2000 or 3000 on web, §S6.3).",
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "description": "Where and how the identifier is used (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "description": "Where the value comes from: a plan.md section or vendor documentation (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "pinnedIn": {
+          "description": "Platform phase whose device tests confirm the value (the DRM phase P2 of each track, e.g. WINDOWS-2) (§S6.1).",
+          "type": "string",
+          "pattern": "^[A-Z]+-[0-9]+$"
+        }
+      },
+      "required": [
+        "value",
+        "status",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "DrmStringStatus": {
+      "title": "DrmStringStatus",
+      "description": "Lifecycle of a platform identifier (§S6.1).",
+      "type": "string",
+      "enum": [
+        "current",
+        "legacy",
+        "deprecated"
+      ],
+      "x-enum-descriptions": {
+        "current": "Use for new integrations.",
+        "legacy": "Still accepted by older platform versions; used only as a fallback when the current identifier is not supported.",
+        "deprecated": "Being removed by the platform vendor; never selected unless drm.keySystemsMapping names it."
+      }
+    },
+    "DrmHlsKeyFormat": {
+      "title": "DrmHlsKeyFormat",
+      "description": "HLS KEYFORMAT value of a key system (§S6.2).",
+      "type": "object",
+      "properties": {
+        "value": {
+          "description": "KEYFORMAT attribute value (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "uriForm": {
+          "description": "Form of the URI attribute that carries the key information (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "value",
+        "uriForm"
+      ],
+      "additionalProperties": false
+    },
+    "DrmSecurityLevelMapping": {
+      "title": "DrmSecurityLevelMapping",
+      "description": "Mapping of one native security-level value to the uniform level (§S6.3).",
+      "type": "object",
+      "properties": {
+        "api": {
+          "$ref": "#/$defs/DrmPlatformApi",
+          "description": "API that reports the native value (§S6.3)."
+        },
+        "value": {
+          "description": "Native value as the API reports or requests it; the empty string stands for an empty robustness (§S6.3).",
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/DrmSecurityLevel",
+          "description": "Uniform level reported in drm:keysystem and drm_keysystem_selected (§S6.3)."
+        }
+      },
+      "required": [
+        "api",
+        "value",
+        "level"
+      ],
+      "additionalProperties": false
+    },
+    "DrmPlatformApi": {
+      "title": "DrmPlatformApi",
+      "description": "Platform DRM API (the members of DrmPlatformStrings) plus vendor, for levels defined by a vendor CDM (§S6.1).",
+      "type": "string",
+      "enum": [
+        "eme",
+        "androidMediaDrm",
+        "apple",
+        "windows",
+        "harmonyDrmKit",
+        "ocdm",
+        "roku",
+        "vendor"
+      ]
+    },
+    "DrmSecurityLevel": {
+      "title": "DrmSecurityLevel",
+      "description": "Uniform security level (§S6.3), the key of drm.outputPolicy.maxHeightBySecurity.",
+      "type": "string",
+      "enum": [
+        "hardware",
+        "hardware-crypto",
+        "software",
+        "unknown"
+      ],
+      "x-enum-descriptions": {
+        "hardware": "Keys and decoded frames stay in a trusted execution environment (Widevine L1, PlayReady SL3000, FairPlay on device).",
+        "hardware-crypto": "Decryption in a trusted environment, decoding outside it (Widevine HW_SECURE_CRYPTO / L2).",
+        "software": "Software CDM (Widevine L3, PlayReady SL2000, ClearKey, HLS AES-128).",
+        "unknown": "The platform does not report the level; capped by maxHeightBySecurity.unknown."
+      }
+    },
+    "DrmProtectionMethod": {
+      "title": "DrmProtectionMethod",
+      "description": "Protection method that is not a key system (§S6.1).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Identifier in vectors and capability reports, kebab-case (§S6.1).",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "displayName": {
+          "description": "Human-readable name (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "hlsMethods": {
+          "description": "EXT-X-KEY METHOD values covered (§S6.1).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "hlsKeyFormats": {
+          "description": "KEYFORMAT values covered; an absent KEYFORMAT attribute means identity (§S6.1).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "keyDelivery": {
+          "description": "How keys are obtained (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "securityLevel": {
+          "$ref": "#/$defs/DrmSecurityLevel",
+          "description": "Uniform security level reported (§S6.1)."
+        },
+        "relatedSystemIds": {
+          "description": "Registry IDs related to the method, informational (§S6.1).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrmSystemId"
+          }
+        },
+        "availability": {
+          "description": "Where the method is available (§S6.1).",
+          "type": "string",
+          "minLength": 1
+        },
+        "tracks": {
+          "description": "Tracks that implement it (§S6.1).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "notes": {
+          "description": "Further facts implementers need (§S6.1).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "name",
+        "displayName",
+        "hlsMethods",
+        "hlsKeyFormats",
+        "keyDelivery",
+        "securityLevel",
+        "availability",
+        "tracks"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

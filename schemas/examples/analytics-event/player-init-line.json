@@ -1,0 +1,35 @@
+{
+  "schema": "openplayer.analytics/1.0",
+  "batch_id": "0193d6c1-7a3e-7b2c-9d4e-5f6a7b8c9d0e",
+  "sent_at": "2026-12-18T10:00:10.000Z",
+  "dropped_events": 2,
+  "dropped_critical_events": 0,
+  "context": {
+    "device": { "id": "3f2b8c1e-9d4a-4e7b-b6c5-1a2d3e4f5a6b", "platform": "tizen", "os": "tizen", "os_version": "8.0", "model": "UA55DU8000", "manufacturer": "Samsung", "class": "mid", "screen_w": 1920, "screen_h": 1080, "hdr": ["hdr10", "hlg"], "network": "ethernet" },
+    "app": { "id": "com.example.tv", "version": "4.2.0", "tenant_id": "example-in", "profile": "production" },
+    "sdk": { "package": "@openplayer/tizen", "version": "1.2.0", "spec": "1.0" },
+    "user": { "id": "cb1e1ebea66db4fdac72805e76fda098182297be35d0b1d74dd4d64c4f53fc57", "profile_id": null, "subscriber_id": "64f3342fe546f8791d7b8239a235290a55c3c6898d6e065821fa2e1eb1a185d7", "household_id": "1bf76bc3080c693aef738c0f67ab772cdd6a91f082c865ea7d45a2da53249377", "groups": ["plan:premium", "region:IN-KA", "lco:LCO-4411"] },
+    "consent": { "analytics": true, "advertising": false, "diagnostics": true },
+    "experiments": { "abr-v2": "treatment" }
+  },
+  "event_id": "01a28897-32a0-7d68-ae3e-d790804ab787",
+  "event": "player_init",
+  "seq": 7,
+  "ts": "2026-12-18T09:59:00.000Z",
+  "mono_ms": 752345,
+  "clock_offset_ms": -42,
+  "session_id": null,
+  "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+  "content": null,
+  "playback": null,
+  "data": {
+    "engines": [
+      { "id": "avplay", "capabilities": ["inbandEvents", "keyStatusEvents", "multicast"] },
+      { "id": "openplayer-mse", "capabilities": ["managedStreaming", "customAbr", "networkHooks", "requestTimings", "inbandEvents", "scte35"] }
+    ],
+    "config_hash": "b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+    "compliance_profiles": ["in-it-rules-2021", "in-dpdp"],
+    "overlay_scope": "app",
+    "create_ms": 412
+  }
+}

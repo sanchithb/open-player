@@ -1,0 +1,211 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "in-dpdp",
+  "version": "2026.1",
+  "title": "India — Digital Personal Data Protection Act 2023 and DPDP Rules 2025, with the MIB TV Ratings Policy 2026 analytics flags",
+  "binds": [
+    "publisher",
+    "dpo"
+  ],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": {
+    "analytics": {
+      "consent": {
+        "required": true,
+        "default": "denied"
+      }
+    },
+    "privacy": {
+      "kidsAgeThreshold": 18,
+      "sendIp": false
+    }
+  },
+  "locks": [
+    "/analytics/consent/required",
+    "/analytics/consent/default",
+    "/analytics/consent/categories",
+    "/privacy/sendIp",
+    "/identity/hash",
+    "/privacy/kidsAgeThreshold"
+  ],
+  "guards": [
+    {
+      "id": "consent-required",
+      "target": "config",
+      "message": "Notice and consent before analytics and advertising processing (DPDP Act s. 6)",
+      "rule": {
+        "eq": [
+          {
+            "ptr": "/analytics/consent/required"
+          },
+          true
+        ]
+      }
+    },
+    {
+      "id": "consent-default-denied",
+      "target": "config",
+      "message": "No consent is assumed before the user has given it",
+      "rule": {
+        "eq": [
+          {
+            "ptr": "/analytics/consent/default"
+          },
+          "denied"
+        ]
+      }
+    },
+    {
+      "id": "consent-categories",
+      "target": "config",
+      "message": "Analytics and advertising processing need consent",
+      "rule": {
+        "subset": [
+          [
+            "analytics",
+            "advertising"
+          ],
+          {
+            "ptr": "/analytics/consent/categories"
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-ip-in-payloads",
+      "target": "config",
+      "message": "IP addresses are never put in payloads (data minimisation; §S17.5)",
+      "rule": {
+        "eq": [
+          {
+            "ptr": "/privacy/sendIp"
+          },
+          false
+        ]
+      }
+    },
+    {
+      "id": "pseudonymous-ids",
+      "target": "config",
+      "message": "User identifiers are hashed by the client or the first-party collector (security safeguards)",
+      "rule": {
+        "ne": [
+          {
+            "ptr": "/identity/hash"
+          },
+          "none"
+        ]
+      }
+    },
+    {
+      "id": "kids-age-18",
+      "target": "config",
+      "message": "Children are people under 18 under the DPDP Act (s. 2(f)); kids mode must apply below 18 (§S17.4)",
+      "rule": {
+        "gte": [
+          {
+            "ptr": "/privacy/kidsAgeThreshold"
+          },
+          18
+        ]
+      }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": {
+        "not": {
+          "contains": [
+            {
+              "ptr": "/drm/keySystems/playready/robustness"
+            },
+            "150"
+          ]
+        }
+      }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          {
+            "not": {
+              "exists": "/drm/keySystems/clearkey/keys"
+            }
+          },
+          {
+            "eq": [
+              {
+                "count": [
+                  {
+                    "ptr": "/drm/keySystems/clearkey/keys"
+                  }
+                ]
+              },
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": {
+        "eq": [
+          {
+            "ptr": "/security/allowInsecure"
+          },
+          false
+        ]
+      }
+    }
+  ],
+  "tests": [
+    "conformance/vectors/compliance/in-dpdp/*"
+  ],
+  "evidence": [
+    "consent-log",
+    "audit-log",
+    "conformance-report"
+  ],
+  "notes": [
+    "Children are under 18: the preset sets privacy.kidsAgeThreshold 18 (no tracking, behavioural monitoring or targeted ads for children). It is neither locked nor guarded, because the host's age signals decide kids mode and the §S4.7 reference configuration keeps 13; integrators serving children in India keep 18.",
+    "Consent comes from the host CMP or registered consent managers (from 13 Nov 2026); substantive duties apply from 13 May 2027.",
+    "Security safeguards and logs kept at least 1 year; breach runbook with a detailed report within 72 h; erasure when the purpose ends (BE-3, BE-4).",
+    "MIB TV Ratings Policy 2026: landing-page and auto-tune viewing is excluded from ratings; zap events carry method boot or landing and heartbeats auto_tuned: true (always on); anonymised return-path exports are produced by BE-5."
+  ]
+}

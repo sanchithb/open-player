@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/event-batch/v1.json",
+  "title": "EventBatch",
+  "description": "FIXTURE modelled on the analytics batch (§S10.2): snake_case members, a tagged union whose variants are composed with allOf, nullable members written as explicit null, and an open data map on the fallback variant.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^openplayer\\.analytics/1\\.[0-9]+$"
+    },
+    "batch_id": {
+      "type": "string"
+    },
+    "sent_at": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+    },
+    "dropped_events": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "context": {
+      "$ref": "#/$defs/BatchContext"
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AnalyticsEvent"
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "batch_id",
+    "sent_at",
+    "context",
+    "events"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "BatchContext": {
+      "title": "BatchContext",
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "platform": {
+              "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId"
+            },
+            "os_version": {
+              "type": "string"
+            },
+            "screen_w": {
+              "type": "integer"
+            },
+            "screen_h": {
+              "type": "integer"
+            },
+            "hdr": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "hdr10",
+                  "hdr10plus",
+                  "hlg",
+                  "dolby-vision"
+                ]
+              }
+            }
+          },
+          "required": [
+            "id",
+            "platform"
+          ],
+          "additionalProperties": false
+        },
+        "user": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "profile_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "experiments": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "EventBase": {
+      "title": "EventBase",
+      "description": "Members shared by every event.",
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ts": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+        },
+        "mono_ms": {
+          "type": "integer"
+        },
+        "session_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "position_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "x-unit": "s"
+        }
+      },
+      "required": [
+        "event_id",
+        "event",
+        "seq",
+        "ts"
+      ]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Tagged union on the member event.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PauseEvent"
+        },
+        {
+          "$ref": "#/$defs/SessionEndEvent"
+        },
+        {
+          "$ref": "#/$defs/ErrorEvent"
+        }
+      ]
+    },
+    "PauseEvent": {
+      "title": "PauseEvent",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EventBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "const": "pause"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "api",
+                    "visibility",
+                    "ad"
+                  ]
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "data"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "SessionEndEvent": {
+      "title": "SessionEndEvent",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EventBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "const": "session_end"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "ended",
+                    "unload",
+                    "zap",
+                    "error",
+                    "timeout"
+                  ]
+                },
+                "played_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rebuffer_ratio": {
+                  "type": "number"
+                },
+                "qoe": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "reason",
+                "played_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "data"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ErrorEvent": {
+      "title": "ErrorEvent",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EventBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "const": "error"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode"
+                },
+                "fatal": {
+                  "type": "boolean"
+                },
+                "details": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "code",
+                "fatal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "data"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

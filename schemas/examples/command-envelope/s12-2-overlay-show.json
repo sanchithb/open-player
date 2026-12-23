@@ -1,0 +1,20 @@
+{ "v": 1, "id": "cmd-01JFQ8Z5K3M2N4P6R8T0V2X4Y6", "seq": 1234, "issuer": "sms.example.com",
+  "type": "overlay.show", "issuedAt": "2026-12-18T09:59:58Z", "notBefore": null, "expiresAt": "2026-12-18T23:59:59Z",
+  "target": { "all": false, "devices": ["stb-7f3a9c21"], "users": [], "subscribers": [], "households": [], "groups": ["lco:LCO-4411"],
+              "channels": [], "contents": [], "regions": ["IN-KA"], "platforms": [], "percent": 100 },
+  "payload": {
+    "id": "fp-emm-20261218-1000",
+    "kind": "fingerprint",
+    "scope": "global",
+    "visibility": "overt",
+    "target": { "channels": ["ch-101"] },
+    "timing": { "start": "now", "durationMs": 10000, "repeat": { "count": 6, "intervalMs": 600000, "jitterMs": 60000 }, "expiresAt": "2026-12-19T00:00:00.000Z" },
+    "content": { "text": "${subscriber.id} ${device.idShort}", "lang": "en" },
+    "style": { "font": { "size": "3.2%", "weight": 700 }, "color": "#FFFFFF", "opacity": 0.9, "background": { "color": "#000000", "opacity": 0.4 } },
+    "layout": { "anchor": "video", "mode": "random", "safeArea": "graphics", "avoid": ["captions", "controls"] },
+    "behavior": { "layer": "fingerprint", "priority": 90, "persistAcrossContent": true, "persistAcrossUi": true },
+    "compliance": { "profile": "in-trai-sch3", "proof": true, "tamperAction": "pause" },
+    "meta": { "issuer": "sms.example.com", "campaignId": "fp-weekly" }
+  },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..kmcyHVlWIfpdq8fJ0386oXGj5qoOoXKpVX-ZiRvNkt-OFlHaWRicbG4PzGcS87uyaO0M99p4g3zQ-0EhTodyAg" }

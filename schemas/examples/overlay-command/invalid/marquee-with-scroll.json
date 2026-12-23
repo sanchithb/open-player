@@ -1,0 +1,1 @@
+{ "id": "mq-bad-2", "kind": "marquee", "content": { "text": "Score update" }, "motion": { "type": "scroll" }, "layout": { "maxWidth": "30%" } }

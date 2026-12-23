@@ -1,0 +1,539 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "title": "ConformanceVector",
+  "description": "One conformance vector (§S19.1): a scripted scenario run by @openplayer/conformance-runner against a conformance agent over the harness protocol (§S19.2), with the expectations that decide its verdict. Files live at conformance/vectors/<area>/<id>.json, where <area> is the first segment of id. Execution: the runner resolves config ($ref plus inline members), sends player.create with config, configOverrides, host and the harness hooks (seed, clock and the harness member) unless a create step comes first, subscribes to every event, runs the steps in order, captures events, analytics, requests, state and rectangles, and evaluates expect. Matching rules for every expected value are those of ConformanceMatcher.",
+  "x-spec": "S19.1",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string", "const": "https://openplayer.dev/schemas/conformance-vector/v1.json", "description": "This schema's $id." },
+    "id": {
+      "description": "Vector ID <area>.<topic>[.<sub>…].<nnn>; the area names the folder (§S19.1 areas plus config for configuration and macros). IDs are never reused (§S20).",
+      "type": "string",
+      "pattern": "^(config|playback|abr|drm|overlay|command|markers|thumbnails|ads|analytics|errors|ui|a11y|compliance|livetv|offline|security|xpf-core)(\\.[a-z0-9]+(-[a-z0-9]+)*)+\\.[0-9]{3}$",
+      "maxLength": 128
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200, "description": "One-line summary shown in reports." },
+    "spec": {
+      "description": "Spec sections the vector checks, most specific first, e.g. S7.8 (§S19.1).",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^(S[0-9]+(\\.[0-9]+)*|[A-Z]+-[0-9]+|C[0-9]+)$" },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "specVersion": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion", "description": "Spec version that introduced the vector (§S20)." },
+    "tiers": {
+      "description": "Support tiers (§6.2) whose platforms must pass the vector.",
+      "type": "array",
+      "items": { "type": "integer", "enum": [1, 2, 3] },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "platforms": {
+      "description": "\"all\", or the platform IDs the vector applies to; on other platforms the verdict is not-applicable.",
+      "oneOf": [
+        { "const": "all" },
+        { "type": "array", "items": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId" }, "minItems": 1, "uniqueItems": true }
+      ]
+    },
+    "requires": {
+      "description": "Capabilities the agent needs (§S19.1). A missing capability makes the vector not-applicable only when the agent's capability matrix marks it optional for the engine and active profiles; otherwise the vector fails.",
+      "type": "array",
+      "items": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessCapability" },
+      "uniqueItems": true,
+      "default": []
+    },
+    "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Seed of the reference test generator (§S1), passed as harness.seed. Without a seed the agent uses its CSPRNG and the vector must not depend on random values." },
+    "clock": {
+      "description": "virtual: the vector advances time with advanceMs steps (harness.clock virtual); real: wall-clock time.",
+      "type": "string",
+      "enum": ["virtual", "real"],
+      "default": "real"
+    },
+    "harness": { "$ref": "#/$defs/ConformanceVectorHarness", "description": "Harness hooks other than seed and clock." },
+    "config": { "$ref": "#/$defs/ConformanceVectorConfig", "description": "Main configuration document (layer 5)." },
+    "configOverrides": { "type": "object", "x-codegen": "json", "description": "CreateOptions.configOverrides (layer 8, §S4.2)." },
+    "host": { "$ref": "https://openplayer.dev/schemas/host-context/v1.json", "description": "CreateOptions.host." },
+    "source": {
+      "description": "Source used by call steps for load without args: \"stream:<id>\" from conformance/streams.json, or an inline Source (§S2.1). With harness.engine scripted the stream need not exist (a planned stream's placeholder URL is used).",
+      "oneOf": [
+        { "type": "string", "pattern": "^stream:[a-z0-9]+(-[a-z0-9]+)*$" },
+        { "$ref": "https://openplayer.dev/schemas/source/v1.json" }
+      ]
+    },
+    "network": {
+      "description": "Network trace applied before the first step (§S19.5): net.profile in the agent, or op-netem.",
+      "type": ["string", "null"],
+      "pattern": "^trace:[a-z0-9]+(-[a-z0-9]+)*$",
+      "default": null
+    },
+    "steps": {
+      "description": "Steps in execution order. Any step failure (timeout, unexpected rejection, failed assert) ends the vector as failed; the remaining expectations are still evaluated and reported.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/ConformanceStep" }
+    },
+    "expect": { "$ref": "#/$defs/ConformanceExpectations", "description": "Expectations evaluated after the last step." },
+    "notes": {
+      "description": "Derivation of the expected values (PRNG draws, layout arithmetic, bucket values …) and anything a reader needs to check the vector by hand.",
+      "oneOf": [
+        { "type": "string" },
+        { "type": "array", "items": { "type": "string" } }
+      ]
+    }
+  },
+  "required": ["id", "spec", "specVersion", "tiers", "platforms", "steps", "expect"],
+  "additionalProperties": false,
+  "$defs": {
+    "ConformanceVectorHarness": {
+      "title": "ConformanceVectorHarness",
+      "description": "Harness hooks of the vector (§S19.2), sent as player.create harness together with seed and clock. profiles items may be {\"$ref\": \"profiles/<file>.json\"} (relative to conformance/), which the runner replaces by the file's content.",
+      "type": "object",
+      "properties": {
+        "now": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Virtual wall-clock start." },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "description": "device.id." },
+        "view": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessView", "description": "View size and scaling." },
+        "fixedTextMetrics": { "type": "boolean", "default": false, "description": "Fixed text metrics (§S19.2)." },
+        "engine": { "type": "string", "enum": ["scripted"], "description": "Scripted engine." },
+        "platformDefaults": { "type": "object", "x-codegen": "json", "description": "Replaces layer 2 (capability platformDefaults)." },
+        "tokenProviders": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z0-9_.-]+$" },
+          "additionalProperties": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessTokenProvider" },
+          "description": "Token providers (capability tokenProviders)."
+        },
+        "profiles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ConformanceProfileRef" },
+          "description": "Additional compliance profiles (capability profileInjection)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "ConformanceProfileRef": {
+      "title": "ConformanceProfileRef",
+      "description": "A compliance profile: either {\"$ref\": \"profiles/<file>.json\"} resolved by the runner relative to conformance/, or the profile inline.",
+      "oneOf": [
+        { "type": "object", "properties": { "$ref": { "type": "string", "pattern": "^profiles/[A-Za-z0-9._-]+\\.json$" } }, "required": ["$ref"], "additionalProperties": false },
+        { "$ref": "https://openplayer.dev/schemas/compliance-profile/v1.json" }
+      ],
+      "x-codegen": "json"
+    },
+    "ConformanceVectorConfig": {
+      "title": "ConformanceVectorConfig",
+      "description": "Main configuration of the vector. $ref (optional) names a base file relative to conformance/ (configs/<file>.json, itself possibly with a $ref, resolved recursively without cycles); every other member is a configuration fragment merged over the base with the merge rules of §S4.2 (objects deep-merge; scalars, null and arrays replace; keyed arrays merge by id, {\"id\": x, \"$delete\": true} removes an entry). The result is sent as player.create config; the runner does not validate it (invalid configurations are legitimate test input).",
+      "type": "object",
+      "properties": {
+        "$ref": { "type": "string", "pattern": "^configs/[A-Za-z0-9._/-]+\\.json$", "description": "Base configuration file." }
+      },
+      "x-codegen": "json"
+    },
+    "ConformanceStep": {
+      "title": "ConformanceStep",
+      "description": "One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError) selects its kind; every step may carry comment.",
+      "oneOf": [
+        { "$ref": "#/$defs/ConformanceCallStep" },
+        { "$ref": "#/$defs/ConformanceWaitForStep" },
+        { "$ref": "#/$defs/ConformanceAdvanceStep" },
+        { "$ref": "#/$defs/ConformanceSleepStep" },
+        { "$ref": "#/$defs/ConformanceScreenshotStep" },
+        { "$ref": "#/$defs/ConformanceKeyStep" },
+        { "$ref": "#/$defs/ConformanceResizeStep" },
+        { "$ref": "#/$defs/ConformanceEmitStep" },
+        { "$ref": "#/$defs/ConformanceMockStep" },
+        { "$ref": "#/$defs/ConformanceConfigureStep" },
+        { "$ref": "#/$defs/ConformanceAssertStep" },
+        { "$ref": "#/$defs/ConformanceCreateStep" },
+        { "$ref": "#/$defs/ConformanceDestroyStep" },
+        { "$ref": "#/$defs/ConformanceResetStep" },
+        { "$ref": "#/$defs/ConformanceMapErrorStep" }
+      ],
+      "x-codegen": "json"
+    },
+    "ConformanceSaveName": {
+      "title": "ConformanceSaveName",
+      "description": "Name under which a step saves its outcome in the results map (see ConformanceResultExpectation).",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+    },
+    "ConformanceExpectedError": {
+      "title": "ConformanceExpectedError",
+      "description": "Expected failure of a step: true (any error) or an OpenPlayer error code (§S13.3).",
+      "oneOf": [
+        { "const": true },
+        { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" }
+      ]
+    },
+    "ConformanceCallStep": {
+      "title": "ConformanceCallStep",
+      "description": "player.call. load without args uses the vector's source. With await true (default) the step waits for the call to settle (timeoutMs) and fails when it rejects unless expectError matches. With await false the runner starts the call and continues; the outcome is saved when call.settled arrives and waitFor {call} waits for it; with expectError the rejection is checked then (a call still pending at the end of the vector fails it), without expectError a rejection is not a failure by itself (check the outcome with results). The outcome is saved under saveAs as {status: fulfilled|rejected|pending, value?, error?}.",
+      "type": "object",
+      "properties": {
+        "call": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)?$", "description": "API method, e.g. load, seek, config.configure, overlays.show." },
+        "args": { "type": "array", "description": "Arguments as JSON.", "default": [] },
+        "await": { "type": "boolean", "default": true, "description": "Wait for the call to settle." },
+        "saveAs": { "$ref": "#/$defs/ConformanceSaveName", "description": "Save the outcome." },
+        "expectError": { "$ref": "#/$defs/ConformanceExpectedError", "description": "The call must reject with this code (or any code for true)." },
+        "timeoutMs": { "type": "integer", "minimum": 1, "default": 10000, "x-unit": "ms", "description": "Real-time limit for await true." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["call"],
+      "additionalProperties": false
+    },
+    "ConformanceWaitCondition": {
+      "title": "ConformanceWaitCondition",
+      "description": "What waitFor waits for; exactly one of event, state, analytics and call. event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled.",
+      "type": "object",
+      "properties": {
+        "event": { "type": "string", "minLength": 1, "description": "Player event type." },
+        "match": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for the event's data (event) or the whole analytics event (analytics)." },
+        "state": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessPlayerState", "description": "Player state." },
+        "analytics": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Analytics event name." },
+        "data": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for the analytics event's data member." },
+        "call": { "$ref": "#/$defs/ConformanceSaveName", "description": "saveAs of a call step with await false." }
+      },
+      "oneOf": [{ "required": ["event"] }, { "required": ["state"] }, { "required": ["analytics"] }, { "required": ["call"] }],
+      "additionalProperties": false
+    },
+    "ConformanceWaitForStep": {
+      "title": "ConformanceWaitForStep",
+      "description": "Waits (in real time, up to timeoutMs) for a condition. The virtual clock does not move while waiting: advance it with advanceMs first.",
+      "type": "object",
+      "properties": {
+        "waitFor": { "$ref": "#/$defs/ConformanceWaitCondition", "description": "Condition." },
+        "timeoutMs": { "type": "integer", "minimum": 1, "default": 5000, "x-unit": "ms", "description": "Real-time limit; exceeded → the vector fails." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["waitFor"],
+      "additionalProperties": false
+    },
+    "ConformanceAdvanceStep": {
+      "title": "ConformanceAdvanceStep",
+      "description": "clock.advance: moves the virtual clock (clock virtual only; with clock real the vector ends as error).",
+      "type": "object",
+      "properties": {
+        "advanceMs": { "type": "number", "minimum": 0, "x-unit": "ms", "description": "Span." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["advanceMs"],
+      "additionalProperties": false
+    },
+    "ConformanceSleepStep": {
+      "title": "ConformanceSleepStep",
+      "description": "Waits in real time in the runner (both clocks); used with real media.",
+      "type": "object",
+      "properties": {
+        "sleepMs": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Duration." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["sleepMs"],
+      "additionalProperties": false
+    },
+    "ConformanceScreenshotStep": {
+      "title": "ConformanceScreenshotStep",
+      "description": "screenshot: captures a PNG saved under the name for the screenshots expectation. Skipped (and reported as skipped, not failed) when the agent lacks the screenshot capability; rectangle checks still apply (§S19.4).",
+      "type": "object",
+      "properties": {
+        "screenshot": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Screenshot name." },
+        "region": { "type": "string", "enum": ["video", "screen"], "default": "video", "description": "Captured region." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["screenshot"],
+      "additionalProperties": false
+    },
+    "ConformanceKeyStep": {
+      "title": "ConformanceKeyStep",
+      "description": "input.key.",
+      "type": "object",
+      "properties": {
+        "key": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessKey", "description": "Key." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["key"],
+      "additionalProperties": false
+    },
+    "ConformanceResizeStep": {
+      "title": "ConformanceResizeStep",
+      "description": "view.resize.",
+      "type": "object",
+      "properties": {
+        "resize": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessViewResizeParams", "description": "New view size." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["resize"],
+      "additionalProperties": false
+    },
+    "ConformanceEmitStep": {
+      "title": "ConformanceEmitStep",
+      "description": "engine.emit: one event or a list, injected in order (scripted engine).",
+      "type": "object",
+      "properties": {
+        "emit": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessEngineEvent" },
+            { "type": "array", "items": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessEngineEvent" }, "minItems": 1 }
+          ],
+          "description": "Event(s)."
+        },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["emit"],
+      "additionalProperties": false
+    },
+    "ConformanceMockStep": {
+      "title": "ConformanceMockStep",
+      "description": "net.mock: routes appended to the agent's mock table. Mock steps placed before the first player step (or before an explicit create) are sent before player.create, so requests made by create() (extends, remote configuration) are answered.",
+      "type": "object",
+      "properties": {
+        "mock": { "type": "array", "items": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessNetMockRoute" }, "minItems": 1, "description": "Routes." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["mock"],
+      "additionalProperties": false
+    },
+    "ConformanceConfigureStep": {
+      "title": "ConformanceConfigureStep",
+      "description": "Shorthand for call config.configure [patch] (layer 9, §S4.6); the ConfigureResult {applied, deferred, rejected} is saved under saveAs.",
+      "type": "object",
+      "properties": {
+        "configure": { "type": "object", "x-codegen": "json", "description": "Patch." },
+        "saveAs": { "$ref": "#/$defs/ConformanceSaveName", "description": "Save the outcome." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["configure"],
+      "additionalProperties": false
+    },
+    "ConformanceAssertStep": {
+      "title": "ConformanceAssertStep",
+      "description": "Evaluates expectations at this point of the vector (events and errors observed so far, current analytics, requests, state and rectangles). A failed assert fails the vector; later steps still run.",
+      "type": "object",
+      "properties": {
+        "assert": { "$ref": "#/$defs/ConformanceExpectations", "description": "Expectations (screenshots not allowed here)." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["assert"],
+      "additionalProperties": false
+    },
+    "ConformanceCreateStep": {
+      "title": "ConformanceCreateStep",
+      "description": "Explicit player.create. When the first player-related step of a vector is a create step, the runner does not create the player itself. The step uses the vector's config, configOverrides, host and harness; the members given here replace them for this creation. Outcome saved under saveAs; expectError checks a rejected create() (e.g. 7001).",
+      "type": "object",
+      "properties": {
+        "create": {
+          "title": "ConformanceCreateOptions",
+          "description": "Replacements for this creation ({} uses the vector's values).",
+          "type": "object",
+          "properties": {
+            "config": { "$ref": "#/$defs/ConformanceVectorConfig", "description": "Replaces the vector's config." },
+            "configOverrides": { "type": "object", "x-codegen": "json", "description": "Replaces configOverrides." },
+            "host": { "$ref": "https://openplayer.dev/schemas/host-context/v1.json", "description": "Replaces host." }
+          },
+          "additionalProperties": false
+        },
+        "saveAs": { "$ref": "#/$defs/ConformanceSaveName", "description": "Save the outcome." },
+        "expectError": { "$ref": "#/$defs/ConformanceExpectedError", "description": "create() must fail with this code." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["create"],
+      "additionalProperties": false
+    },
+    "ConformanceDestroyStep": {
+      "title": "ConformanceDestroyStep",
+      "description": "player.destroy (harness): destroys the player and its hooks.",
+      "type": "object",
+      "properties": {
+        "destroy": { "const": true, "description": "Always true." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["destroy"],
+      "additionalProperties": false
+    },
+    "ConformanceResetStep": {
+      "title": "ConformanceResetStep",
+      "description": "reset: clears storage, caches, queues, persisted commands, captures and mocks (the runner also resets before every vector).",
+      "type": "object",
+      "properties": {
+        "reset": { "const": true, "description": "Always true." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["reset"],
+      "additionalProperties": false
+    },
+    "ConformanceMapErrorStep": {
+      "title": "ConformanceMapErrorStep",
+      "description": "errors.map (needs no player); the HarnessErrorsMapResult {error, via, rule} is saved under saveAs as value.",
+      "type": "object",
+      "properties": {
+        "mapError": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessErrorsMapParams", "description": "Inputs." },
+        "saveAs": { "$ref": "#/$defs/ConformanceSaveName", "description": "Save the outcome." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["mapError", "saveAs"],
+      "additionalProperties": false
+    },
+    "ConformanceMatcher": {
+      "title": "ConformanceMatcher",
+      "description": "Expected value; compared with an actual value as follows. (1) The string \"*\" matches any present value (null included) — use {\"$exact\": \"*\"} for the literal. (2) An object with exactly the members approx and tol (§S19.1) matches a number n with |n − approx| ≤ tol. (3) An object whose members all start with $ is an operator object; every operator must hold: $regex (ECMAScript, tested with search semantics against a string), $absent (true: the member must be missing), $type (string, number, integer, boolean, null, array, object), $gt/$gte/$lt/$lte (numbers), $len (length of a string or array, itself a matcher), $oneOf (any listed matcher), $not (the matcher must fail), $contains (some element of an array matches), $exact (deep JSON equality, no subset semantics). (4) Any other object matches an object that has every listed member with a matching value; members not listed are ignored (subset semantics). (5) An array matches an array of the same length element by element. (6) Strings, booleans and null match by equality; numbers match by numeric equality (1 = 1.0). Failures are reported with the JSON Pointer of the first mismatch, the expected and the actual value.",
+      "x-codegen": "json"
+    },
+    "ConformanceEventItem": {
+      "title": "ConformanceEventItem",
+      "description": "Expected event: a type name, or {type, match} where match is a ConformanceMatcher for the event data.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "title": "ConformanceEventPattern",
+          "type": "object",
+          "description": "Event type plus a matcher for its data.",
+          "properties": {
+            "type": { "type": "string", "minLength": 1, "description": "Event type." },
+            "match": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for data." }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ConformanceEventsExpectation": {
+      "title": "ConformanceEventsExpectation",
+      "description": "Expected player events. The observed list is first filtered to the types named in items (or to types when given). exact: the filtered list and items match one to one in order. subsequence: items match events of the filtered list in order, not necessarily adjacent (greedy, earliest match). set: items and the filtered list match one to one in any order (same multiset). absent: no observed event (unfiltered) matches any of these items.",
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["exact", "subsequence", "set"], "description": "Comparison mode." },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/ConformanceEventItem" }, "description": "Expected events." },
+        "types": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "description": "Filter replacing the types of items." },
+        "absent": { "type": "array", "items": { "$ref": "#/$defs/ConformanceEventItem" }, "description": "Events that must not occur." }
+      },
+      "required": ["mode", "items"],
+      "additionalProperties": false
+    },
+    "ConformanceAnalyticsExpectation": {
+      "title": "ConformanceAnalyticsExpectation",
+      "description": "Expected analytics events among the captured records (HarnessAnalyticsRecord). A record matches when event equals its event name, match matches the whole AnalyticsEvent, data matches its data member and sink (when given) equals its sink. count: exact number of matching records; without count at least one must match.",
+      "type": "object",
+      "properties": {
+        "event": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Event name (§S10.3)." },
+        "match": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for the whole event (envelope)." },
+        "data": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for event.data." },
+        "sink": { "type": "string", "minLength": 1, "description": "Sink id." },
+        "count": { "type": "integer", "minimum": 0, "description": "Exact number of matching records." }
+      },
+      "required": ["event"],
+      "additionalProperties": false
+    },
+    "ConformanceRequestExpectation": {
+      "title": "ConformanceRequestExpectation",
+      "description": "Expected HTTP requests among capture.requests. A request matches when method (if given) equals its method, url equals or urlPattern matches its URL, every listed header matches (names case-insensitive; a string must equal the value, an operator object such as {\"$regex\": …} applies to the value, null means the header must be absent) and body matches its UTF-8 body. absent true: no request may match; count: exact number of matches; otherwise at least one.",
+      "type": "object",
+      "properties": {
+        "method": { "type": "string", "pattern": "^[A-Z]+$", "description": "HTTP method." },
+        "url": { "type": "string", "minLength": 1, "description": "Exact URL." },
+        "urlPattern": { "type": "string", "format": "regex", "minLength": 1, "description": "Regular expression (search semantics)." },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/ConformanceMatcher" },
+          "description": "Header matchers by name."
+        },
+        "body": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for the body text (string matchers) or, when the body is JSON, for the parsed body." },
+        "count": { "type": "integer", "minimum": 0, "description": "Exact number of matching requests." },
+        "absent": { "const": true, "description": "No request may match." }
+      },
+      "additionalProperties": false
+    },
+    "ConformanceResultExpectation": {
+      "title": "ConformanceResultExpectation",
+      "description": "Assertion on saved outcomes. The results map is {<saveAs>: {status, value?, error?}}; pointer is a JSON Pointer into it, e.g. /c1/value/applied or /load1/error/code. match is compared with the value found; absent true requires that nothing is found.",
+      "type": "object",
+      "properties": {
+        "pointer": { "type": "string", "pattern": "^(/[^/]*)+$", "description": "JSON Pointer into the results map." },
+        "match": { "$ref": "#/$defs/ConformanceMatcher", "description": "Expected value." },
+        "absent": { "const": true, "description": "The pointer must not resolve." }
+      },
+      "required": ["pointer"],
+      "oneOf": [{ "required": ["match"] }, { "required": ["absent"] }],
+      "additionalProperties": false
+    },
+    "ConformanceRectItem": {
+      "title": "ConformanceRectItem",
+      "description": "Expected overlay rectangle (HarnessOverlayRect). Plain numbers for x, y, w and h are compared with the expectation's tol; a matcher object may be used instead.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Overlay id." },
+        "instance": { "type": "integer", "minimum": 1, "description": "Instance." },
+        "kind": { "type": "string", "description": "Kind." },
+        "layer": { "type": "string", "description": "Layer." },
+        "x": { "$ref": "#/$defs/ConformanceMatcher", "description": "Left (fraction)." },
+        "y": { "$ref": "#/$defs/ConformanceMatcher", "description": "Top (fraction)." },
+        "w": { "$ref": "#/$defs/ConformanceMatcher", "description": "Width (fraction)." },
+        "h": { "$ref": "#/$defs/ConformanceMatcher", "description": "Height (fraction)." },
+        "anchor": { "type": "string", "enum": ["video", "screen"], "description": "Anchor." }
+      },
+      "additionalProperties": false
+    },
+    "ConformanceRectsExpectation": {
+      "title": "ConformanceRectsExpectation",
+      "description": "Expected overlay.rects. exact: the same number of rectangles, matched in the order of overlay.rects; contains: every item matches a distinct rectangle.",
+      "type": "object",
+      "properties": {
+        "tol": { "type": "number", "minimum": 0, "default": 0.01, "description": "Absolute tolerance for plain numbers: 1 % of the reference box (§S19.4)." },
+        "mode": { "type": "string", "enum": ["exact", "contains"], "default": "exact", "description": "Comparison mode." },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/ConformanceRectItem" }, "description": "Expected rectangles." }
+      },
+      "required": ["items"],
+      "additionalProperties": false
+    },
+    "ConformanceErrorsExpectation": {
+      "title": "ConformanceErrorsExpectation",
+      "description": "Expected error codes: the codes of every error and warning player event of the vector (rejections of API calls are not events and are checked with expectError). An array is the exact multiset ([] = none); an object lists codes that must (includes, as a multiset) and must not (excludes) occur.",
+      "oneOf": [
+        { "type": "array", "items": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" } },
+        {
+          "title": "ConformanceErrorsSelection",
+          "description": "Codes that must and must not occur.",
+          "type": "object",
+          "properties": {
+            "includes": { "type": "array", "items": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" }, "description": "Codes that must occur (multiset)." },
+            "excludes": { "type": "array", "items": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" }, "description": "Codes that must not occur." }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ConformanceScreenshotExpectation": {
+      "title": "ConformanceScreenshotExpectation",
+      "description": "Golden comparison of a screenshot (§S19.4): SSIM on the luma channel against conformance/expected/<platform>/<vector id>/<name>.png. Not evaluated (reported as skipped) when the agent lacks the screenshot capability.",
+      "type": "object",
+      "properties": {
+        "ssimMin": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.98, "description": "Minimum SSIM." }
+      },
+      "additionalProperties": false
+    },
+    "ConformanceExpectations": {
+      "title": "ConformanceExpectations",
+      "description": "Expectations; every member present must hold.",
+      "type": "object",
+      "properties": {
+        "events": {
+          "description": "Event expectations (one or several).",
+          "oneOf": [
+            { "$ref": "#/$defs/ConformanceEventsExpectation" },
+            { "type": "array", "items": { "$ref": "#/$defs/ConformanceEventsExpectation" } }
+          ]
+        },
+        "analytics": { "type": "array", "items": { "$ref": "#/$defs/ConformanceAnalyticsExpectation" }, "description": "Analytics expectations." },
+        "requests": { "type": "array", "items": { "$ref": "#/$defs/ConformanceRequestExpectation" }, "description": "Request expectations." },
+        "results": { "type": "array", "items": { "$ref": "#/$defs/ConformanceResultExpectation" }, "description": "Assertions on saved outcomes." },
+        "state": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for capture.state." },
+        "rects": { "$ref": "#/$defs/ConformanceRectsExpectation", "description": "Overlay rectangles." },
+        "errors": { "$ref": "#/$defs/ConformanceErrorsExpectation", "description": "Error codes." },
+        "screenshots": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "additionalProperties": { "$ref": "#/$defs/ConformanceScreenshotExpectation" },
+          "description": "Screenshot comparisons by name."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

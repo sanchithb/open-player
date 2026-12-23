@@ -1,0 +1,38 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "app": {
+    "id": "dev.openplayer.conformance",
+    "name": "OpenPlayer conformance",
+    "version": "4.2.0",
+    "tenantId": "conformance"
+  },
+  "overlays": {
+    "host": {
+      "scope": "player"
+    },
+    "defaults": {
+      "font": {
+        "size": "3.2%"
+      },
+      "background": {
+        "padding": "0.4%"
+      },
+      "safeArea": "graphics"
+    }
+  },
+  "analytics": {
+    "sinks": [
+      {
+        "id": "compliance",
+        "type": "http",
+        "purpose": "compliance",
+        "url": "https://compliance.example.com/v1/proofs",
+        "events": [
+          "*"
+        ],
+        "critical": true
+      }
+    ]
+  }
+}

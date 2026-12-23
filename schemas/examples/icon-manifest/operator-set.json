@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openplayer.dev/schemas/icon-manifest/v1.json",
+  "set": "acme-sports",
+  "license": "Apache-2.0",
+  "attribution": "Icons by ACME Sports design team.",
+  "icons": {
+    "icon.play": {
+      "file": "icon-play.svg",
+      "description": "Play (control play).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "9f1c0b6c3e1d4a7b8c2e5f60718293a4b5c6d7e8f9012345678901234567890a",
+      "source": { "kind": "original", "author": "ACME Sports design team", "license": "Apache-2.0" }
+    },
+    "marker.goal-net": {
+      "file": "marker-goal-net.svg",
+      "description": "Goal marker with club colours.",
+      "multicolor": true,
+      "rtlMirror": false,
+      "sha256": "0a1b2c3d4e5f60718293a4b5c6d7e8f9012345678901234567890abcdef01234",
+      "source": { "kind": "original", "author": "ACME Sports design team", "license": "Apache-2.0", "note": "Club colours, so multicolour." }
+    },
+    "icon.back": {
+      "file": "icon-back.svg",
+      "description": "Back navigation.",
+      "multicolor": false,
+      "rtlMirror": true,
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "source": { "kind": "material-symbols", "name": "arrow_back", "style": "rounded", "fill": 0, "weight": 400, "grade": 0, "opticalSize": 48, "package": "@material-symbols/svg-400", "version": "0.51.0" }
+    }
+  }
+}

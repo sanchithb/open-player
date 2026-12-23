@@ -1,0 +1,57 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.guards.in-trai-sch3-operator.001",
+  "title": "§S18.1 operator STB configuration passes every in-trai-sch3 guard at the 600 + 0 boundary; 600 + 10 is fatal under strict; a runtime override of the locked schedule is rejected",
+  "spec": ["S18.1", "S18.0", "S4.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["stateCapture"],
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "host": { "subscriberId": "SUB-9001", "attributes": { "vc": "VC0001234567" } },
+  "config": { "$ref": "configs/trai-sch3-operator-stb.json" },
+  "steps": [
+    { "create": {}, "saveAs": "c1" },
+    { "configure": { "overlays": { "fingerprint": { "schedule": { "jitterSec": 1 } } } }, "saveAs": "override" },
+    { "call": "config.get", "saveAs": "cfg" },
+    { "destroy": true },
+    {
+      "create": {
+        "config": {
+          "$ref": "configs/trai-sch3-operator-stb.json",
+          "overlays": { "fingerprint": { "schedule": { "jitterSec": 10 } } }
+        }
+      },
+      "saveAs": "c2",
+      "expectError": 7001
+    }
+  ],
+  "expect": {
+    "results": [
+      { "pointer": "/c1/status", "match": "fulfilled" },
+      {
+        "pointer": "/override/value/rejected",
+        "match": [
+          {
+            "pointer": "/overlays/fingerprint/schedule/jitterSec",
+            "code": 7006,
+            "reason": "locked:/overlays/fingerprint/schedule"
+          }
+        ]
+      },
+      { "pointer": "/cfg/value/overlays/fingerprint/schedule", "match": { "intervalSec": 600, "jitterSec": 0 } },
+      { "pointer": "/cfg/value/compliance", "match": { "profiles": ["in-trai-sch3"], "strict": true } },
+      {
+        "pointer": "/c2/error",
+        "match": { "code": 7001, "severity": "fatal", "message": { "$regex": "fp-max-gap" } }
+      }
+    ],
+    "errors": { "includes": [7006], "excludes": [7001] }
+  },
+  "notes": [
+    "conformance/configs/trai-sch3-operator-stb.json is the §S18.1 operator STB configuration (copied from schemas/examples/config/operator-trai-sch3.json, a conformance fixture per §S4.7).",
+    "in-trai-sch3 (schemas/profiles/in-trai-sch3.json) guard fp-max-gap: intervalSec + jitterSec ≤ 600 (§S18.1: the 600-second ceiling); 600 + 0 passes, 600 + 10 = 610 fails → fatal 7001 under strict (no player).",
+    "The profile locks /overlays/fingerprint/schedule, so a runtime override is dropped with 7006 (§S18.1 \"a rejected runtime override\").",
+    "Platform-specific guards (host-scope-system, system-scope) apply only on linux, rdk and androidtv; on other platforms a system scope that cannot be obtained falls back to app with 9004 (allowed in errors via includes/excludes)."
+  ]
+}

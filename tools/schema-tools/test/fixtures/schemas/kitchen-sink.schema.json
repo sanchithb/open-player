@@ -1,0 +1,961 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/kitchen-sink/v1.json",
+  "title": "KitchenSink",
+  "description": "FIXTURE. Exercises every JSON Schema construct the OpenPlayer schemas use, so the generators of all four languages are tested even when the real schemas do not use a construct yet.",
+  "x-spec": "S1",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "const": "https://openplayer.dev/schemas/kitchen-sink/v1.json",
+      "description": "Member whose name starts with $."
+    },
+    "version": {
+      "const": 1,
+      "description": "Integer const."
+    },
+    "id": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+      "description": "Cross-file reference to a string alias."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "fingerprint",
+        "forced-message",
+        "rating-card",
+        "osd"
+      ],
+      "description": "Inline kebab-case enum.",
+      "x-enum-descriptions": {
+        "fingerprint": "f",
+        "forced-message": "m",
+        "rating-card": "r",
+        "osd": "o"
+      }
+    },
+    "status": {
+      "$ref": "#/$defs/OddEnum"
+    },
+    "level": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LogLevel",
+      "default": "warn"
+    },
+    "createdAt": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Inline date-time: must round-trip as the exact text."
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "x-unit": "bytes"
+    },
+    "bigInteger": {
+      "type": "integer",
+      "description": "Integer above 2^31."
+    },
+    "ratio": {
+      "type": "number",
+      "x-unit": "fraction"
+    },
+    "negative": {
+      "type": "number"
+    },
+    "tiny": {
+      "type": "number"
+    },
+    "flag": {
+      "type": "boolean",
+      "default": false
+    },
+    "size": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Length",
+      "description": "number | string union from another file."
+    },
+    "autoplay": {
+      "description": "boolean | string-enum union.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "muted-fallback"
+          ]
+        }
+      ],
+      "default": false,
+      "x-apply": "hot"
+    },
+    "startBitrateKbps": {
+      "description": "number | \"auto\" union.",
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "const": "auto"
+        }
+      ],
+      "default": "auto",
+      "x-unit": "kbps"
+    },
+    "lowLatency": {
+      "description": "boolean | \"auto\" via enum of mixed types.",
+      "enum": [
+        true,
+        false,
+        "auto"
+      ],
+      "default": "auto"
+    },
+    "ads": {
+      "description": "object | false union.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AdsSettings"
+        },
+        {
+          "const": false
+        }
+      ],
+      "default": false
+    },
+    "startPosition": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "default": null,
+      "description": "Nullable number with default null."
+    },
+    "maxHeight": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "default": null
+    },
+    "allowedHosts": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": null,
+      "description": "Nullable array."
+    },
+    "provisioningUrl": {
+      "description": "Nullable reference written as oneOf with null.",
+      "oneOf": [
+        {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UrlTemplate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "rect": {
+      "description": "Nullable object reference written as anyOf.",
+      "anyOf": [
+        {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/NormalizedRect"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "headers": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/HttpHeaders"
+    },
+    "label": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LocalizedText"
+    },
+    "target": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Target"
+    },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId"
+      }
+    },
+    "groupsByRegion": {
+      "type": "object",
+      "description": "Map of arrays.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "markerTypes": {
+      "type": "object",
+      "description": "Map of objects.",
+      "additionalProperties": {
+        "$ref": "#/$defs/MarkerStyle"
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "description": "Map of string | number unions.",
+      "propertyNames": {
+        "pattern": "^[a-z]+(\\.[a-zA-Z0-9-]+)+$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      }
+    },
+    "maxMemoryMB": {
+      "description": "integer | map-of-integers union (per-platform map).",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ],
+      "x-unit": "MB"
+    },
+    "nestedMaps": {
+      "type": "object",
+      "description": "Map of maps of nullable numbers.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "attributes": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Open object (extension point): kept as raw JSON."
+    },
+    "options": {
+      "type": "object",
+      "description": "Open object without an additionalProperties keyword."
+    },
+    "payload": {
+      "description": "Any JSON value (empty schema)."
+    },
+    "anything": true,
+    "meta": {
+      "type": "object",
+      "description": "Known members plus open extra members.",
+      "properties": {
+        "issuer": {
+          "type": "string"
+        },
+        "campaignId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "vendorExtensible": {
+      "$ref": "#/$defs/VendorExtensible"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Item"
+      },
+      "description": "Array of objects."
+    },
+    "matrix": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      }
+    },
+    "nullableItems": {
+      "type": "array",
+      "items": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": "Array with null elements."
+    },
+    "delayMs": {
+      "type": "array",
+      "description": "Homogeneous tuple.",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false,
+      "x-unit": "ms"
+    },
+    "transports": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Transport"
+      },
+      "description": "Array of a tagged union."
+    },
+    "breaks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BreakEntry"
+      },
+      "x-keyed": true
+    },
+    "reserved": {
+      "$ref": "#/$defs/Reserved"
+    },
+    "composed": {
+      "$ref": "#/$defs/Composed"
+    },
+    "tree": {
+      "$ref": "#/$defs/TreeNode"
+    },
+    "empty": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false,
+      "description": "Object without members."
+    },
+    "inlineObject": {
+      "type": "object",
+      "description": "Untitled inline object: its generated name is derived from the parent name and the property name.",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "fixed",
+            "random",
+            "random-hop"
+          ]
+        },
+        "nested": {
+          "type": "object",
+          "properties": {
+            "deep": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "deep"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "unicode": {
+      "type": "string",
+      "description": "Non-ASCII text."
+    },
+    "deprecatedField": {
+      "type": "string",
+      "x-deprecated": "Use unicode instead."
+    },
+    "guard": {
+      "$ref": "#/$defs/GuardRule",
+      "description": "Recursive expression tree marked x-codegen json."
+    },
+    "guards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GuardRule"
+      }
+    },
+    "patch": {
+      "type": "object",
+      "x-codegen": "json",
+      "description": "Inline patch object marked x-codegen json: kept as raw JSON although it declares members.",
+      "properties": {
+        "playback": {
+          "type": "object",
+          "properties": {
+            "autoplay": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "id",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "OddEnum": {
+      "title": "OddEnum",
+      "description": "Enum values that are awkward identifiers in every target language.",
+      "type": "string",
+      "enum": [
+        "ok",
+        "HW_SECURE_ALL",
+        "1.4",
+        "2.2",
+        "3000",
+        "in-trai-sch3",
+        "content.id",
+        "op-qoe-1",
+        "default",
+        "class",
+        "none"
+      ]
+    },
+    "AdsSettings": {
+      "title": "AdsSettings",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "csai",
+            "ssai",
+            "sgai"
+          ],
+          "default": "auto"
+        },
+        "vmapUrl": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UrlTemplate"
+        }
+      },
+      "additionalProperties": false
+    },
+    "MarkerStyle": {
+      "title": "MarkerStyle",
+      "description": "Has a required member whose value may be null: it must be written as null, never dropped.",
+      "type": "object",
+      "properties": {
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "color": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Color"
+        },
+        "label": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LocalizedText"
+        }
+      },
+      "required": [
+        "icon",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "VendorExtensible": {
+      "title": "VendorExtensible",
+      "description": "Closed object that also accepts x-<vendor> members.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z0-9-]+$": {}
+      },
+      "additionalProperties": false
+    },
+    "Item": {
+      "title": "Item",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "qty": {
+          "type": "integer"
+        },
+        "price": {
+          "type": "number"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "qty"
+      ],
+      "additionalProperties": false
+    },
+    "Transport": {
+      "title": "Transport",
+      "description": "Tagged union: the member type selects the variant.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/WebSocketTransport"
+        },
+        {
+          "$ref": "#/$defs/PollTransport"
+        },
+        {
+          "$ref": "#/$defs/SseTransport"
+        }
+      ]
+    },
+    "WebSocketTransport": {
+      "title": "WebSocketTransport",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "websocket"
+        },
+        "url": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UrlTemplate"
+        },
+        "headers": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/HttpHeaders"
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "PollTransport": {
+      "title": "PollTransport",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "poll"
+        },
+        "url": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UrlTemplate"
+        },
+        "intervalSec": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 60
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "SseTransport": {
+      "title": "SseTransport",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "sse"
+          ]
+        },
+        "url": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UrlTemplate"
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "BreakEntry": {
+      "title": "BreakEntry",
+      "description": "Element of a keyed array; {\"id\": \"x\", \"$delete\": true} removes an entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "$delete": {
+          "type": "boolean"
+        },
+        "offset": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "start",
+                "end"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{3})?$"
+            },
+            {
+              "type": "number",
+              "minimum": 0
+            }
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "Reserved": {
+      "title": "Reserved",
+      "description": "Member names that are keywords or special names in TypeScript, Kotlin, Swift or C++, and names that differ only in case style.",
+      "type": "object",
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "class": {
+          "type": "string"
+        },
+        "in": {
+          "type": "string"
+        },
+        "is": {
+          "type": "boolean"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "return": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "Type": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string"
+        },
+        "set": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "enum": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "fun": {
+          "type": "string"
+        },
+        "val": {
+          "type": "string"
+        },
+        "var": {
+          "type": "string"
+        },
+        "self": {
+          "type": "string"
+        },
+        "Self": {
+          "type": "string"
+        },
+        "struct": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "new": {
+          "type": "string"
+        },
+        "delete": {
+          "type": "string"
+        },
+        "this": {
+          "type": "string"
+        },
+        "init": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "func": {
+          "type": "string"
+        },
+        "let": {
+          "type": "string"
+        },
+        "import": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "interface": {
+          "type": "string"
+        },
+        "typealias": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "typename": {
+          "type": "string"
+        },
+        "union": {
+          "type": "string"
+        },
+        "and": {
+          "type": "string"
+        },
+        "not": {
+          "type": "string"
+        },
+        "auto": {
+          "type": "string"
+        },
+        "register": {
+          "type": "string"
+        },
+        "int": {
+          "type": "integer"
+        },
+        "long": {
+          "type": "integer"
+        },
+        "double": {
+          "type": "number"
+        },
+        "bool": {
+          "type": "boolean"
+        },
+        "string": {
+          "type": "string"
+        },
+        "null": {
+          "type": "string"
+        },
+        "true": {
+          "type": "string"
+        },
+        "copy": {
+          "type": "string"
+        },
+        "hashCode": {
+          "type": "string"
+        },
+        "toString": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "encode": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "snake_case_name": {
+          "type": "string"
+        },
+        "camelCaseName": {
+          "type": "string"
+        },
+        "fooBar": {
+          "type": "string"
+        },
+        "foo_bar": {
+          "type": "string"
+        },
+        "kebab-name": {
+          "type": "string"
+        },
+        "dotted.name": {
+          "type": "string"
+        },
+        "2fa": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Base": {
+      "title": "Base",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "Composed": {
+      "title": "Composed",
+      "type": "object",
+      "description": "allOf composition: members of Base plus its own; unevaluatedProperties closes the object.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extra": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "extra"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "GuardRule": {
+      "title": "GuardRule",
+      "description": "Recursive oneOf expression tree (like compliance-profile guard rules); x-codegen json makes every generator use the raw JSON type for it.",
+      "x-codegen": "json",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GuardRule"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "all"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GuardRule"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "any"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/GuardRule"
+            }
+          },
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pointer": {
+              "type": "string",
+              "pattern": "^(/[^/]*)*$"
+            },
+            "eq": {},
+            "in": {
+              "type": "array"
+            },
+            "lte": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "pointer"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "TreeNode": {
+      "title": "TreeNode",
+      "description": "Recursive type (recursion through an array).",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TreeNode"
+          }
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

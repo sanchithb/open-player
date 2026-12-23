@@ -1,0 +1,57 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.mapping.web-mediaerror.001",
+  "title": "HTMLMediaElement.error codes → OpenPlayer codes (§S13.2 Web row)",
+  "spec": ["S13.2", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["errorMapping:web-mediaerror"],
+  "steps": [
+    { "mapError": { "source": "web-mediaerror", "platformCode": "mediaerror:1" }, "saveAs": "m1" },
+    { "mapError": { "source": "web-mediaerror", "platformCode": "mediaerror:2" }, "saveAs": "m2" },
+    { "mapError": { "source": "web-mediaerror", "platformCode": "mediaerror:3" }, "saveAs": "m3" },
+    {
+      "mapError": { "source": "web-mediaerror", "platformCode": "mediaerror:4", "context": { "codecSupported": false } },
+      "saveAs": "m4"
+    },
+    { "mapError": { "source": "web-mediaerror", "platformCode": "mediaerror:4" }, "saveAs": "m5" }
+  ],
+  "expect": {
+    "results": [
+      { "pointer": "/m1/value/error", "match": null },
+      { "pointer": "/m1/value/rule", "match": "mediaerror-aborted" },
+      {
+        "pointer": "/m2/value/error",
+        "match": { "code": 1002, "name": "HTTP_ERROR", "severity": "recoverable", "platformCode": "mediaerror:2" }
+      },
+      { "pointer": "/m2/value/via", "match": "row" },
+      { "pointer": "/m2/value/rule", "match": "mediaerror-network" },
+      {
+        "pointer": "/m3/value/error",
+        "match": { "code": 3001, "name": "DECODE_ERROR", "severity": "recoverable", "platformCode": "mediaerror:3" }
+      },
+      { "pointer": "/m3/value/via", "match": "row" },
+      { "pointer": "/m3/value/rule", "match": "mediaerror-decode" },
+      {
+        "pointer": "/m4/value/error",
+        "match": { "code": 3002, "name": "CODEC_UNSUPPORTED", "severity": "fatal", "platformCode": "mediaerror:4" }
+      },
+      { "pointer": "/m4/value/via", "match": "row" },
+      { "pointer": "/m4/value/rule", "match": "mediaerror-src-codec" },
+      {
+        "pointer": "/m5/value/error",
+        "match": { "code": 2002, "name": "FORMAT_UNSUPPORTED", "severity": "fatal", "platformCode": "mediaerror:4" }
+      },
+      { "pointer": "/m5/value/via", "match": "row" },
+      { "pointer": "/m5/value/rule", "match": "mediaerror-src-format" }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.2: MEDIA_ERR_NETWORK (2) → 1002 · MEDIA_ERR_DECODE (3) → 3001 · MEDIA_ERR_SRC_NOT_SUPPORTED (4) → 2002 or 3002 · MEDIA_ERR_ABORTED (1) → ignored.",
+    "The alternative of code 4 is decided by codecSupported: false → 3002 CODEC_UNSUPPORTED; unknown → the next row, 2002 FORMAT_UNSUPPORTED.",
+    "An ignored code maps to no error (error null).",
+    "Evaluation (schemas/errors/README.md): common rules first, then the source's rows in order, then the source's fallbackCode; an input that is not supplied never satisfies a condition. Severity is the catalogue severity, escalated to fatal for 1002–1004 when requestType is manifest."
+  ]
+}

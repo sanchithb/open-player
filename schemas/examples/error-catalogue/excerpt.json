@@ -1,0 +1,55 @@
+{
+  "$schema": "https://openplayer.dev/schemas/error-catalogue/v1.json",
+  "specVersion": "1.0",
+  "errors": [
+    {
+      "code": 1001,
+      "name": "NETWORK_OFFLINE",
+      "category": "network",
+      "severity": "recoverable",
+      "severities": ["recoverable", "fatal"],
+      "escalation": "Becomes fatal when connectivity has not returned within playback.offlineTimeoutSec (default 60 s) of the OS reporting it lost.",
+      "specSeverity": "recoverable → fatal after `playback.offlineTimeoutSec` (60)",
+      "raisedWhen": "the OS reports no connectivity",
+      "recovery": "stop fetching, resume on reconnect",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.offline",
+      "spec": ["S13.3", "S13.4", "S13.5"],
+      "notes": "Automatic retry (§S13.4) applies once the error has become fatal.",
+      "since": "1.0"
+    },
+    {
+      "code": 4020,
+      "name": "DRM_CONCURRENCY_LIMIT",
+      "category": "drm",
+      "severity": "fatal",
+      "severities": ["fatal", "recoverable", "warning"],
+      "escalation": "Follows drm.concurrency.onDenied: fatal with stop-with-message (default); recoverable with pause (playback pauses); warning with log (playback continues).",
+      "specSeverity": "fatal",
+      "raisedWhen": "heartbeat denied (§S6.7)",
+      "recovery": "none",
+      "retryable": true,
+      "autoRetry": false,
+      "userMessageKey": "error.concurrency",
+      "spec": ["S13.3", "S6.7"],
+      "since": "1.0"
+    },
+    {
+      "code": 5004,
+      "name": "AD_NO_FILL",
+      "category": "ads",
+      "severity": "warning",
+      "severities": ["warning"],
+      "specSeverity": "warning",
+      "raisedWhen": "No ad was returned after following the wrappers (empty response, no fill).",
+      "recovery": "The break is skipped and the content continues (§S9.2).",
+      "retryable": false,
+      "autoRetry": false,
+      "userMessageKey": "error.generic",
+      "vastCodes": [303],
+      "spec": ["S13.3", "S9.2"],
+      "since": "1.0"
+    }
+  ]
+}

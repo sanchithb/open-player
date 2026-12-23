@@ -1,0 +1,148 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.mapping.media3.001",
+  "title": "Media3 PlaybackException codes, including the condition-dependent IO_BAD_HTTP_STATUS (2004) → 2009 for a manifest 404",
+  "spec": ["S13.2", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["errorMapping:media3"],
+  "steps": [
+    {
+      "mapError": {
+        "source": "media3",
+        "platformCode": "media3:2004",
+        "httpStatus": 404,
+        "context": { "requestType": "manifest" }
+      },
+      "saveAs": "m1"
+    },
+    {
+      "mapError": {
+        "source": "media3",
+        "platformCode": "media3:2004",
+        "httpStatus": 404,
+        "context": { "requestType": "segment" }
+      },
+      "saveAs": "m2"
+    },
+    {
+      "mapError": {
+        "source": "media3",
+        "platformCode": "media3:2004",
+        "httpStatus": 503,
+        "context": { "requestType": "manifest" }
+      },
+      "saveAs": "m3"
+    },
+    {
+      "mapError": { "source": "media3", "platformCode": "media3:2001", "context": { "online": false } },
+      "saveAs": "m4"
+    },
+    { "mapError": { "source": "media3", "platformCode": "media3:2001" }, "saveAs": "m5" },
+    { "mapError": { "source": "media3", "platformCode": "media3:2002" }, "saveAs": "m6" },
+    {
+      "mapError": {
+        "source": "media3",
+        "platformCode": "media3:6004",
+        "httpStatus": 403,
+        "context": { "requestType": "license" }
+      },
+      "saveAs": "m7"
+    },
+    {
+      "mapError": {
+        "source": "media3",
+        "platformCode": "media3:6004",
+        "httpStatus": 503,
+        "context": { "requestType": "license" }
+      },
+      "saveAs": "m8"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/m1/value/error",
+        "match": {
+          "code": 2009,
+          "name": "SOURCE_NOT_FOUND",
+          "severity": "fatal",
+          "platformCode": "media3:2004",
+          "httpStatus": 404
+        }
+      },
+      { "pointer": "/m1/value/via", "match": "common" },
+      { "pointer": "/m1/value/rule", "match": "manifest-not-found" },
+      {
+        "pointer": "/m2/value/error",
+        "match": {
+          "code": 1002,
+          "name": "HTTP_ERROR",
+          "severity": "recoverable",
+          "platformCode": "media3:2004",
+          "httpStatus": 404
+        }
+      },
+      { "pointer": "/m2/value/via", "match": "row" },
+      { "pointer": "/m2/value/rule", "match": "media3-bad-http-status" },
+      {
+        "pointer": "/m3/value/error",
+        "match": { "code": 1002, "name": "HTTP_ERROR", "severity": "fatal", "platformCode": "media3:2004", "httpStatus": 503 }
+      },
+      { "pointer": "/m3/value/via", "match": "row" },
+      { "pointer": "/m3/value/rule", "match": "media3-bad-http-status" },
+      {
+        "pointer": "/m4/value/error",
+        "match": { "code": 1001, "name": "NETWORK_OFFLINE", "severity": "recoverable", "platformCode": "media3:2001" }
+      },
+      { "pointer": "/m4/value/via", "match": "row" },
+      { "pointer": "/m4/value/rule", "match": "media3-connection-failed-offline" },
+      {
+        "pointer": "/m5/value/error",
+        "match": { "code": 1002, "name": "HTTP_ERROR", "severity": "recoverable", "platformCode": "media3:2001" }
+      },
+      { "pointer": "/m5/value/via", "match": "row" },
+      { "pointer": "/m5/value/rule", "match": "media3-connection-failed" },
+      {
+        "pointer": "/m6/value/error",
+        "match": { "code": 1003, "name": "REQUEST_TIMEOUT", "severity": "recoverable", "platformCode": "media3:2002" }
+      },
+      { "pointer": "/m6/value/via", "match": "row" },
+      { "pointer": "/m6/value/rule", "match": "media3-connection-timeout" },
+      {
+        "pointer": "/m7/value/error",
+        "match": {
+          "code": 4004,
+          "name": "DRM_LICENSE_REJECTED",
+          "severity": "fatal",
+          "platformCode": "media3:6004",
+          "httpStatus": 403
+        }
+      },
+      { "pointer": "/m7/value/via", "match": "row" },
+      { "pointer": "/m7/value/rule", "match": "media3-drm-license-rejected" },
+      {
+        "pointer": "/m8/value/error",
+        "match": {
+          "code": 4003,
+          "name": "DRM_LICENSE_NETWORK",
+          "severity": "fatal",
+          "platformCode": "media3:6004",
+          "httpStatus": 503
+        }
+      },
+      { "pointer": "/m8/value/via", "match": "row" },
+      { "pointer": "/m8/value/rule", "match": "media3-drm-license-network" }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.2: IO_NETWORK_CONNECTION_FAILED (2001) → 1001/1002 · IO_NETWORK_CONNECTION_TIMEOUT (2002) → 1003 · IO_BAD_HTTP_STATUS (2004) → 1002 (2009 for a manifest 404) · DRM_LICENSE_ACQUISITION_FAILED (6004) → 4003 or 4004 by HTTP status.",
+    "media3:2004 + manifest + 404: the common rule manifest-not-found (§S13.3 2009: manifest 404/410) applies before any row → 2009, fatal.",
+    "media3:2004 + segment + 404: no common rule holds → row media3-bad-http-status → 1002, recoverable (§S13.3: recoverable for segments).",
+    "media3:2004 + manifest + 503: → 1002 escalated to fatal because requestType is manifest (§S13.3: fatal for a manifest).",
+    "1001/1002 is decided by online; 4003/4004 by the HTTP status class.",
+    "Evaluation (schemas/errors/README.md): common rules first, then the source's rows in order, then the source's fallbackCode; an input that is not supplied never satisfies a condition. Severity is the catalogue severity, escalated to fatal for 1002–1004 when requestType is manifest."
+  ]
+}

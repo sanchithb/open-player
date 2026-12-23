@@ -1,0 +1,57 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.guards.configure-rejected.001",
+  "title": "A configure() patch that would fail a guard under strict is rejected as a whole; the previous configuration stays and config:error fires",
+  "spec": ["S4.2", "S4.6", "S18.0"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["profileInjection", "stateCapture"],
+  "harness": {
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "profiles": [{ "$ref": "profiles/test-guards.json" }]
+  },
+  "config": { "$ref": "configs/base.json", "compliance": { "profiles": ["test-guards"], "strict": true } },
+  "steps": [
+    {
+      "configure": { "overlays": { "fingerprint": { "minChars": 4 } }, "ui": { "controls": { "autoHideMs": 4500 } } },
+      "saveAs": "c1"
+    },
+    { "configure": { "overlays": { "fingerprint": { "minChars": 9 } } }, "saveAs": "c2" },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/c1/value",
+        "match": {
+          "applied": [],
+          "deferred": [],
+          "rejected": [
+            { "pointer": "/overlays/fingerprint/minChars", "code": 7001, "reason": "guard:min-chars" },
+            { "pointer": "/ui/controls/autoHideMs", "code": 7001, "reason": "guard:min-chars" }
+          ]
+        }
+      },
+      {
+        "pointer": "/c2/value",
+        "match": { "applied": ["/overlays/fingerprint/minChars"], "deferred": [], "rejected": [] }
+      },
+      { "pointer": "/cfg/value/overlays/fingerprint/minChars", "match": 9 },
+      { "pointer": "/cfg/value/ui/controls/autoHideMs", "match": 4000 }
+    ],
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "config:error", "match": { "code": 7001, "reason": "guard:min-chars" } },
+        { "type": "config:updated", "match": { "applied": ["/overlays/fingerprint/minChars"] } }
+      ]
+    },
+    "errors": [7001]
+  },
+  "notes": [
+    "§S4.2: a later change that would fail a guard is rejected as a whole under strict (the previous configuration stays active, config:error fires with 7001). Guard min-chars = gte(/overlays/fingerprint/minChars, 8); minChars is not locked by the profile, so the guard (not a lock) decides.",
+    "c1 is rejected entirely, including the unrelated autoHideMs (it keeps the profile preset 4000); c2 (9 ≥ 8) applies (x-apply hot)."
+  ]
+}

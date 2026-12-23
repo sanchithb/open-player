@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAJ9K1M3N5P7Q9R1S3T5V7", "seq": 1252, "issuer": "sms.example.com", "type": "player.tune",
+  "issuedAt": "2026-12-18T12:30:00.000Z", "expiresAt": "2026-12-18T12:35:00.000Z",
+  "target": { "regions": ["IN-KA"], "platforms": ["rdk", "androidtv"] },
+  "payload": { "channelId": "ch-200", "force": true, "returnAfterSec": 600 },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..Xxk_D4lhQqeBytyzP7QgIrq3-AeiMeqHG5GBF4mQ1GBvOVusoDbZNybxq6bRIeZBcTtreD1NFMiO3EZcZg30Dw" }

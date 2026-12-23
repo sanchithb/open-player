@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/config/v1.json",
+  "title": "ConfigFixture",
+  "description": "FIXTURE for @openplayer/core unit tests: a small subset of the configuration schema with the annotations the config module reads (default, x-apply, x-keyed).",
+  "type": "object",
+  "x-apply": "next-load",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "app": {
+      "type": "object",
+      "x-apply": "restart",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "default": "OpenPlayer app"
+        }
+      },
+      "additionalProperties": false
+    },
+    "playback": {
+      "type": "object",
+      "properties": {
+        "autoplay": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "const": "muted-fallback"
+            }
+          ],
+          "default": false,
+          "x-apply": "hot"
+        },
+        "muted": {
+          "type": "boolean",
+          "default": false,
+          "x-apply": "hot"
+        },
+        "startPosition": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "engine": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {
+            "default": "auto"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "streaming": {
+      "type": "object",
+      "properties": {
+        "stallWatchdogMs": {
+          "type": "integer",
+          "default": 2000,
+          "x-apply": "hot"
+        },
+        "stallMaxRecoveries": {
+          "type": "integer",
+          "default": 3,
+          "x-apply": "hot"
+        },
+        "buffer": {
+          "type": "object",
+          "properties": {
+            "forwardGoalSec": {
+              "type": "number",
+              "default": 30
+            },
+            "maxMemoryMB": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  }
+                }
+              ],
+              "default": {
+                "default": 200,
+                "tv": 90
+              }
+            }
+          },
+          "additionalProperties": false,
+          "default": {}
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "analytics": {
+      "type": "object",
+      "x-apply": "hot",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "sinks": {
+          "type": "array",
+          "x-keyed": true,
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Sink"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "security": {
+      "type": "object",
+      "properties": {
+        "lockedKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "trustedKeys": {
+          "type": "array",
+          "x-keyed": true,
+          "x-apply": "restart",
+          "items": {
+            "type": "object"
+          },
+          "default": []
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "overlays": {
+      "type": "object",
+      "x-apply": "hot",
+      "properties": {
+        "fingerprint": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "minChars": {
+              "type": "integer",
+              "default": 8
+            },
+            "schedule": {
+              "type": "object",
+              "properties": {
+                "intervalSec": {
+                  "type": "integer",
+                  "default": 600
+                },
+                "jitterSec": {
+                  "type": "integer",
+                  "default": 0
+                }
+              },
+              "additionalProperties": false,
+              "default": {}
+            }
+          },
+          "additionalProperties": false,
+          "default": {}
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "compliance": {
+      "type": "object",
+      "x-apply": "restart",
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "strict": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "experiments": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "overrides": {
+      "type": "array",
+      "x-keyed": true,
+      "default": [],
+      "items": {
+        "type": "object"
+      }
+    },
+    "drm": {
+      "type": "object",
+      "properties": {
+        "preferred": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array"
+          },
+          "default": {
+            "default": [
+              "widevine",
+              "playready",
+              "fairplay",
+              "clearkey"
+            ]
+          }
+        },
+        "keySystems": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "headers": {
+                "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/HttpHeaders"
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Sink": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "default": "http"
+        },
+        "purpose": {
+          "type": "string",
+          "default": "analytics"
+        },
+        "url": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/fixture-config/v1.json",
+  "title": "FixtureConfig",
+  "description": "Test fixture for op-cli config validate: a tiny configuration schema that uses common.schema.json and the x-* annotations.",
+  "type": "object",
+  "x-apply": "hot",
+  "properties": {
+    "$schema": { "type": "string", "description": "Schema URI." },
+    "version": { "const": 1, "description": "Config format version (§S4.1)." },
+    "autoHideMs": { "type": "integer", "minimum": 0, "default": 3000, "x-unit": "ms", "description": "Auto-hide delay (§S14.5)." },
+    "theme": {
+      "type": "object",
+      "description": "Theme subset (§S14.1).",
+      "x-codegen": "json",
+      "properties": {
+        "primary": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Color", "description": "Primary colour." }
+      },
+      "additionalProperties": false
+    },
+    "pad": { "type": "string", "description": "Padding used by the size-limit test." }
+  },
+  "required": ["version"],
+  "additionalProperties": false
+}

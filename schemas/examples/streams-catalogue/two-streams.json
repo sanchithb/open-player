@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openplayer.dev/schemas/streams-catalogue/v1.json",
+  "specVersion": "1.0",
+  "streams": [
+    {
+      "id": "dash-clear-vod-bbb",
+      "title": "Big Buck Bunny, DASH SegmentTemplate $Number$, H.264 ladder 240p–1080p, AAC stereo, clear",
+      "status": "planned",
+      "url": null,
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": { "video": ["avc1.64001f", "avc1.640028"], "audio": ["mp4a.40.2"], "text": ["wvtt"] },
+      "drm": [],
+      "features": ["segment-template-number"],
+      "durationSec": 596.46,
+      "licence": { "name": "CC-BY-3.0", "url": "https://creativecommons.org/licenses/by/3.0/", "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org" },
+      "generator": "vod-dash-cmaf-clear"
+    },
+    {
+      "id": "dash-clearkey-cenc-vod-sintel",
+      "title": "Sintel, DASH, ClearKey cenc",
+      "status": "planned",
+      "url": null,
+      "format": "dash",
+      "codecs": { "video": ["avc1.640028"], "audio": ["mp4a.40.2"] },
+      "drm": [{ "system": "clearkey", "scheme": "cenc", "licenseUrl": null }],
+      "features": [],
+      "licence": { "name": "CC-BY-3.0", "url": "https://creativecommons.org/licenses/by/3.0/", "attribution": "(c) copyright Blender Foundation | durian.blender.org" },
+      "generator": "vod-dash-cmaf-cenc"
+    }
+  ]
+}

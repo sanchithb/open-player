@@ -1,0 +1,53 @@
+# Code owners: reviews from these teams are required on pull requests touching their paths
+# (branch protection: "Require review from Code Owners"). The organisation name is a
+# placeholder until name clearance (G0.2) secures the GitHub organisation; replace
+# "@openplayer-dev/" everywhere when it is created. Later rules override earlier ones.
+
+*                                   @openplayer-dev/tsc
+
+# Specification, plan, RFCs, ADRs
+/plan.md                            @openplayer-dev/spec @openplayer-dev/tsc
+/spec/                              @openplayer-dev/spec
+/rfcs/                              @openplayer-dev/spec @openplayer-dev/tsc
+/docs/adr/                          @openplayer-dev/tsc
+
+# Schemas and generated code
+/schemas/                           @openplayer-dev/spec
+/schemas/profiles/                  @openplayer-dev/spec @openplayer-dev/compliance
+/schemas/tokens/                    @openplayer-dev/design
+/schemas/icons/                     @openplayer-dev/design
+/tools/schema-tools/                @openplayer-dev/spec
+
+# Conformance
+/conformance/                       @openplayer-dev/conformance
+/conformance/vectors/compliance/    @openplayer-dev/conformance @openplayer-dev/compliance
+
+# Platform tracks
+/packages/js/                       @openplayer-dev/web
+/packages/js/core/                  @openplayer-dev/web @openplayer-dev/spec
+/packages/android/                  @openplayer-dev/android
+/packages/apple/                    @openplayer-dev/apple
+/packages/cpp/                      @openplayer-dev/native
+/packages/windows/                  @openplayer-dev/native
+/packages/roku/                     @openplayer-dev/roku-harmony
+/packages/harmony/                  @openplayer-dev/roku-harmony
+/packages/flutter/                  @openplayer-dev/xpf
+/packages/maui/                     @openplayer-dev/xpf
+/packages/kmp/                      @openplayer-dev/xpf
+
+# Backend, tools, docs
+/services/                          @openplayer-dev/backend
+/tools/op-cli/                      @openplayer-dev/backend
+/tools/design-tokens/               @openplayer-dev/design
+/tools/spec-tools/                  @openplayer-dev/docs
+/docs/                              @openplayer-dev/docs
+/docs/security/                     @openplayer-dev/security
+/docs/legal/                        @openplayer-dev/tsc
+
+# Security-sensitive files: two reviewers including security (plan.md VI.6)
+/SECURITY.md                        @openplayer-dev/security
+/.github/workflows/                 @openplayer-dev/security @openplayer-dev/tsc
+/.github/CODEOWNERS                 @openplayer-dev/tsc
+/LICENSE                            @openplayer-dev/tsc
+/LICENSES/                          @openplayer-dev/tsc
+/REUSE.toml                         @openplayer-dev/tsc

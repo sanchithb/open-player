@@ -1,0 +1,10 @@
+{
+  "id": "osd-bg-null",
+  "kind": "osd",
+  "content": {
+    "text": "Hello"
+  },
+  "style": {
+    "background": null
+  }
+}

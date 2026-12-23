@@ -1,0 +1,79 @@
+# op-cli (Go) on Linux, Windows and macOS; design tokens and the default icon set on Linux.
+name: tools
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/op-cli/**"
+      - "tools/design-tokens/**"
+      - "schemas/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/tools.yml"
+  pull_request:
+    paths:
+      - "tools/op-cli/**"
+      - "tools/design-tokens/**"
+      - "schemas/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/tools.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tools-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  op-cli:
+    name: op-cli (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: tools/op-cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/op-cli/go.mod
+          cache-dependency-path: tools/op-cli/go.sum
+      - name: gofmt
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: go vet
+        run: go vet ./...
+      - name: go test (includes the embedded-schema staleness check)
+        run: go test ./...
+      - name: go build
+        run: go build -trimpath -ldflags "-X main.version=0.0.0-ci -X main.commit=${{ github.sha }}" -o "${{ runner.temp }}/op-cli${{ runner.os == 'Windows' && '.exe' || '' }}" ./cmd/op-cli
+      - name: Lint the default icon set
+        run: go run ./cmd/op-cli icons lint --strict ../../schemas/icons/default
+      - name: Build the default icon set (all targets)
+        run: go run ./cmd/op-cli icons build --src ../../schemas/icons/default --manifest ../../schemas/icons/icons.json --out "${{ runner.temp }}/icons"
+
+  design-tokens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The pnpm version comes from "packageManager" in package.json (pnpm@9.15.4).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generated tokens and icon set are up to date
+        run: pnpm --filter @openplayer/design-tokens check
+      - name: Token tests (outputs, contrast, C++ syntax)
+        run: pnpm --filter @openplayer/design-tokens test
+      - name: Contrast table
+        run: pnpm --filter @openplayer/design-tokens contrast

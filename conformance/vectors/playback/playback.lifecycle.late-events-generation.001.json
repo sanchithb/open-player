@@ -1,0 +1,94 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.late-events-generation.001",
+  "title": "Rule 14: engine events of an old (or unknown) generation and events after unload() are discarded",
+  "spec": ["S3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "l1" },
+    {
+      "call": "load",
+      "args": [{ "url": "https://media.example.com/vod/sintel/manifest.mpd", "type": "dash", "contentId": "sintel" }],
+      "await": false,
+      "saveAs": "l2",
+      "comment": "generation 2"
+    },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48, "generation": 1 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": [],
+          "generation": 1
+        }
+      ],
+      "comment": "late events of generation 1"
+    },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48, "generation": 3 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": [],
+          "generation": 3
+        }
+      ],
+      "comment": "a generation that does not exist"
+    },
+    { "assert": { "state": { "state": "loading", "generation": 2 } } },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ],
+      "comment": "generation 2"
+    },
+    { "waitFor": { "call": "l2" } },
+    { "call": "unload" },
+    {
+      "emit": [
+        { "type": "timeupdate", "position": 5, "generation": 2 },
+        { "type": "error", "code": 3001, "fatal": true, "generation": 2 }
+      ],
+      "comment": "after unload(): discarded"
+    }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["statechange", "loaded"],
+      "items": [
+        { "type": "statechange", "match": { "from": "idle", "to": "loading" } },
+        { "type": "statechange", "match": { "from": "loading", "to": "stopped" } },
+        { "type": "statechange", "match": { "from": "stopped", "to": "loading" } },
+        { "type": "statechange", "match": { "from": "loading", "to": "ready" } },
+        { "type": "loaded", "match": { "durationSec": 596.48 } },
+        { "type": "statechange", "match": { "from": "ready", "to": "stopped" } }
+      ],
+      "absent": ["timeupdate", "error"]
+    },
+    "results": [{ "pointer": "/l1/error/code", "match": 9009 }, { "pointer": "/l2/status", "match": "fulfilled" }],
+    "state": { "state": "stopped", "generation": 2, "position": 0 },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 14: every load() increments the generation; events whose generation differs from the current one, and any event after unload() or destroy(), are discarded and never reach the state machine, analytics or the UI.",
+    "Only one loaded event exists (generation 2); the timeupdate and error emitted after unload() produce no event."
+  ]
+}

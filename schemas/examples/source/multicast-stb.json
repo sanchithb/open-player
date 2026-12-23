@@ -1,0 +1,8 @@
+{
+  "url": "udp://@239.10.0.101:1234",
+  "type": "mpegts-udp",
+  "channelId": "ch-101",
+  "title": "Example News",
+  "isLive": true,
+  "engine": "gstreamer"
+}

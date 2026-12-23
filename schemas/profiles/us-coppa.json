@@ -1,0 +1,88 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "us-coppa",
+  "version": "2026.1",
+  "title": "United States — Children's Online Privacy Protection Rule (16 CFR Part 312, amended 2025)",
+  "binds": ["publisher", "app"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": { "privacy": { "kidsAgeThreshold": 13, "sendIp": false }, "analytics": { "consent": { "required": true } } },
+  "locks": ["/privacy/kidsAgeThreshold", "/privacy/sendIp", "/analytics/consent/required"],
+  "guards": [
+    {
+      "id": "kids-age-threshold",
+      "target": "config",
+      "message": "Users under 13 are children (COPPA)",
+      "rule": { "gte": [{ "ptr": "/privacy/kidsAgeThreshold" }, 13] }
+    },
+    {
+      "id": "no-ip-in-payloads",
+      "target": "config",
+      "message": "IP addresses are never put in payloads (persistent identifiers, §S17.5)",
+      "rule": { "eq": [{ "ptr": "/privacy/sendIp" }, false] }
+    },
+    {
+      "id": "consent-required",
+      "target": "config",
+      "message": "Analytics and advertising processing need consent",
+      "rule": { "eq": [{ "ptr": "/analytics/consent/required" }, true] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/us-coppa/*"],
+  "evidence": ["consent-log", "conformance-report"],
+  "notes": [
+    "Child-directed apps set privacy.kidsMode true in their main document; mixed-audience apps rely on the host's age bracket (HostContext.attributes.ageBracket) compared with kidsAgeThreshold (§S17.4).",
+    "Verifiable parental consent, where needed, is collected by the host. Compliance with the amended rule is due from 22 Apr 2026."
+  ]
+}

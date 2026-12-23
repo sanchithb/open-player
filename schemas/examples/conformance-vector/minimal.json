@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.autoplay-off.001",
+  "title": "Autoplay off: load() resolves at ready and the player stays in ready",
+  "spec": ["S3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z" },
+  "config": { "$ref": "configs/base.json", "playback": { "autoplay": false } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "emit": [{ "type": "manifestloaded", "durationSec": 596.48 }, { "type": "tracks" }] },
+    { "waitFor": { "call": "load1" } },
+    { "advanceMs": 1000 }
+  ],
+  "expect": {
+    "events": { "mode": "exact", "items": [{ "type": "statechange", "match": { "from": "idle", "to": "loading" } }, { "type": "statechange", "match": { "to": "ready" } }] },
+    "results": [{ "pointer": "/load1/status", "match": "fulfilled" }],
+    "state": { "state": "ready", "isStarting": false },
+    "errors": []
+  }
+}

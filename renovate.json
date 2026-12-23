@@ -1,0 +1,33 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependency updates for every ecosystem (plan.md §S16.9): lockfiles, a 7-day cool-down, digests for GitHub Actions.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitTypeAll(chore)",
+    ":dependencyDashboard"
+  ],
+  "timezone": "UTC",
+  "schedule": ["before 6am on monday"],
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 10,
+  "lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on monday"] },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["dependencies", "security"],
+    "minimumReleaseAge": null,
+    "schedule": ["at any time"]
+  },
+  "packageRules": [
+    { "matchManagers": ["github-actions"], "groupName": "GitHub Actions" },
+    { "matchManagers": ["npm"], "matchDepTypes": ["devDependencies"], "matchUpdateTypes": ["minor", "patch"], "groupName": "JavaScript tooling (minor and patch)" },
+    { "matchPackageNames": ["@docusaurus/**"], "groupName": "Docusaurus" },
+    { "matchPackageNames": ["typescript"], "allowedVersions": "<6", "description": "TypeScript is pinned to 5.x (plan.md §9). Moving to 6 or 7 needs an ADR." },
+    { "matchPackageNames": ["@types/node"], "allowedVersions": "<23", "description": "Types follow the Node.js major used by the project (22)." },
+    { "matchManagers": ["gradle", "gradle-wrapper"], "groupName": "Gradle and Kotlin" },
+    { "matchManagers": ["gomod"], "groupName": "Go modules", "postUpdateOptions": ["gomodTidy"] },
+    { "matchManagers": ["swift"], "groupName": "Swift packages" }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "eu-gdpr",
+  "version": "2026.1",
+  "title": "European Union — General Data Protection Regulation and ePrivacy Directive art. 5(3)",
+  "binds": ["publisher", "app", "dpo"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": {
+    "analytics": {
+      "consent": {
+        "required": true,
+        "default": "denied",
+        "categories": ["analytics", "advertising", "diagnostics", "personalisation"]
+      }
+    },
+    "privacy": { "sendIp": false }
+  },
+  "locks": [
+    "/analytics/consent/required",
+    "/analytics/consent/default",
+    "/analytics/consent/categories",
+    "/privacy/sendIp",
+    "/identity/hash"
+  ],
+  "guards": [
+    {
+      "id": "consent-required",
+      "target": "config",
+      "message": "Device access and processing beyond what is strictly necessary need consent (ePrivacy art. 5(3); GDPR art. 6)",
+      "rule": { "eq": [{ "ptr": "/analytics/consent/required" }, true] }
+    },
+    {
+      "id": "consent-default-denied",
+      "target": "config",
+      "message": "No consent is assumed before the user has given it",
+      "rule": { "eq": [{ "ptr": "/analytics/consent/default" }, "denied"] }
+    },
+    {
+      "id": "consent-categories",
+      "target": "config",
+      "message": "Analytics, advertising, diagnostics and personalisation need consent",
+      "rule": {
+        "subset": [
+          ["analytics", "advertising", "diagnostics", "personalisation"],
+          { "ptr": "/analytics/consent/categories" }
+        ]
+      }
+    },
+    {
+      "id": "no-ip-in-payloads",
+      "target": "config",
+      "message": "IP addresses are never put in payloads (data minimisation, art. 5(1)(c))",
+      "rule": { "eq": [{ "ptr": "/privacy/sendIp" }, false] }
+    },
+    {
+      "id": "pseudonymous-ids",
+      "target": "config",
+      "message": "User identifiers are pseudonymised (art. 25, 32)",
+      "rule": { "ne": [{ "ptr": "/identity/hash" }, "none"] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/eu-gdpr/*"],
+  "evidence": ["consent-log", "audit-log", "conformance-report"],
+  "notes": [
+    "On web, consent can come from IAB TCF v2.2 or GPP CMPs (privacy.consentProvider tcf or gpp); Global Privacy Control is always honoured.",
+    "Data residency (EU deployment, BE-9), data-subject requests (BE-3, within 30 days) and retention defaults are server-side duties."
+  ]
+}

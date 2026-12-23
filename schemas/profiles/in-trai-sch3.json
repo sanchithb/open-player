@@ -1,0 +1,151 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "in-trai-sch3",
+  "version": "2026.1",
+  "title": "India — TRAI Interconnection (Addressable Systems) Regulations 2017, Schedule III",
+  "binds": ["dpo", "cas", "stb"],
+  "platforms": ["linux", "rdk", "androidtv"],
+  "preset": {
+    "overlays": {
+      "host": { "scope": "system" },
+      "fingerprint": {
+        "enabled": true,
+        "minChars": 8,
+        "schedule": { "intervalSec": 600, "durationSec": 10, "jitterSec": 0, "initialDelaySec": 0 },
+        "layout": { "mode": "random" },
+        "tamperPolicy": { "action": "blackout" }
+      },
+      "unrenderableSurface": "prevent",
+      "proofLog": { "enabled": true }
+    },
+    "security": { "screenCapture": "block" },
+    "analytics": { "enabled": true }
+  },
+  "locks": [
+    "/overlays/fingerprint/enabled",
+    "/overlays/fingerprint/schedule",
+    "/overlays/fingerprint/minChars",
+    "/overlays/fingerprint/tamperPolicy/action",
+    "/overlays/host/scope",
+    "/overlays/unrenderableSurface",
+    "/overlays/proofLog/enabled",
+    "/security/screenCapture",
+    "/analytics/enabled"
+  ],
+  "guards": [
+    {
+      "id": "fp-enabled",
+      "target": "config",
+      "message": "Fingerprinting must stay enabled (Sch III (D)(13))",
+      "rule": { "eq": [{ "ptr": "/overlays/fingerprint/enabled" }, true] }
+    },
+    {
+      "id": "fp-max-gap",
+      "target": "config",
+      "message": "Largest gap between fingerprints ≤ 600 s",
+      "rule": {
+        "lte": [
+          {
+            "add": [
+              { "ptr": "/overlays/fingerprint/schedule/intervalSec" },
+              { "ptr": "/overlays/fingerprint/schedule/jitterSec" }
+            ]
+          },
+          600
+        ]
+      }
+    },
+    {
+      "id": "fp-min-chars",
+      "target": "config",
+      "message": "Fingerprints show the unique STB/VC number with at least 8 characters (Sch III (D)(6), (9))",
+      "rule": { "gte": [{ "ptr": "/overlays/fingerprint/minChars" }, 8] }
+    },
+    {
+      "id": "fp-tamper-action",
+      "target": "config",
+      "message": "Fingerprinting cannot be invalidated: tampering blacks out or stops playback (Sch III (C)(7), (D)(3))",
+      "rule": { "in": [{ "ptr": "/overlays/fingerprint/tamperPolicy/action" }, ["blackout", "stop"]] }
+    },
+    {
+      "id": "host-scope-system",
+      "target": "config",
+      "platforms": ["linux", "rdk", "androidtv"],
+      "message": "Operator STB builds configure the system overlay scope (Sch III (D)(7))",
+      "rule": { "eq": [{ "ptr": "/overlays/host/scope" }, "system"] }
+    },
+    {
+      "id": "system-scope",
+      "target": "runtime",
+      "platforms": ["linux", "rdk", "androidtv"],
+      "message": "Fingerprints must draw above every screen (Sch III (D)(7))",
+      "rule": { "eq": [{ "ptr": "/overlayScope" }, "system"] }
+    },
+    {
+      "id": "unrenderable-prevent",
+      "target": "config",
+      "message": "Compliance overlays are never lost on surfaces that bypass the overlay host (Sch III (D)(7); §S7.15)",
+      "rule": { "eq": [{ "ptr": "/overlays/unrenderableSurface" }, "prevent"] }
+    },
+    {
+      "id": "capture-block",
+      "target": "config",
+      "message": "Screen capture is blocked where the platform allows it (Sch III (C)(7))",
+      "rule": { "eq": [{ "ptr": "/security/screenCapture" }, "block"] }
+    },
+    {
+      "id": "proof-log-enabled",
+      "target": "config",
+      "message": "Every displayed fingerprint and message is logged as evidence (Sch III (C)(2), (3), (14), (21))",
+      "rule": { "eq": [{ "ptr": "/overlays/proofLog/enabled" }, true] }
+    },
+    {
+      "id": "analytics-enabled",
+      "target": "config",
+      "message": "Evidence events reach the compliance sink (Sch III (C)(2)); analytics.enabled must stay true",
+      "rule": { "eq": [{ "ptr": "/analytics/enabled" }, true] }
+    },
+    {
+      "id": "scroll-lower-third",
+      "target": "overlay",
+      "message": "Scroll messages only in the lower part of the screen (Sch III (D)(12))",
+      "when": { "in": [{ "ptr": "/command/kind" }, ["ticker", "marquee"]] },
+      "rule": { "gte": [{ "ptr": "/placed/y" }, 0.66] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/in-trai-sch3/*"],
+  "evidence": ["proofs", "schedule-report", "config-dump", "screenshots", "render-log", "audit-log", "conformance-report"],
+  "notes": [
+    "The 600-second ceiling is a project choice: Schedule III requires fingerprinting at regular intervals without a number, and the profile applies the Schedule X Table 3 #14 figure (at least one fingerprint every ten minutes). An operator that needs a different interval forks the profile under a new ID.",
+    "(C)(2), (3), (14), (21): CAS and SMS log every command and keep unedited data for at least 2 years; proofs and command acks go to the compliance sink and BE-4 keeps them hash-chained for 3 years (server-side).",
+    "(C)(4), (5), (9), (13), (15): activation, deactivation and blacklisting only through signed SMS commands (device.* commands always require a signature, §S12.2); a device.block survives reboot and reinstall (persistent, encrypted command store) and the device ID is hardware-bound on operator builds (identity.deviceId.source platform, cas or mac).",
+    "(D)(2): covert fingerprinting (overlays.fingerprint.covert, dot-pattern or vendor) is required on STBs deployed after the 2019 amendment; it is not locked because it depends on the deployment date of each STB model.",
+    "(D)(4), (5): the fingerprint layer is always on top (§S7.6) and no key event dismisses it; verified by trai3-keys and trai3-zorder.",
+    "(D)(14) and the 7th Amendment 2026: the network logo is inserted at the encoder; the player warns when more than 2 logo image overlays are active (runtime behaviour, not configuration).",
+    "Sch IX A(4): messages about pending dues reach deactivated and blocked subscribers (command channel and OSD work without entitlement). Sch IX A(7): OTT apps get no access to linear channels; operator builds separate the linear CAS path and set security.allowedHosts per app. Sch IX A(12)(a): the Device info screen (§S14.6).",
+    "Audit Manual (10 Mar 2026) and annual audits: audit mode (diagnostics.set {auditMode: true}) produces on-demand test fingerprints, render logs, screenshots and the config dump. G4.1 re-checks clause numbers against the Gazette, including the 2026 Seventh Amendment."
+  ]
+}

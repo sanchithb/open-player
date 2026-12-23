@@ -1,0 +1,1 @@
+{ "id": "playback.wait.001", "spec": ["S3"], "specVersion": "1.0", "tiers": [1], "platforms": "all", "steps": [{ "waitFor": { "event": "playing", "state": "playing" } }], "expect": {} }

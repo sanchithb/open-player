@@ -1,0 +1,1 @@
+{ "jsonrpc": "2.0", "id": 2, "method": "player.create", "params": { "config": { "version": 1 }, "harness": { "seed": 42, "speed": 2 } } }

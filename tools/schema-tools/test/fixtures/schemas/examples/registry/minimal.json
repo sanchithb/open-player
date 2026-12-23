@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openplayer.dev/schemas/registry/v1.json",
+  "version": "0.1.0",
+  "entries": [{ "code": 1000, "name": "UNKNOWN", "category": "api", "fatal": false }]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "fm-dues-20261218",
+  "kind": "forced-message",
+  "scope": "global",
+  "target": { "subscribers": ["SUB-00042917"] },
+  "timing": { "start": "now", "expiresAt": "2026-12-25T00:00:00.000Z" },
+  "content": {
+    "text": "Payment of ₹350 is pending on account ${subscriber.id}. Please pay by 24 Dec to avoid deactivation.",
+    "lang": "en",
+    "ackLabel": "I understand"
+  },
+  "style": { "font": { "size": "3.2%", "weight": 600 }, "color": "#FFFFFF", "background": { "color": "#263238", "opacity": 0.95, "padding": "1.5%", "radius": 12 } },
+  "layout": { "anchor": "screen", "mode": "preset", "preset": "center", "maxWidth": "60%" },
+  "behavior": { "layer": "forced", "priority": 80, "requireAck": true, "modal": "app", "persistAcrossUi": true, "pausePlayback": true },
+  "compliance": { "profile": "in-trai-sch3", "proof": true }
+}

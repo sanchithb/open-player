@@ -1,0 +1,1 @@
+{ "id": "fp-bad-hop", "kind": "fingerprint", "content": { "text": "${device.idShort}" }, "layout": { "mode": "random-hop" } }

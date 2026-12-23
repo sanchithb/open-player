@@ -1,0 +1,11 @@
+{
+  "id": "mq-match-score",
+  "kind": "marquee",
+  "scope": "content",
+  "timing": { "start": "event:content-start", "durationMs": 60000 },
+  "content": { "text": "IND 187/4 (18.2 ov) · Target 202 · Need 15 from 10 balls", "lang": "en" },
+  "style": { "font": { "size": "2.8%", "weight": 700 }, "color": "#FFEB3B", "background": { "color": "#1B1B1B", "opacity": 0.8, "padding": "0.4%", "radius": 4 } },
+  "layout": { "anchor": "video", "mode": "preset", "preset": "bottom-right", "maxWidth": "35%" },
+  "motion": { "type": "marquee", "direction": "rtl", "speedPxPerSec": 90, "loops": 0, "gapPx": 64 },
+  "behavior": { "priority": 40, "dismissible": true }
+}

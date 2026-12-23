@@ -1,0 +1,11 @@
+{
+  "ts": "2026-12-18T09:59:57.720Z",
+  "mono_ms": 810065,
+  "level": "info",
+  "cat": "drm",
+  "msg": "License applied",
+  "data": { "key_system": "widevine", "latency_ms": 318, "license_bytes": 1734, "license_sha256": "cc1d3b0234846714b0aeda6cc34b057b4305bb83dd447fb88f816efeb59a4e96" },
+  "seq": 4102,
+  "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+  "sessionId": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71"
+}

@@ -1,0 +1,34 @@
+# Specification and documentation site (G0.3). Included from the root Taskfile; every task runs
+# from the directory that holds this file, whatever the include's own `dir` setting.
+version: "3"
+
+tasks:
+  spec:extract:
+    desc: Regenerate spec/ from Part III of plan.md (run after every edit of plan.md, commit both)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node ../tools/spec-tools/extract-spec.mjs
+
+  spec:check:
+    desc: Fail if the committed spec/ differs from what plan.md generates
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node ../tools/spec-tools/extract-spec.mjs --check
+
+  build:
+    desc: Build the site into docs/build (regenerates spec/ first; broken links fail the build)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - pnpm run build
+
+  start:
+    desc: Run the site locally with live reload (regenerates spec/ first)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - pnpm run start
+
+  serve:
+    desc: Serve the built site from docs/build
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - pnpm run serve

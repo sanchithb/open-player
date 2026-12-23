@@ -1,0 +1,175 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "movielabs-ecp",
+  "version": "2026.1",
+  "title": "MovieLabs Enhanced Content Protection v1.4 (UHD/HDR and early-window titles)",
+  "binds": ["publisher", "drm", "stb"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "android",
+    "androidtv",
+    "fireos",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": {
+    "drm": {
+      "outputPolicy": {
+        "maxHeightBySecurity": { "hardware": 2160, "software": 1080, "unknown": 720 },
+        "hdcpByHeight": [{ "minHeight": 2160, "hdcp": "2.2" }, { "minHeight": 1080, "hdcp": "1.4" }],
+        "onOutputRestricted": "downgrade"
+      },
+      "audioProtection": "encrypted"
+    }
+  },
+  "locks": [
+    "/drm/outputPolicy",
+    "/drm/audioProtection",
+    "/drm/keySystems/widevine/robustness",
+    "/drm/keySystems/playready/robustness",
+    "/streaming/watermarkAB",
+    "/security/attestation"
+  ],
+  "guards": [
+    {
+      "id": "software-max-1080",
+      "target": "config",
+      "message": "UHD needs a hardware root of trust: software and unknown security levels are capped at 1080 lines",
+      "rule": {
+        "and": [
+          { "lte": [{ "ptr": "/drm/outputPolicy/maxHeightBySecurity/software" }, 1080] },
+          { "lte": [{ "ptr": "/drm/outputPolicy/maxHeightBySecurity/unknown" }, 1080] }
+        ]
+      }
+    },
+    {
+      "id": "hdcp-uhd",
+      "target": "config",
+      "message": "HDCP 2.2 or later for UHD: an hdcpByHeight rule with minHeight 2160 among the first four entries",
+      "rule": {
+        "or": [
+          {
+            "and": [
+              { "eq": [{ "ptr": "/drm/outputPolicy/hdcpByHeight/0/minHeight" }, 2160] },
+              { "in": [{ "ptr": "/drm/outputPolicy/hdcpByHeight/0/hdcp" }, ["2.2", "2.3"]] }
+            ]
+          },
+          {
+            "and": [
+              { "eq": [{ "ptr": "/drm/outputPolicy/hdcpByHeight/1/minHeight" }, 2160] },
+              { "in": [{ "ptr": "/drm/outputPolicy/hdcpByHeight/1/hdcp" }, ["2.2", "2.3"]] }
+            ]
+          },
+          {
+            "and": [
+              { "eq": [{ "ptr": "/drm/outputPolicy/hdcpByHeight/2/minHeight" }, 2160] },
+              { "in": [{ "ptr": "/drm/outputPolicy/hdcpByHeight/2/hdcp" }, ["2.2", "2.3"]] }
+            ]
+          },
+          {
+            "and": [
+              { "eq": [{ "ptr": "/drm/outputPolicy/hdcpByHeight/3/minHeight" }, 2160] },
+              { "in": [{ "ptr": "/drm/outputPolicy/hdcpByHeight/3/hdcp" }, ["2.2", "2.3"]] }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "widevine-hardware",
+      "target": "config",
+      "message": "Widevine is used only at hardware robustness (L1)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/widevine" } },
+          {
+            "subset": [
+              { "ptr": "/drm/keySystems/widevine/robustness/video" },
+              ["HW_SECURE_ALL", "HW_SECURE_DECODE"]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "playready-sl3000",
+      "target": "config",
+      "message": "PlayReady is used only at SL3000",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/playready" } },
+          { "subset": [{ "ptr": "/drm/keySystems/playready/robustness" }, ["3000"]] }
+        ]
+      }
+    },
+    {
+      "id": "encrypted-audio",
+      "target": "config",
+      "message": "Audio is encrypted (separate keys per track)",
+      "rule": { "eq": [{ "ptr": "/drm/audioProtection" }, "encrypted"] }
+    },
+    {
+      "id": "attestation",
+      "target": "config",
+      "platforms": ["android", "androidtv", "fireos", "ios", "ipados", "tvos", "macos", "visionos"],
+      "message": "Device attestation is reported to the operator's backend",
+      "rule": {
+        "and": [
+          { "ne": [{ "ptr": "/security/attestation/url" }, null] },
+          { "ne": [{ "ptr": "/security/attestation/provider" }, "none"] }
+        ]
+      }
+    },
+    {
+      "id": "forensic-watermark",
+      "target": "runtime",
+      "message": "Forensic watermarking: A/B watermarking (streaming.watermarkAB.enabled) or a client watermark plugin registered under the plugin ID client-watermark (ECP v1.4; §S6.11)",
+      "rule": {
+        "or": [
+          { "eq": [{ "ptr": "/config/streaming/watermarkAB/enabled" }, true] },
+          { "contains": [{ "ptr": "/plugins" }, "client-watermark"] }
+        ]
+      }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/movielabs-ecp/*"],
+  "evidence": ["drm-report", "conformance-report", "config-dump"],
+  "notes": [
+    "Hardware root of trust means Widevine L1, PlayReady SL3000 or FairPlay on device; the license server enforces it (principle 3) and the client caps only prevent black screens.",
+    "Revocation of compromised devices and CDM versions, and separate keys per track and resolution (packaging, BE-7), are server-side duties.",
+    "The hdcp-uhd guard inspects the first four hdcpByHeight entries because the guard language has no quantifier over arrays."
+  ]
+}

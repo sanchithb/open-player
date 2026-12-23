@@ -1,0 +1,1 @@
+{ "id": "osd-bad-event", "kind": "osd", "content": { "text": "Hello" }, "timing": { "start": "event:seek" } }

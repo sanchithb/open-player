@@ -1,0 +1,27 @@
+{
+  "$schema": "../../codegen.manifest.schema.json",
+  "$comment": "Code generation from the fixture schemas into the TEST sources of every language package, so the generators are tested on every construct even before the real schemas use it.",
+  "schemas": "tools/schema-tools/test/fixtures/schemas",
+  "options": {
+    "common": { "root": false }
+  },
+  "targets": {
+    "typescript": {
+      "outDir": "packages/js/schemas/test/fixtures-generated",
+      "indexFile": "packages/js/schemas/test/fixtures-generated/index.ts"
+    },
+    "kotlin": {
+      "outDir": "packages/android/schema/src/test/kotlin/dev/openplayer/schema/fixtures",
+      "package": "dev.openplayer.schema.fixtures"
+    },
+    "swift": {
+      "outDir": "packages/apple/Tests/OpenPlayerSchemaTests/FixturesGenerated",
+      "namespace": "Fixtures"
+    },
+    "cpp": {
+      "outDir": "packages/cpp/schema/tests/generated/openplayer/schema/fixtures",
+      "namespace": "openplayer::schema::fixtures",
+      "includePrefix": "openplayer/schema/fixtures"
+    }
+  }
+}

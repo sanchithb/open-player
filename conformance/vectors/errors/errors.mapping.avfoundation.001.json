@@ -1,0 +1,85 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.mapping.avfoundation.001",
+  "title": "AVFoundation / CoreMedia errors → OpenPlayer codes (§S13.2 AVFoundation row)",
+  "spec": ["S13.2", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["errorMapping:avfoundation"],
+  "steps": [
+    {
+      "mapError": { "source": "avfoundation", "platformCode": "coremedia:-12938", "context": { "requestType": "manifest" } },
+      "saveAs": "m1"
+    },
+    { "mapError": { "source": "avfoundation", "platformCode": "coremedia:-12938" }, "saveAs": "m2" },
+    { "mapError": { "source": "avfoundation", "platformCode": "coremedia:-12660" }, "saveAs": "m3" },
+    { "mapError": { "source": "avfoundation", "platformCode": "coremedia:-12889" }, "saveAs": "m4" },
+    {
+      "mapError": {
+        "source": "avfoundation",
+        "platformCode": "avfoundation:-11800",
+        "httpStatus": 403,
+        "context": { "requestType": "license" }
+      },
+      "saveAs": "m5"
+    },
+    {
+      "mapError": { "source": "avfoundation", "platformCode": "avfoundation:-11800", "context": { "requestType": "license" } },
+      "saveAs": "m6"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/m1/value/error",
+        "match": { "code": 2009, "name": "SOURCE_NOT_FOUND", "severity": "fatal", "platformCode": "coremedia:-12938" }
+      },
+      { "pointer": "/m1/value/via", "match": "row" },
+      { "pointer": "/m1/value/rule", "match": "coremedia-404-manifest" },
+      {
+        "pointer": "/m2/value/error",
+        "match": { "code": 1002, "name": "HTTP_ERROR", "severity": "recoverable", "platformCode": "coremedia:-12938" }
+      },
+      { "pointer": "/m2/value/via", "match": "row" },
+      { "pointer": "/m2/value/rule", "match": "coremedia-404" },
+      {
+        "pointer": "/m3/value/error",
+        "match": { "code": 1002, "name": "HTTP_ERROR", "severity": "recoverable", "platformCode": "coremedia:-12660" }
+      },
+      { "pointer": "/m3/value/via", "match": "row" },
+      { "pointer": "/m3/value/rule", "match": "coremedia-403" },
+      {
+        "pointer": "/m4/value/error",
+        "match": { "code": 1003, "name": "REQUEST_TIMEOUT", "severity": "recoverable", "platformCode": "coremedia:-12889" }
+      },
+      { "pointer": "/m4/value/via", "match": "row" },
+      { "pointer": "/m4/value/rule", "match": "coremedia-no-response" },
+      {
+        "pointer": "/m5/value/error",
+        "match": {
+          "code": 4004,
+          "name": "DRM_LICENSE_REJECTED",
+          "severity": "fatal",
+          "platformCode": "avfoundation:-11800",
+          "httpStatus": 403
+        }
+      },
+      { "pointer": "/m5/value/via", "match": "row" },
+      { "pointer": "/m5/value/rule", "match": "avfoundation-content-key-rejected" },
+      {
+        "pointer": "/m6/value/error",
+        "match": { "code": 4005, "name": "DRM_LICENSE_INVALID", "severity": "fatal", "platformCode": "avfoundation:-11800" }
+      },
+      { "pointer": "/m6/value/via", "match": "row" },
+      { "pointer": "/m6/value/rule", "match": "avfoundation-content-key-invalid" }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.2: CoreMedia −12938 (HTTP 404) → 1002/2009, −12660 (HTTP 403) → 1002, −12889 (no response for a segment) → 1003; AVContentKeyRequest failures → 4004/4005.",
+    "−12938 on a manifest → 2009 (the HTTP status is implied by the code, so no httpStatus is supplied and the common rule does not apply); otherwise 1002.",
+    "Content-key failures: a 4xx from the license server → 4004, other failures of the license request → 4005.",
+    "Evaluation (schemas/errors/README.md): common rules first, then the source's rows in order, then the source's fallbackCode; an input that is not supplied never satisfies a condition. Severity is the catalogue severity, escalated to fatal for 1002–1004 when requestType is manifest."
+  ]
+}

@@ -1,0 +1,1 @@
+{ "jsonrpc": "2.0", "id": 9, "method": "errors.map", "params": { "source": "media3", "platformCode": "media3:2004", "httpStatus": 404, "context": { "requestType": "manifest" } } }

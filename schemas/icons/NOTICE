@@ -1,0 +1,16 @@
+OpenPlayer default icon set (schemas/icons/default)
+
+This set contains icons from Material Symbols:
+  Material Symbols, Copyright Google LLC
+  Licensed under the Apache License, Version 2.0
+  https://github.com/google/material-design-icons
+  Copied unmodified from the npm package @material-symbols/svg-400 0.51.0
+  (https://github.com/marella/material-symbols), style "outlined", weight 400.
+schemas/icons/icons.json names the source glyph of every file.
+
+icon-airplay.svg, marker-goal-net.svg, marker-card-yellow.svg and marker-card-red.svg
+are original artwork by the OpenPlayer contributors, licensed under the Apache License,
+Version 2.0.
+
+AirPlay is a trademark of Apple Inc. icon-airplay.svg is a generic drawing of a screen
+with a triangle and is not Apple's AirPlay icon.

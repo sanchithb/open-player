@@ -1,0 +1,46 @@
+{
+  "id": "logo-network-dpo",
+  "kind": "image",
+  "scope": "global",
+  "timing": {
+    "start": "now",
+    "durationMs": 0
+  },
+  "content": {
+    "image": {
+      "url": "bundle://overlays/network-logo.png",
+      "width": "6%",
+      "height": null,
+      "fit": "contain"
+    }
+  },
+  "style": {
+    "opacity": 0.8,
+    "background": {
+      "opacity": 0,
+      "padding": 0
+    }
+  },
+  "layout": {
+    "anchor": "video",
+    "mode": "preset",
+    "preset": "top-left",
+    "safeArea": "graphics",
+    "avoid": []
+  },
+  "behavior": {
+    "layer": "sprite",
+    "priority": 30,
+    "dismissible": false,
+    "persistAcrossContent": true,
+    "showDuringAds": false
+  },
+  "compliance": {
+    "profile": "in-trai-sch3",
+    "proof": false
+  },
+  "meta": {
+    "issuer": "sms.example-dpo.in",
+    "role": "network-logo"
+  }
+}

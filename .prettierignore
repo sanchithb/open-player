@@ -1,0 +1,18 @@
+# Generated or externally formatted files: never reformat.
+plan.md
+plan-audit.md
+spec/
+pnpm-lock.yaml
+**/generated/
+**/Generated/
+schemas/tokens/generated/
+schemas/examples/
+**/dist/
+**/build/
+docs/.docusaurus/
+LICENSE
+LICENSES/
+**/fixtures-generated/
+**/FixturesGenerated/
+packages/android/schema/src/test/kotlin/dev/openplayer/schema/fixtures/
+schemas/icons/default/

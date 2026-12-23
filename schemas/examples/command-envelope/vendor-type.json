@@ -1,0 +1,5 @@
+{ "v": 1, "id": "cmd-01JFQAZPA4B6C8D0E2F4G6H8J0", "seq": 1330, "issuer": "sms.example-dpo.in", "type": "x-acme.cas-resync",
+  "issuedAt": "2026-12-18T19:00:00.000Z", "expiresAt": "2026-12-18T20:00:00.000Z",
+  "target": { "devices": ["stb-7f3a9c21"] },
+  "payload": { "smartCard": "VC00012345678", "emmWindowSec": 300, "full": false },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..xIa8z4JoeLAmVGe3Qfc-L6KAOfQsWFI7z_qPgFO1zQ21lAVoDTuQknWHab3M7tmlScF4K_WJu2laPs8-yhoKAQ" }

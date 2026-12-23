@@ -1,0 +1,19 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "player.create",
+  "params": {
+    "config": { "version": 1, "overlays": { "host": { "scope": "player" } } },
+    "host": { "userId": "user-42", "geo": { "country": "IN", "region": "IN-KA" } },
+    "harness": {
+      "seed": 42,
+      "clock": "virtual",
+      "now": "2026-12-18T10:00:00.000Z",
+      "deviceId": "conformance-device-0001",
+      "view": { "width": 1920, "height": 1080, "scaling": "contain" },
+      "fixedTextMetrics": true,
+      "engine": "scripted",
+      "tokenProviders": { "drm": { "value": "tok-drm-1", "delayMs": 20 } }
+    }
+  }
+}

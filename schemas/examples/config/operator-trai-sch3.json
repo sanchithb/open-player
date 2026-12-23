@@ -1,0 +1,33 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "app": { "id": "in.example.dpo.stb", "name": "Example DPO", "version": "1.0.0", "tenantId": "example-dpo" },
+  "identity": { "deviceId": { "source": "platform", "persist": true }, "hash": "server" },
+  "security": {
+    "trustedKeys": [{ "id": "root-2026", "kid": "root-2026", "alg": "EdDSA", "crv": "Ed25519", "x": "En-8xruXvIHtalS29zdVZQKBh5guoWq0ZeMbZ47MFuo" }],
+    "keysetUrl": "https://config.example-dpo.in/v1/keyset.jws",
+    "lockedKeys": ["/overlays/host/scope", "/commands/requireSignature"],
+    "screenCapture": "block", "onCapture": "blackout", "allowedHosts": ["*.example-dpo.in"]
+  },
+  "overlays": {
+    "host": { "scope": "system" },
+    "fingerprint": { "enabled": true, "template": "${subscriber.vc}", "minChars": 8,
+                     "schedule": { "intervalSec": 600, "durationSec": 10, "jitterSec": 0, "initialDelaySec": 0 },
+                     "layout": { "mode": "random", "hopIntervalSec": 0 },
+                     "covert": { "enabled": true, "method": "dot-pattern", "alpha": 0.05 },
+                     "tamperPolicy": { "action": "blackout", "graceMs": 2000 } },
+    "unrenderableSurface": "prevent"
+  },
+  "commands": { "enabled": true, "requireSignature": true,
+                "transports": [{ "type": "websocket", "url": "wss://cmd.example-dpo.in/v1/connect", "headers": { "Authorization": "Bearer ${token:cmd}" } },
+                               { "type": "poll", "url": "https://cmd.example-dpo.in/v1/poll", "headers": { "Authorization": "Bearer ${token:cmd}" }, "intervalSec": 60 }],
+                "ackUrl": "https://cmd.example-dpo.in/v1/acks" },
+  "drm": { "preferred": { "default": ["opencdm"] },
+           "keySystems": { "opencdm": { "keySystem": "com.widevine.alpha", "licenseUrl": "https://license.example-dpo.in/widevine" } },
+           "casBridge": { "enabled": true, "vendor": "custom" } },
+  "analytics": { "sinks": [{ "id": "compliance", "type": "http", "purpose": "compliance", "url": "https://compliance.example-dpo.in/v1/proofs",
+                             "events": ["*"], "critical": true, "headers": { "Authorization": "Bearer ${token:compliance}" } }] },
+  "ads": { "enabled": false },
+  "liveTv": { "multicast": { "enabled": true, "igmpVersion": 3, "fec": true } },
+  "compliance": { "profiles": ["in-trai-sch3"], "strict": true }
+}

@@ -1,0 +1,103 @@
+{
+  "$schema": "https://openplayer.dev/schemas/capability-matrix/v1.json",
+  "platform": "web",
+  "package": "@openplayer/web",
+  "status": "draft",
+  "specVersion": "1.0",
+  "engines": {
+    "scripted": {
+      "profiles": {
+        "default": {
+          "required": [
+            "scriptedEngine",
+            "virtualClock",
+            "seededRandom",
+            "fixedTextMetrics",
+            "netMock",
+            "overlayRects",
+            "stateCapture",
+            "analyticsCapture",
+            "viewResize",
+            "tokenProviders",
+            "platformDefaults",
+            "profileInjection",
+            "logCapture",
+            "ackCapture",
+            "screenshot",
+            "inputKeys",
+            "errorMapping:web-mediaerror",
+            "errorMapping:web-mse-eme"
+          ],
+          "optional": [
+            "netProfile",
+            "errorMapping:media3",
+            "errorMapping:avfoundation",
+            "errorMapping:winrt",
+            "errorMapping:gstreamer",
+            "errorMapping:tizen-avplay",
+            "errorMapping:roku",
+            "errorMapping:harmony"
+          ]
+        }
+      }
+    },
+    "shaka": {
+      "profiles": {
+        "default": {
+          "required": [
+            "virtualClock",
+            "seededRandom",
+            "fixedTextMetrics",
+            "netMock",
+            "overlayRects",
+            "stateCapture",
+            "analyticsCapture",
+            "logCapture",
+            "ackCapture",
+            "screenshot",
+            "inputKeys",
+            "viewResize",
+            "tokenProviders",
+            "networkHooks",
+            "requestTimings",
+            "inbandEvents",
+            "keySystem:clearkey"
+          ],
+          "optional": [
+            "netProfile",
+            "keySystem:widevine",
+            "keySystem:playready",
+            "keySystem:fairplay",
+            "overlayScope:system"
+          ]
+        },
+        "in-it-rules-2021": {
+          "required": [
+            "overlayScope:app"
+          ],
+          "optional": []
+        }
+      }
+    },
+    "native": {
+      "profiles": {
+        "default": {
+          "required": [
+            "virtualClock",
+            "stateCapture",
+            "analyticsCapture",
+            "overlayRects",
+            "screenshot"
+          ],
+          "optional": [
+            "networkHooks",
+            "inbandEvents",
+            "keySystem:fairplay",
+            "keySystem:widevine"
+          ]
+        }
+      }
+    }
+  },
+  "notes": "DRAFT for the WEB track (G1.1, @openplayer/web). Browsers run the shared engines through Playwright; the platform error mappings of other ecosystems are optional, the web sources are required. Engine and key-system rows are provisional until WEB P1–P2 publish their capability tables."
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://openplayer.dev/schemas/capability-matrix/v1.json",
+  "platform": "web",
+  "package": "@openplayer/conformance-agent-stub",
+  "status": "draft",
+  "specVersion": "1.0",
+  "engines": {
+    "scripted": {
+      "profiles": {
+        "default": {
+          "required": [
+            "scriptedEngine",
+            "virtualClock",
+            "seededRandom",
+            "fixedTextMetrics",
+            "netMock",
+            "overlayRects",
+            "stateCapture",
+            "analyticsCapture",
+            "viewResize",
+            "tokenProviders",
+            "platformDefaults",
+            "profileInjection",
+            "logCapture",
+            "errorMapping:web-mediaerror",
+            "errorMapping:web-mse-eme",
+            "errorMapping:media3",
+            "errorMapping:avfoundation",
+            "errorMapping:winrt",
+            "errorMapping:gstreamer",
+            "errorMapping:tizen-avplay",
+            "errorMapping:roku",
+            "errorMapping:harmony"
+          ],
+          "optional": [
+            "screenshot",
+            "inputKeys",
+            "netProfile",
+            "ackCapture"
+          ]
+        }
+      }
+    }
+  },
+  "notes": "Reference agent (conformance/agents/stub-node, kind reference). It has no renderer, no input and no network shaping, so screenshot, inputKeys, netProfile and ackCapture are optional: vectors that need them are not-applicable on this agent. It runs the shared error-mapping table, so every errorMapping:<source> is required."
+}

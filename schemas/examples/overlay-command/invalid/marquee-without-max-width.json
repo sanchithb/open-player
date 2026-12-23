@@ -1,0 +1,1 @@
+{ "id": "mq-bad-1", "kind": "marquee", "content": { "text": "Score update" }, "motion": { "type": "marquee" }, "layout": { "mode": "preset", "preset": "bottom-right" } }

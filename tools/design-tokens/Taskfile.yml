@@ -1,0 +1,34 @@
+# Design-token and icon-import tasks (go-task v3). Included from the root Taskfile.
+version: "3"
+
+tasks:
+  build:
+    desc: Regenerate schemas/tokens/generated from schemas/tokens/openplayer.tokens.json
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node src/build.mjs
+
+  icons:
+    desc: Re-import the Material Symbols glyphs and rewrite schemas/icons/icons.json
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node import-icons.mjs
+
+  test:
+    desc: Run the token tests (outputs, colours, contrast, C++ syntax, staleness)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - pnpm exec vitest run --root .
+
+  check:
+    desc: Fail when generated tokens or the icon set are out of date (CI)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node src/build.mjs --check
+      - node import-icons.mjs --check
+
+  contrast:
+    desc: Print the WCAG contrast table of every theme
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node src/contrast-report.mjs

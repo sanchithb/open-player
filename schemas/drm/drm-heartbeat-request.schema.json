@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/drm-heartbeat-request/v1.json",
+  "title": "DrmHeartbeatRequest",
+  "description": "Body of the concurrency and entitlement heartbeat (§S6.7): POST drm.concurrency.heartbeatUrl every drm.concurrency.intervalSec while a session is active (playing or paused), authenticated through the drm token provider. Field names are snake_case as in the specification, like other records sent to operator back ends.",
+  "x-spec": "S6.7",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7",
+      "description": "Analytics session ID (§S10.6)."
+    },
+    "device_id": {
+      "description": "Security device ID (§S16.4).",
+      "type": "string",
+      "minLength": 1
+    },
+    "user_id": {
+      "description": "User ID per identity.hash (§S10.6): sha256 hex with the tenant salt for client, the raw ID for server; null for none or when the host supplied no user.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "content_id": {
+      "description": "Source.contentId; null when the source has none (§S6.7).",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "state": {
+      "$ref": "#/$defs/DrmHeartbeatState",
+      "description": "Player state when the heartbeat was built (§S3)."
+    },
+    "position_s": {
+      "description": "Playback position on the presentation timeline; null before the first frame (§S6.7).",
+      "type": [
+        "number",
+        "null"
+      ],
+      "x-unit": "s"
+    },
+    "ts": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+      "description": "Send time on the device clock corrected by the server clock offset (§S10.8)."
+    },
+    "device_mac": {
+      "description": "MAC address of the STB network interface, upper-case hex with colons; sent only by operator STB builds whose active profile requires it (in-trai-sch10, §S18.2 Table 2 #38).",
+      "type": "string",
+      "pattern": "^([0-9A-F]{2}:){5}[0-9A-F]{2}$"
+    }
+  },
+  "required": [
+    "session_id",
+    "device_id",
+    "user_id",
+    "content_id",
+    "state",
+    "position_s",
+    "ts"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "DrmHeartbeatState": {
+      "title": "DrmHeartbeatState",
+      "description": "Player states in which heartbeats are sent (§S3, §S6.7).",
+      "type": "string",
+      "enum": [
+        "playing",
+        "paused",
+        "buffering",
+        "seeking"
+      ]
+    }
+  }
+}

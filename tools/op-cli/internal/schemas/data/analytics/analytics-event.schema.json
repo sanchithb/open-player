@@ -1,0 +1,683 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/analytics-event/v1.json",
+  "title": "AnalyticsExpandedEvent",
+  "description": "One fully expanded event: one line of the ndjson sink format (§S10.2), also the unit of the otlp-http mapping. It is an AnalyticsEvent plus the members of its batch: schema, batch_id, sent_at, the drop counters and the context. Batch-level values repeat on every line of a request; collectors count dropped_events and dropped_critical_events once per batch_id.",
+  "x-spec": "S10.2",
+  "type": "object",
+  "properties": {
+    "schema": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/properties/schema", "description": "Analytics schema version (as AnalyticsBatch.schema)." },
+    "batch_id": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/properties/batch_id", "description": "Batch the line belongs to (as AnalyticsBatch.batch_id)." },
+    "sent_at": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/properties/sent_at", "description": "Transmission time (as AnalyticsBatch.sent_at)." },
+    "dropped_events": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/properties/dropped_events", "description": "As AnalyticsBatch.dropped_events, repeated on every line of the batch." },
+    "dropped_critical_events": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/properties/dropped_critical_events", "description": "As AnalyticsBatch.dropped_critical_events, repeated on every line of the batch.", "default": 0 },
+    "context": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsContext", "description": "Context of the event (as AnalyticsBatch.context)." },
+    "event_id": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/event_id", "description": "Unique event ID; the server de-duplicates by it (§S10.7 rule 5). Assigned at capture: the same event carries the same event_id and seq in every sink." },
+    "event": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/event", "description": "Event name from the catalogue (schemas/analytics/event-catalogue.json)." },
+    "seq": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/seq", "description": "Counter per session starting at 1 with session_start; events outside a session (session_id null) are numbered by a per-player counter starting at 1. Assigned at capture, so a sink sees gaps where filters, sampling or consent removed events (§S10.7 rule 5)." },
+    "ts": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/ts", "description": "Device wall-clock time at capture, uncorrected; server time ≈ ts + clock_offset_ms (§S10.8)." },
+    "mono_ms": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/mono_ms", "description": "Monotonic clock at capture in ms (§S1); the origin is arbitrary, only differences within one player_id are meaningful." },
+    "clock_offset_ms": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/clock_offset_ms", "description": "Estimated server time − device time (§S10.8); null until a first estimate exists." },
+    "session_id": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/session_id", "description": "Analytics session (§S10.6); null for events outside a session (player_init, capability_report, events while idle or stopped)." },
+    "player_id": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/player_id", "description": "Player.id of the player that captured the event." },
+    "previous_session_id": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/previous_session_id", "description": "Present on every event of a session started by zap, pause-timeout or rotation: the session it continues (§S10.6)." },
+    "content": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/content", "description": "Content of the session; null when session_id is null." },
+    "playback": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/playback", "description": "Playback state at capture; null when session_id is null." },
+    "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent/properties/data", "description": "Event-specific data (§S10.3). Validation selects its schema by event (allOf if/then → $defs/<EventName>Data, the catalogue's dataType); generated code keeps it as raw JSON and decodes it with that type. Collectors accept unknown members of a newer minor schema version (§S20)." }
+  },
+  "required": [
+    "schema", "batch_id", "sent_at", "dropped_events", "context", "event_id", "event", "seq", "ts", "mono_ms", "clock_offset_ms", "session_id",
+    "player_id", "content", "playback", "data"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "event": { "const": "player_init" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/PlayerInitData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "session_start" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/SessionStartData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "manifest_loaded" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ManifestLoadedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "session_end" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/SessionEndData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "play_requested" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/PlayRequestedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "first_frame" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/FirstFrameData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "playing" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/PlayingData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "pause" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/PauseData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "resume" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ResumeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "seek" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/SeekData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "trickplay" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/TrickplayData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "rate_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/RateChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "rebuffer_start" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/RebufferStartData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "rebuffer_end" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/RebufferEndData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "stall_recovered" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/StallRecoveredData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "quality_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/QualityChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "audio_track_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AudioTrackChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "text_track_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/TextTrackChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "caption_style_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CaptionStyleChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "volume_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/VolumeChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "fullscreen_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/FullscreenChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "pip_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/PipChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "cast_start" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CastStartData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "cast_end" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CastEndData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "visibility_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/VisibilityChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "heartbeat" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/HeartbeatData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "timeupdate" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/TimeupdateData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "drm_keysystem_selected" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DrmKeysystemSelectedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "drm_license_requested" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DrmLicenseRequestedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "drm_license_received" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DrmLicenseReceivedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "drm_license_failed" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DrmLicenseFailedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "drm_key_status" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DrmKeyStatusData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "drm_session_rebuilt" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DrmSessionRebuiltData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "zap" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ZapData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "epg_open" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/EpgOpenData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "startover" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/StartoverData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "timeshift" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/TimeshiftData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ui_interaction" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/UiInteractionData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "settings_open" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/SettingsOpenData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "thumbnail_scrub" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ThumbnailScrubData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "marker_clicked" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/MarkerClickedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "marker_reached" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/MarkerReachedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "chapter_change" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ChapterChangeData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "rage_click" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/RageClickData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "still_watching_prompt" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/StillWatchingPromptData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_request" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdRequestData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_break_start" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdBreakStartData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_start" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdStartData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_quartile" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdQuartileData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_click" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdClickData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_skip" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdSkipData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_complete" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdCompleteData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_error" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdErrorData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_break_end" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdBreakEndData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_viewability" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdViewabilityData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "pause_ad_shown" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/PauseAdShownData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "ad_loudness_adjusted" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AdLoudnessAdjustedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "overlay_displayed" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/OverlayDisplayedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "overlay_hidden" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/OverlayHiddenData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "overlay_ack" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/OverlayAckData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "overlay_tamper" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/OverlayTamperData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "command_received" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CommandReceivedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "command_rejected" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CommandRejectedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "command_executed" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CommandExecutedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "rating_card_shown" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/RatingCardShownData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "parental_block" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ParentalBlockData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "parental_unlock" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ParentalUnlockData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "concurrency_denied" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ConcurrencyDeniedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "device_blocked" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DeviceBlockedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "download_start" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DownloadStartData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "download_progress" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DownloadProgressData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "download_complete" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DownloadCompleteData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "download_failed" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DownloadFailedData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "offline_play" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/OfflinePlayData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "error" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ErrorData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "capability_report" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CapabilityReportData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "memory_warning" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/MemoryWarningData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "thermal_warning" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ThermalWarningData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "decoder_reset" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/DecoderResetData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "abr_decision" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AbrDecisionData" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "custom" } }, "required": ["event"] },
+      "then": {
+        "properties": {
+          "data": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CustomData" }
+        }
+      }
+    }
+  ]
+}

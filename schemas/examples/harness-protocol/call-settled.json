@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "method": "call.settled",
+  "params": {
+    "callId": "load1",
+    "status": "rejected",
+    "error": {
+      "code": 9009, "name": "OPERATION_ABORTED", "category": "platform", "severity": "warning", "message": "load superseded by unload()/load()",
+      "retryable": false, "attempts": 0, "sessionId": null, "position": 0, "ts": "2026-12-18T10:00:00.000Z", "supportCode": "OP-9009-ABCD", "userMessageKey": "error.generic"
+    }
+  }
+}

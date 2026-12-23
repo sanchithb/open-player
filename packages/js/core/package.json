@@ -1,0 +1,26 @@
+{
+  "name": "@openplayer/core",
+  "version": "0.0.0",
+  "description": "Platform-neutral OpenPlayer core (spec logic shared by every TypeScript package): reference test generator, configuration layering, macros, guards, playback state machine, overlay layout and scheduling, error mapping.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}

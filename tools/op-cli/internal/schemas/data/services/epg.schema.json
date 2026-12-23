@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/epg/v1.json",
+  "title": "EpgDocument",
+  "description": "Programme guide returned by GET liveTv.epgUrl (templated, e.g. …/epg/${time.date}) with liveTv.headers (§S4.7): 200, application/json, ETag supported. It feeds LiveTvApi.getEpg(), the channel banner (now/next), start-over boundaries (§S14.4) and rating cards. For each channel, programmes do not overlap and end > start.",
+  "x-spec": "S4.7",
+  "type": "object",
+  "properties": {
+    "from": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Start of the period the document covers; a channel without programmes in [from, to) has no guide data for it." },
+    "to": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "End of the covered period (exclusive)." },
+    "programmes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/EpgProgramme", "description": "A programme." },
+      "description": "Programmes, ordered by channelId then start."
+    }
+  },
+  "required": ["programmes"],
+  "additionalProperties": false,
+  "$defs": {
+    "EpgProgramme": {
+      "title": "EpgProgramme",
+      "description": "One programme.",
+      "x-spec": "S2.1",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Programme identifier, unique within the document; startover.programme_id in analytics." },
+        "channelId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$", "description": "Channel of the programme (ChannelLineupChannel.id)." },
+        "start": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Start time." },
+        "end": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "End time (exclusive), later than start." },
+        "title": { "type": "string", "minLength": 1, "description": "Title." },
+        "description": { "type": "string", "minLength": 1, "description": "Synopsis." },
+        "lang": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag", "description": "Language of title and description; absent when it is the UI locale." },
+        "rating": { "$ref": "https://openplayer.dev/schemas/source/v1.json#/$defs/ContentRating", "description": "Rating of the programme; drives rating cards and parental control when it is on air (§S18)." },
+        "genres": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }, "uniqueItems": true, "default": [], "description": "Genre codes, kebab-case." },
+        "images": { "type": "array", "items": { "$ref": "#/$defs/EpgImage", "description": "An image." }, "default": [], "description": "Images." },
+        "startOverAllowed": { "type": "boolean", "default": false, "description": "Whether start-over may jump to this programme's start (the channel's startOver must be true too)." },
+        "catchupUntil": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+            { "type": "null" }
+          ],
+          "description": "Until when the programme can be watched as catch-up; null or absent when it cannot."
+        },
+        "seriesId": { "type": "string", "minLength": 1, "description": "Series identifier shared by the episodes of a series." },
+        "episode": { "$ref": "#/$defs/EpgEpisode", "description": "Episode information." }
+      },
+      "required": ["id", "channelId", "start", "end", "title"],
+      "additionalProperties": false
+    },
+    "EpgImage": {
+      "title": "EpgImage",
+      "description": "A programme image.",
+      "x-spec": "S2.1",
+      "type": "object",
+      "properties": {
+        "url": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/AssetUrl", "description": "Image URL (§S16.10)." },
+        "type": { "type": "string", "enum": ["poster", "thumbnail", "banner", "backdrop", "logo"], "description": "Use of the image." },
+        "width": { "type": "integer", "minimum": 1, "x-unit": "px", "description": "Width in pixels." },
+        "height": { "type": "integer", "minimum": 1, "x-unit": "px", "description": "Height in pixels." }
+      },
+      "required": ["url", "type"],
+      "additionalProperties": false
+    },
+    "EpgEpisode": {
+      "title": "EpgEpisode",
+      "description": "Episode information.",
+      "x-spec": "S2.1",
+      "type": "object",
+      "properties": {
+        "season": { "type": "integer", "minimum": 1, "description": "Season number." },
+        "number": { "type": "integer", "minimum": 1, "description": "Episode number within the season." },
+        "title": { "type": "string", "minLength": 1, "description": "Episode title." }
+      },
+      "additionalProperties": false
+    }
+  }
+}

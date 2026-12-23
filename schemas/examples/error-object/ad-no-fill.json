@@ -1,0 +1,16 @@
+{
+  "code": 5004,
+  "name": "AD_NO_FILL",
+  "category": "ads",
+  "severity": "warning",
+  "message": "VAST response contained no ads after 2 wrappers",
+  "url": "https://ads.example.com/vast?pos=pre&cb=[redacted]",
+  "vastCode": 303,
+  "retryable": false,
+  "attempts": 1,
+  "sessionId": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+  "position": 0,
+  "ts": "2026-12-18T10:00:00.900Z",
+  "supportCode": "OP-5004-2KJG",
+  "userMessageKey": "error.generic"
+}

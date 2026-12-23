@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/license-response-extension/v1.json",
+  "title": "LicenseResponseExtension",
+  "description": "Value of the op member of a JSON license response (§S6.4 step 6, response.format json): operator data that a license server or DRM vendor returns next to the license. Absent members change nothing. Clients ignore members this version does not define.",
+  "x-spec": [
+    "S6.4",
+    "S6.11",
+    "S7.5",
+    "S16.8"
+  ],
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "overlays": {
+      "description": "Overlay commands piggybacked on the license (§S7.5, proof source license), whose absent scope means content. They follow the in-band signature rule: signed with a key authorised for purpose overlay and the tenant when overlays.inband.requireSignature is true (§S7.4 rule 9).",
+      "type": "array",
+      "items": {
+        "$ref": "https://openplayer.dev/schemas/overlay-command/v1.json"
+      }
+    },
+    "policy": {
+      "$ref": "#/$defs/LicensePolicy",
+      "description": "Playback policy attached to this license (§S6.4 step 6)."
+    },
+    "fingerprintToken": {
+      "description": "Forensic watermark token (§S6.11): passed to the client watermark provider and exposed as ${wm.token}; null or absent: keep the previous token.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "LicensePolicy": {
+      "title": "LicensePolicy",
+      "description": "Client-side policy that accompanies a license (§S6.4); the license server stays the authority (§S6.5). A policy object replaces the previous policy of the same session as a whole, so an absent or null member means not set; a response without policy keeps the previous one.",
+      "type": "object",
+      "properties": {
+        "maxHeight": {
+          "description": "Cap on video height applied with the other ABR caps (§S5.1 rule 4) for the session of this license, e.g. a quality step of the graduated anti-piracy response (§S16.8); null or absent: no cap.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "x-unit": "px"
+        },
+        "expiresAt": {
+          "description": "When the license expires, for policy-driven renewal at expiresAt − drm.renewal.beforeExpirySec when the CDM reports no expiration (§S6.6); null or absent: unknown.",
+          "anyOf": [
+            {
+              "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "renewAfterSec": {
+          "description": "Request a renewal this many seconds after the license is applied, taking precedence over the expiry-based schedule (§S6.6); null or absent: use the expiry.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "x-unit": "s"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

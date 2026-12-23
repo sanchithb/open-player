@@ -1,0 +1,66 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.replace-source-9009.001",
+  "title": "Rule 10: load() during loading unloads the first source, whose load() rejects with 9009 OPERATION_ABORTED",
+  "spec": ["S3", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "loadA" },
+    {
+      "call": "load",
+      "args": [{ "url": "https://media.example.com/vod/sintel/manifest.mpd", "type": "dash", "contentId": "sintel" }],
+      "await": false,
+      "saveAs": "loadB"
+    },
+    { "waitFor": { "call": "loadA" } },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ],
+      "comment": "events of the current generation (2)"
+    },
+    { "waitFor": { "call": "loadB" } }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["statechange", "loadstart", "unloaded"],
+      "items": [
+        { "type": "statechange", "match": { "from": "idle", "to": "loading" } },
+        { "type": "loadstart", "match": { "source": { "contentId": "bbb" } } },
+        { "type": "statechange", "match": { "from": "loading", "to": "stopped" } },
+        "unloaded",
+        { "type": "statechange", "match": { "from": "stopped", "to": "loading" } },
+        { "type": "loadstart", "match": { "source": { "contentId": "sintel" } } },
+        { "type": "statechange", "match": { "from": "loading", "to": "ready" } }
+      ]
+    },
+    "results": [
+      { "pointer": "/loadA/status", "match": "rejected" },
+      {
+        "pointer": "/loadA/error",
+        "match": { "code": 9009, "name": "OPERATION_ABORTED", "severity": "warning", "category": "platform" }
+      },
+      { "pointer": "/loadB/status", "match": "fulfilled" }
+    ],
+    "state": { "state": "ready", "generation": 2 },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 10: load() is accepted in every state except destroyed; with a source active the player performs an implicit unload() (rule 11: pending promises reject with 9009, state stopped) and then enters loading for the new source.",
+    "Rejections of API calls are not error/warning events (G0 decision), so errors is empty."
+  ]
+}

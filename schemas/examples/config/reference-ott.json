@@ -1,0 +1,252 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "profile": "production",
+  "extends": ["bundle://openplayer/base.json"],
+  "app": { "id": "com.example.tv", "name": "Example TV", "version": "4.2.0", "tenantId": "example-in" },
+
+  "identity": { "deviceId": { "source": "auto", "persist": true }, "hash": "client" },
+
+  "remote": {
+    "url": "https://config.example.com/v1/player/${device.platform}/${app.version}.json",
+    "refreshIntervalSec": 900, "timeoutMs": 3000,
+    "signature": { "required": true }, "onFailure": "cached-then-bundled"
+  },
+
+  "security": {
+    "trustedKeys": [{ "id": "root-2026", "kid": "root-2026", "alg": "EdDSA", "crv": "Ed25519", "x": "En-8xruXvIHtalS29zdVZQKBh5guoWq0ZeMbZ47MFuo" }],
+    "keysetUrl": "https://config.example.com/v1/keyset.jws",
+    "revokedKids": [],
+    "lockedKeys": ["/overlays/fingerprint/enabled", "/compliance/profiles"],
+    "screenCapture": "block",
+    "onCapture": "blackout",
+    "attestation": { "provider": "auto", "url": "https://api.example.com/v1/attest" },
+    "tls": { "pins": [] },
+    "allowedHosts": null,
+    "allowInsecure": false
+  },
+
+  "playback": {
+    "autoplay": false, "muted": false, "loop": false, "startPosition": null,
+    "resume": { "enabled": true, "minPositionSec": 30, "readUrl": "https://api.example.com/v1/resume/${content.id}", "writeUrl": "https://api.example.com/v1/resume", "writeIntervalSec": 15,
+                "headers": { "Authorization": "Bearer ${token:api}" } },
+    "preferredAudioLanguages": ["hi", "en"], "preferredTextLanguages": ["en"],
+    "textTrackDefault": "forced-only",
+    "engine": { "web": "auto", "tizen": "auto", "webos": "auto", "linux": "gstreamer" },
+    "keepScreenOn": true, "backgroundAudio": false, "pictureInPicture": "auto",
+    "autoRetry": { "maxAttempts": 2, "delayMs": [2000, 8000] },
+    "offlineTimeoutSec": 60
+  },
+
+  "streaming": {
+    "buffer": { "forwardGoalSec": 30, "rebufferGoalSec": 2, "backwardSec": 30,
+                "maxMemoryMB": { "default": 200, "tv": 90, "low": 60 } },
+    "abr": { "algorithm": "dynamic",
+             "startBitrateKbps": "auto", "minBitrateKbps": null, "maxBitrateKbps": null,
+             "maxHeight": null, "capToViewport": true, "safetyFactor": 0.85, "minSwitchIntervalSec": 4,
+             "dataSaver": "off", "eco": false },
+    "lowLatency": { "enabled": "auto", "targetLatencySec": 3.5, "maxCatchUpRate": 1.08, "minSlowDownRate": 0.95 },
+    "stallWatchdogMs": 2000, "stallMaxRecoveries": 3,
+    "retry": { "manifest": { "maxAttempts": 4, "baseDelayMs": 500, "maxDelayMs": 8000 },
+               "segment":  { "maxAttempts": 4, "baseDelayMs": 250, "maxDelayMs": 4000 },
+               "timeoutMs": { "manifest": 10000, "segment": 15000 } },
+    "cdn": { "steering": true, "fallbackBaseUrls": ["https://cdn2.example.com/"], "failoverOn": [404, 410, 429, 500, 502, 503, 504] },
+    "requestHeaders": { "X-Client": "openplayer/${player.version}" },
+    "urlTokens": { "query": { "hdnts": "${token:cdn}" } },
+    "cmcd": { "enabled": true, "version": 2, "transmission": "query", "keys": "all",
+              "eventReporting": { "url": "https://cmcd.example.com/v1/report", "intervalSec": 30 } },
+    "watermarkAB": { "enabled": false, "mode": "edge", "token": "${token:wm}", "placement": "path" }
+  },
+
+  "drm": {
+    "keySystems": {
+      "widevine": {
+        "licenseUrl": "https://license.example.com/widevine?ct=${content.id}",
+        "certificateUrl": "https://license.example.com/widevine/cert",
+        "headers": { "Authorization": "Bearer ${token:drm}" },
+        "robustness": { "video": ["HW_SECURE_ALL", "HW_SECURE_DECODE", "SW_SECURE_DECODE"], "audio": ["SW_SECURE_CRYPTO"] },
+        "request":  { "format": "raw" },
+        "response": { "format": "raw" }
+      },
+      "playready": { "licenseUrl": "https://license.example.com/playready", "robustness": ["3000", "2000"],
+                     "customData": "${token:drm}", "headers": {} },
+      "fairplay":  { "certificateUrl": "https://license.example.com/fairplay/cert",
+                     "licenseUrl": "https://license.example.com/fairplay",
+                     "request": { "format": "json", "template": { "spc": "${challenge.base64}", "assetId": "${content.id}" } },
+                     "response": { "format": "json", "path": "ckc", "encoding": "base64" },
+                     "contentIdFrom": "skd-host" },
+      "clearkey":  { "licenseUrl": "https://license.example.com/clearkey", "keys": {} },
+      "opencdm":   { "keySystem": "com.widevine.alpha", "licenseUrl": "https://license.example.com/widevine" },
+      "omadrm":    { "rightsIssuerUrl": "https://ri.example.com/roap" },
+      "wmdrm":     { "licenseUrl": "https://license.example.com/wmdrm" },
+      "wiseplay":  { "licenseUrl": "https://license.example.com/wiseplay" }
+    },
+    "preferred": { "default": ["widevine", "playready", "fairplay", "clearkey"],
+                   "tizen": ["widevine", "playready"], "webos": ["playready", "widevine"], "cast": ["widevine", "clearkey"],
+                   "edge": ["playready", "widevine"], "safari": ["fairplay"], "xbox": ["playready"],
+                   "harmony": ["wiseplay"], "rdk": ["opencdm"] },
+    "outputPolicy": { "maxHeightBySecurity": { "hardware": 2160, "software": 1080, "unknown": 720 },
+                      "hdcpByHeight": [{ "minHeight": 2160, "hdcp": "2.2" }, { "minHeight": 1080, "hdcp": "1.4" }],
+                      "onOutputRestricted": "downgrade" },
+    "retry": { "maxAttempts": 3, "baseDelayMs": 500, "timeoutMs": 10000 },
+    "failoverLicenseUrls": [],
+    "vendor": "custom",
+    "audioProtection": "encrypted",
+    "keySystemsMapping": {},
+    "provisioningUrl": null,
+    "sessionPool": { "enabled": true, "maxSessions": 4, "ttlSec": 600, "reuseAcrossChannels": true },
+    "rotationGraceSec": 30,
+    "renewal": { "url": null, "beforeExpirySec": 60 },
+    "compat": {},
+    "concurrency": { "heartbeatUrl": "https://license.example.com/v1/heartbeat", "intervalSec": 60, "onDenied": "stop-with-message",
+                     "offlineGraceSec": 300 },
+    "offline": { "allowPersistentLicenses": true },
+    "casBridge": { "enabled": false, "vendor": "none" }
+  },
+
+  "overlays": {
+    "host": { "scope": "app", "zIndex": 2147483000 },
+    "defaults": { "font": { "family": "system-ui, 'Noto Sans', sans-serif", "size": "3.2%", "weight": 600 },
+                  "color": "#FFFFFF", "opacity": 0.9,
+                  "background": { "color": "#000000", "opacity": 0.35, "padding": "0.4%", "radius": 4 },
+                  "safeArea": "graphics" },
+    "fingerprint": {
+      "enabled": true, "template": "${device.idShort}", "idFormat": "base32", "obfuscate": "none", "minChars": 8,
+      "schedule": { "intervalSec": 540, "durationSec": 10, "jitterSec": 60, "initialDelaySec": 0 },
+      "layout": { "mode": "random", "hopIntervalSec": 0 },
+      "covert": { "enabled": false, "method": "low-alpha-text", "alpha": 0.03 },
+      "tamperPolicy": { "action": "pause", "graceMs": 2000 }
+    },
+    "ticker": { "band": "bottom", "speedPxPerSec": 120, "loops": 3 },
+    "ratingCard": { "enabled": true, "style": "default", "durationSec": 10, "position": "top-left", "repeatEveryMin": 0,
+                    "afterAdBreak": false, "continuousRatings": [], "sizeDiagonalFraction": null },
+    "protectedRegions": [],
+    "emergency": { "enabled": true, "audioTone": true },
+    "inband": { "dashSchemes": ["https://openplayer.dev/scheme/overlay/v1"], "hlsDateRangeClasses": ["dev.openplayer.overlay"],
+                "id3Owners": ["dev.openplayer.overlay"], "tsPrivate": true, "requireSignature": true },
+    "proofLog": { "enabled": true, "sink": "compliance" },
+    "seizureSafety": { "maxFlashHz": 2 },
+    "requireSignatureForApi": false,
+    "unrenderableSurface": "prevent",
+    "announce": "emergency"
+  },
+
+  "commands": {
+    "enabled": true,
+    "transports": [
+      { "type": "websocket", "url": "wss://cmd.example.com/v1/connect", "headers": { "Authorization": "Bearer ${token:cmd}" } },
+      { "type": "poll", "url": "https://cmd.example.com/v1/poll", "headers": { "Authorization": "Bearer ${token:cmd}" }, "intervalSec": 60 }
+    ],
+    "ackUrl": "https://cmd.example.com/v1/acks",
+    "requireSignature": true, "maxClockSkewSec": 300,
+    "allowedTypes": ["overlay.*", "message.*", "emergency.alert", "player.stop", "player.tune", "device.block", "device.unblock",
+                     "config.refresh", "logs.upload", "diagnostics.set", "markers.*", "analytics.flush", "ping"]
+  },
+
+  "markers": {
+    "sources": [{ "type": "manifest" }, { "type": "sidecar", "url": "https://meta.example.com/v1/markers/${content.id}.json", "refreshSec": 10 }, { "type": "commands" }],
+    "types": { "goal":    { "icon": "builtin:football", "color": "#00E676", "label": { "en": "Goal", "hi": "गोल" } },
+               "wicket":  { "icon": "builtin:cricket",  "color": "#FF5252", "label": { "en": "Wicket" } },
+               "chapter": { "icon": null, "color": "#FFFFFF" } },
+    "clusterMinPx": 12, "seekOffsetSec": -5, "spoilerFreeDefault": false
+  },
+
+  "thumbnails": { "sources": ["manifest", "sidecar"], "url": "https://img.example.com/${content.id}/thumbs.vtt",
+                  "preloadWindowSec": 120, "maxCacheMB": 8 },
+
+  "ads": {
+    "enabled": true, "mode": "auto",
+    "schedule": { "vmapUrl": "https://ads.example.com/vmap?c=${content.id}&ifa=[IFA]&lat=[LIMITADTRACKING]&gdpr_consent=[GDPRCONSENT]&cb=${random}",
+                  "breaks": [{ "id": "pre", "offset": "start", "vastUrl": "https://ads.example.com/vast?pos=pre&cb=${random}" },
+                             { "id": "mid1", "offset": "00:10:00.000" }, { "id": "post", "offset": "end" }] },
+    "vast": { "maxWrapperDepth": 5, "requestTimeoutMs": 4000, "totalTimeoutMs": 8000,
+              "mediaPreferences": { "maxBitrateKbps": 6000, "preferStreaming": true } },
+    "rules": { "snapback": "last", "noAdsForGroups": ["plan:premium"],
+               "frequencyCap": { "maxBreaksPerHour": 6, "perCreativePerDay": 3 },
+               "minContentBetweenBreaksSec": 480, "allowSeekDuringAd": false, "maxPodDurationSec": 180, "noBootPreroll": false,
+               "pauseAds": { "enabled": false, "afterSec": 5, "vastUrl": "https://ads.example.com/vast?pos=pause" } },
+    "tracking": { "withCredentials": false },
+    "ctv": { "clickBehaviour": "qr" },
+    "ssai": { "provider": "generic", "clientSideBeaconing": true,
+              "trackingUrl": null, "fallbackUrl": null },
+    "sgai": { "hlsInterstitials": true, "dashAlternativeMpd": true },
+    "ima": { "enabled": false }, "omid": { "enabled": false, "partnerName": "OpenPlayer" },
+    "loudness": { "normalize": true, "targetLufs": -24 }
+  },
+
+  "analytics": {
+    "enabled": true,
+    "sinks": [
+      { "id": "main", "type": "http", "purpose": "analytics", "url": "https://collector.example.com/v1/events", "format": "json", "events": ["*"],
+        "batch": { "maxEvents": 50, "maxBytes": 60000, "intervalMs": 10000 }, "compression": "gzip",
+        "headers": { "Authorization": "Bearer ${token:analytics}" },
+        "queue": { "persist": true, "maxEvents": 5000, "maxBytes": 2097152 } },
+      { "id": "compliance", "type": "http", "purpose": "compliance", "url": "https://compliance.example.com/v1/proofs",
+        "events": ["*"], "critical": true, "headers": { "Authorization": "Bearer ${token:compliance}" } },
+      { "id": "otel", "type": "otlp-http", "purpose": "diagnostics", "url": "https://otel.example.com/v1/logs", "events": ["error"] }
+    ],
+    "heartbeatIntervalSec": { "vod": 30, "live": 10 },
+    "sampling": { "sessions": 1.0, "events": { "timeupdate": 0.0 } },
+    "groups": { "static": ["tenant:${app.tenantId}"], "fromHost": true },
+    "qoe": { "enabled": true, "model": "op-qoe-1" },
+    "privacyMode": "standard",
+    "abrTrace": { "enabled": false, "sampleRate": 0.01 },
+    "session": { "pauseTimeoutSec": 1800, "maxHours": 12 },
+    "clock": { "url": null },
+    "consent": { "required": true, "default": "denied", "categories": ["analytics", "advertising", "diagnostics"],
+                 "necessaryEvents": ["overlay_displayed", "overlay_tamper", "command_rejected", "error"] }
+  },
+
+  "logging": { "level": "warn", "console": false, "ringBufferSize": 2000,
+               "remote": { "url": "https://logs.example.com/v1/logs", "level": "error" },
+               "crash": { "url": "https://crash.example.com/v1/reports" },
+               "redact": ["authorization", "token", "hdnts", "spc", "ckc", "challenge"] },
+
+  "ui": {
+    "enabled": true, "layout": "auto",
+    "theme": { "tokens": { "color.primary": "#E50914", "opacity.controls": 1.0, "size.icon": 28 },
+               "icons": { "set": "default", "baseUrl": "https://cdn.example.com/icons/", "overrides": { "marker.goal": "goal.svg" } },
+               "fonts": [] },
+    "controls": { "bottomLeft": ["play", "rewind", "forward", "volume", "time"],
+                  "bottomRight": ["live", "captions", "audio", "settings", "pip", "cast", "fullscreen"],
+                  "center": ["play"], "top": ["title", "close"], "hidden": [],
+                  "skipSeconds": { "back": 10, "forward": 10 }, "autoHideMs": 3000 },
+    "progressBar": { "thumbnails": true, "chapters": true, "markers": true, "adMarkers": true,
+                     "heatmap": { "enabled": false, "url": "https://meta.example.com/v1/heatmap/${content.id}" },
+                     "liveDvr": true },
+    "i18n": { "locale": "auto", "strings": {} },
+    "tv": { "focusStyle": "scale", "seekAcceleration": [10, 30, 60, 120] }
+  },
+
+  "accessibility": {
+    "captions": { "followSystemStyle": true, "persistUserStyle": true,
+                  "style": { "fontFamily": "default", "fontSize": "100%", "fontColor": "#FFFFFF", "fontOpacity": 1,
+                             "backgroundColor": "#000000", "backgroundOpacity": 0.75, "windowColor": "#000000", "windowOpacity": 0,
+                             "edgeStyle": "none", "edgeColor": "#000000", "position": "auto", "lineSpacing": 1.0 } },
+    "audioDescription": { "preferred": false },
+    "signLanguage": { "enabled": true, "window": { "position": "bottom-right", "size": "25%" } },
+    "reducedMotion": "system", "highContrast": "system", "spokenSubtitles": false
+  },
+
+  "parental": { "enabled": false, "ratingSystem": "in-itr-2021", "maxAllowedRating": "UA13", "ageVerification": "host",
+                "pin": { "verifyUrl": "https://api.example.com/v1/pin/verify", "headers": { "Authorization": "Bearer ${token:api}" } }, "ratingCards": true },
+
+  "liveTv": { "channelsUrl": "https://meta.example.com/v1/lineup", "epgUrl": "https://meta.example.com/v1/epg/${time.date}",
+              "headers": { "Authorization": "Bearer ${token:api}" },
+              "bootToLive": false,
+              "zapping": { "preloadAdjacent": 1, "prefetchLicenses": true, "banner": true },
+              "multicast": { "enabled": false, "igmpVersion": 3, "fec": true, "ret": { "enabled": false, "serverUrl": null } } },
+
+  "offline": { "enabled": false, "maxStorageMB": 4096, "licenseRenewBeforeSec": 86400 },
+
+  "privacy": { "consentProvider": "host", "kidsMode": false, "kidsAgeThreshold": 18, "respectDoNotTrack": true, "sendIp": false,
+               "vppa": true },
+
+  "compliance": { "profiles": ["in-it-rules-2021", "in-dpdp"], "strict": true },
+
+  "experiments": { "abr-v2": { "unit": "session", "variants": { "control": 50, "treatment": 50 } } },
+
+  "overrides": [],
+
+  "plugins": [{ "id": "drm-auth", "name": "drmtoday-auth", "options": { "merchant": "example" } }]
+}

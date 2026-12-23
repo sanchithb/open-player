@@ -1,0 +1,1 @@
+{ "version": 1, "security": { "trustedKeys": [{ "id": "k1", "kid": "k1", "alg": "ES256", "crv": "Ed25519", "x": "En-8xruXvIHtalS29zdVZQKBh5guoWq0ZeMbZ47MFuo" }] } }

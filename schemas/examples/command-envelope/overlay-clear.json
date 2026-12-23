@@ -1,0 +1,5 @@
+{ "v": 1, "id": "cmd-01JFQ9C1D3E5F7G9H1J3K5M7N9", "seq": 1237, "issuer": "sms.example.com", "type": "overlay.clear",
+  "issuedAt": "2026-12-18T11:00:00.000Z", "expiresAt": "2026-12-18T12:00:00.000Z",
+  "target": { "all": true },
+  "payload": { "layer": "ticker" },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..nzxqcFh-tbaOj98C1JwvXGm_rK3ZAMSEalN7H-5Lw0bukvuXJAOyNl5Tjsz0hqmjwdxommooowR-Ur4f08cECQ" }

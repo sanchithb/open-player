@@ -1,0 +1,5 @@
+{ "v": 1, "id": "cmd-01JFQAWKX1Y3Z5A7B9C1D3E5F7", "seq": 4001, "issuer": "playout.example.com", "type": "ads.break",
+  "issuedAt": "2026-12-18T15:31:58.000Z", "expiresAt": "2026-12-18T15:32:30.000Z",
+  "target": { "all": true, "channels": ["ch-101"] },
+  "payload": { "id": "brk-over-12", "durationSec": 60, "vastUrl": "https://ads.example.com/vast?pos=mid&ch=${content.channelId}&cb=${random}" },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..zyfh4OYfgdnQ4CfZZxxqLliTiO5D97gI9rU6tQDg6eJjV3LTG9rEAsuKH09RyUVZDjltekXT860kQDPODPd3Dg" }

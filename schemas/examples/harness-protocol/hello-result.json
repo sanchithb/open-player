@@ -1,0 +1,17 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "kind": "reference",
+    "package": "@openplayer/conformance-agent-stub",
+    "version": "0.0.0",
+    "specVersion": "1.0",
+    "platform": "web",
+    "family": "web",
+    "formFactor": "desktop",
+    "model": "node-stub",
+    "osVersion": "node-22.20.0",
+    "engines": ["scripted"],
+    "capabilities": ["scriptedEngine", "virtualClock", "seededRandom", "fixedTextMetrics", "netMock", "errorMapping:media3", "errorMapping:web-mediaerror"]
+  }
+}

@@ -1,0 +1,1 @@
+{ "jsonrpc": "2.0", "id": 3, "method": "player.call", "params": { "method": "load", "args": [{ "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" }], "await": false, "callId": "load1" } }

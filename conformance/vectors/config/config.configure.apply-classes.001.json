@@ -1,0 +1,52 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.configure.apply-classes.001",
+  "title": "configure() reports each leaf as applied (x-apply hot) or deferred (next-load, restart)",
+  "spec": ["S4.6", "S2.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["stateCapture"],
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "steps": [
+    {
+      "configure": {
+        "ui": { "controls": { "autoHideMs": 5000 } },
+        "streaming": { "abr": { "maxHeight": 720 }, "buffer": { "forwardGoalSec": 20 } },
+        "drm": { "retry": { "maxAttempts": 5 } },
+        "identity": { "hash": "server" },
+        "remote": { "url": "https://config.example.com/v1/next.json" }
+      },
+      "saveAs": "c1"
+    },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "results": [
+      { "pointer": "/c1/value/applied", "match": ["/ui/controls/autoHideMs", "/streaming/abr/maxHeight"] },
+      {
+        "pointer": "/c1/value/deferred",
+        "match": [
+          { "pointer": "/streaming/buffer/forwardGoalSec", "apply": "next-load" },
+          { "pointer": "/drm/retry/maxAttempts", "apply": "next-load" },
+          { "pointer": "/identity/hash", "apply": "restart" },
+          { "pointer": "/remote/url", "apply": "restart" }
+        ]
+      },
+      { "pointer": "/c1/value/rejected", "match": [] },
+      { "pointer": "/cfg/value/streaming/buffer/forwardGoalSec", "match": 20 },
+      { "pointer": "/cfg/value/identity/hash", "match": "server" }
+    ],
+    "events": {
+      "mode": "exact",
+      "types": ["config:updated"],
+      "items": [{ "type": "config:updated", "match": { "applied": ["/ui/controls/autoHideMs", "/streaming/abr/maxHeight"] } }]
+    },
+    "errors": []
+  },
+  "notes": [
+    "§S4.6: hot — ui.*, streaming.abr caps; next-load — streaming.buffer.*, drm.*; restart — identity.*, remote.url. The class of a leaf is the nearest x-apply on its path in schemas/config.schema.json.",
+    "Leaves are listed in patch order. config.get() returns the configuration including deferred values (G0 decision); deferred values take effect at the next load() or create()."
+  ]
+}

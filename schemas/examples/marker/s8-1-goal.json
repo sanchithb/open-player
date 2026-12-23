@@ -1,0 +1,6 @@
+{ "id": "goal-1", "type": "goal",
+  "time": 2712.4,
+  "utc": null, "endTime": null,
+  "label": "GOAL! 45'", "icon": "builtin:football", "color": "#00E676",
+  "thumbnail": null, "data": { "team": "ARG", "score": "1-0" },
+  "seekOffsetSec": -5, "spoiler": true, "priority": 10, "clickable": true }

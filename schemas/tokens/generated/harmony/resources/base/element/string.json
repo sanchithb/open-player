@@ -1,0 +1,12 @@
+{
+  "string": [
+    {
+      "name": "op_font_family_ui",
+      "value": "HarmonyOS Sans"
+    },
+    {
+      "name": "op_motion_easing_standard",
+      "value": "cubic-bezier(0.2, 0, 0, 1)"
+    }
+  ]
+}

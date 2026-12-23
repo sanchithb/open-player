@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "app": { "id": "com.example.tv", "name": "Example TV", "version": "4.2.0", "tenantId": "example-in" },
+  "playback": { "engine": { "tizen": ["avplay", "shaka"], "webos": "auto", "low": "native" } },
+  "streaming": { "buffer": { "forwardGoalSec": 20, "maxMemoryMB": { "low": 40 } } },
+  "overrides": [
+    { "id": "low-end-tvs", "when": { "deviceClass": ["low"], "platform": ["tizen", "webos", "vidaa", "titan"] },
+      "set": { "streaming": { "abr": { "maxHeight": 720, "algorithm": "bba" }, "buffer": { "forwardGoalSec": 12, "backwardSec": 5 } },
+               "ui": { "theme": { "tokens": { "motion.duration.fast": 0, "motion.duration.normal": 0, "motion.duration.slow": 0 } } },
+               "thumbnails": { "maxCacheMB": 4 } } },
+    { "id": "tizen-2017", "when": { "platform": ["tizen"], "osVersion": { "lt": "4.0" } },
+      "set": { "drm": { "compat": { "recreateMediaKeysOnLoad": true }, "preferred": { "tizen": ["playready"] } } } },
+    { "id": "webos-legacy-rollout", "when": { "platform": ["webos"], "osVersion": { "gte": "3", "lt": "4.5" }, "percent": 10 },
+      "set": { "playback": { "engine": { "webos": "shaka" } } } }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compat-entry/v1.json",
+  "id": "webos4-ignore-close-errors",
+  "platform": "webos",
+  "match": { "osVersion": { "gte": "4.0", "lt": "5.0" }, "deviceClass": ["low", "mid"], "country": ["IN", "KR"], "appVersion": { "gte": "4.0.0" } },
+  "flags": { "drm.compat.closeSessionsOnUnload": false, "drm.sessionPool.maxSessions": 2 },
+  "reason": "MediaKeySession.close() rejects with an internal error after a channel change and later sessions fail to start",
+  "evidence": "conformance/vectors/drm/session-close-on-zap.json",
+  "added": "2027-04-15",
+  "reviewBy": "2027-10-15"
+}

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.layout.fixed-clamp.001",
+  "title": "fixed: align and clampInto R; pixel lengths scale with min(W/1920, H/1080); layout is recomputed on resize",
+  "spec": ["S7.8", "S1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["fixedTextMetrics", "overlayRects", "viewResize", "virtualClock"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fx-a",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "FIXED-CLAMPA" },
+          "layout": {
+            "anchor": "video",
+            "safeArea": "graphics",
+            "mode": "fixed",
+            "position": { "x": "98%", "y": "50%" },
+            "align": "start",
+            "valign": "middle"
+          }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fx-b",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "FIXED-PIXELB" },
+          "layout": {
+            "anchor": "video",
+            "safeArea": "graphics",
+            "mode": "fixed",
+            "position": { "x": 100, "y": 100 },
+            "align": "start",
+            "valign": "top"
+          }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    {
+      "assert": {
+        "rects": {
+          "tol": 0.0001,
+          "items": [
+            { "id": "fx-a", "x": 0.8159, "y": 0.4768, "w": 0.1341, "h": 0.0464 },
+            { "id": "fx-b", "x": 0.102083, "y": 0.142593, "w": 0.1341, "h": 0.0464 }
+          ]
+        }
+      },
+      "comment": "1920 × 1080"
+    },
+    { "resize": { "width": 1920, "height": 1200 } }
+  ],
+  "expect": {
+    "rects": {
+      "tol": 0.0001,
+      "items": [
+        { "id": "fx-a", "x": 0.801, "y": 0.4768, "w": 0.149, "h": 0.0464 },
+        { "id": "fx-b", "x": 0.102083, "y": 0.133333, "w": 0.149, "h": 0.0464 }
+      ]
+    },
+    "events": { "mode": "subsequence", "items": [{ "type": "resize", "match": { "width": 1920, "height": 1200 } }] },
+    "errors": []
+  },
+  "notes": [
+    "1920 × 1080: R = (96, 54, 1728, 972), box 257.472 × 50.112. fx-a: p = (96 + 0.98 × 1728, 54 + 0.5 × 972) = (1789.44, 540); align start → x = 1789.44, valign middle → y = 540 − 25.056 = 514.944; clampInto moves x to R.x + R.w − box.w = 1566.528 → (0.8159, 0.4768).",
+    "fx-b: 100 reference px × min(1920/1920, 1080/1080) = 100 → (196, 154) → (0.102083, 0.142593).",
+    "After the resize to 1920 × 1200: R = (96, 60, 1728, 1080); font 3.2 % × 1200 = 38.4 → box 12 × 0.6 × 38.4 + 2 × 4.8 = 286.08 × (46.08 + 9.6 = 55.68). fx-a: x clamped to 96 + 1728 − 286.08 = 1537.92 → 0.801; y = 60 + 540 − 27.84 = 572.16 → 0.4768. fx-b: scale min(1, 1.111) = 1 → (196, 160) → (0.102083, 0.133333).",
+    "Fixed and preset layouts draw no random numbers, so the vector needs no seed."
+  ]
+}

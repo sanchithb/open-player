@@ -1,0 +1,103 @@
+{
+  "updated": "2026-12-22",
+  "keySystems": [
+    {
+      "name": "clearkey",
+      "displayName": "W3C Clear Key",
+      "vendor": "W3C / DASH-IF",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e",
+          "description": "DASH-IF Clear Key system ID for ContentProtection elements.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key DASH-IF",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        },
+        {
+          "uuid": "urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b",
+          "description": "W3C Common PSSH box system ID: the initialization data of EME \"cenc\" init data, used by Clear Key.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "W3C Common PSSH box",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22",
+            "note": "The registry describes it as the SystemID for the Common PSSH box format; it is not specific to Clear Key."
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "eme": [
+          {
+            "value": "org.w3.clearkey",
+            "status": "current",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "androidMediaDrm": [
+          {
+            "value": "e2719d58-a985-b3c9-781a-b030af78d30e",
+            "status": "current",
+            "note": "Media3 FrameworkMediaDrm opens ClearKey through the common PSSH UUID 1077efec-c0b2-4d02-ace3-3c1e52e2fb4b on API levels below 27.",
+            "pinnedIn": "ANDROID-2",
+            "source": "plan.md §S6.1; Media3 C.CLEARKEY_UUID"
+          }
+        ],
+        "harmonyDrmKit": [
+          {
+            "value": "com.clearplay.drm",
+            "status": "current",
+            "note": "HarmonyOS reference ClearKey plugin.",
+            "pinnedIn": "HARMONY-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "ocdm": [
+          {
+            "value": "org.w3.clearkey",
+            "status": "current",
+            "note": "WPE/WebKitGTK through Thunder.",
+            "pinnedIn": "LINUX-2",
+            "source": "plan.md §S6.1"
+          }
+        ]
+      },
+      "hlsKeyFormats": [],
+      "securityLevels": [
+        {
+          "api": "eme",
+          "value": "",
+          "level": "software"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_SW_SECURE_CRYPTO",
+          "level": "software"
+        },
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_SW_CRYPTO",
+          "level": "software"
+        },
+        {
+          "api": "ocdm",
+          "value": "",
+          "level": "software"
+        }
+      ],
+      "availability": "Chrome, Edge, Firefox; Android; WPE/WebKitGTK via Thunder; HarmonyOS reference plugin; Safari through software decryption (WebCrypto) in the OpenPlayer MSE engine; Apple native only in the APPLE-8 sample-buffer engine (DASH).",
+      "tracks": [
+        "all"
+      ],
+      "notes": [
+        "License exchange: {\"kids\":[…],\"type\":\"temporary\"} → JWK Set with kty oct, base64url without padding (§S6.4).",
+        "Inline keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9).",
+        "ClearKey on Android uses DASH cenc (§S6.2)."
+      ]
+    }
+  ]
+}

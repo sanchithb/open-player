@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openplayer.dev/schemas/fixture-config/v1.json",
+  "version": 1,
+  "autoHideMs": 2500,
+  "theme": { "primary": "#E50914" }
+}

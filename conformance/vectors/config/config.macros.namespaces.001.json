@@ -1,0 +1,47 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.namespaces.001",
+  "title": "Macro namespaces app, device, user (non-identifier), host, geo, player and time in a remote-config URL",
+  "spec": ["S4.5"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["netMock", "virtualClock"],
+  "clock": "virtual",
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "host": {
+    "userId": "user-42",
+    "subscriberId": "SUB-9001",
+    "groups": ["plan:premium", "lco:LCO-4411"],
+    "attributes": { "plan": "premium" },
+    "geo": { "country": "IN", "region": "IN-KA" }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": {
+      "url": "https://config.example.com/v1/${app.id}/${app.version}/${device.platform}?tenant=${app.tenantId}&model=${device.model}&groups=${user.groups}&plan=${host.plan}&geo=${geo.country}-${geo.region}&sv=${player.specVersion}&ms=${time.epochMs}&now=${time.now}",
+      "signature": { "required": false }
+    }
+  },
+  "steps": [
+    {
+      "mock": [{ "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }]
+    },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "GET",
+        "count": 1,
+        "urlPattern": "^https://config\\.example\\.com/v1/dev\\.openplayer\\.conformance/4\\.2\\.0/[a-z]+\\?tenant=conformance&model=[A-Za-z0-9._~%-]+&groups=plan%3Apremium%2Clco%3ALCO-4411&plan=premium&geo=IN-IN-KA&sv=1\\.0&ms=1797588000000&now=2026-12-18T10%3A00%3A00\\.000Z$"
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S4.5 namespaces: app.* from the configuration (base.json), device.platform/model from the device (any platform: matched by pattern), user.groups comma-joined, host.<attribute>, geo.* from HostContext.geo, player.specVersion, time.* from the device clock (harness.now 2026-12-18T10:00:00.000Z = 1797588000000 ms).",
+    "Inside a URL every substituted value is percent-encoded as a URI component (RFC 3986 unreserved kept): ':' → %3A, ',' → %2C; '.', '-' and '_' stay.",
+    "The remote document is fetched at create() (layer 6, §S4.3)."
+  ]
+}

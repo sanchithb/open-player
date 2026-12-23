@@ -1,0 +1,102 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.overrides.matching.001",
+  "title": "overrides[].when: version comparison, percent buckets, experiments and AND of fields",
+  "spec": ["S4.4", "S1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["stateCapture"],
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": {
+    "$ref": "configs/base.json",
+    "experiments": { "abr-v2": { "unit": "device", "variants": { "control": 50, "treatment": 50 } } },
+    "overrides": [
+      {
+        "id": "ver-gte-4-2",
+        "when": { "appVersion": { "gte": "4.2" } },
+        "set": { "ui": { "i18n": { "strings": { "en": { "ver-gte-4-2": "matched" } } } } }
+      },
+      {
+        "id": "ver-lt-4-10",
+        "when": { "appVersion": { "lt": "4.10" } },
+        "set": { "ui": { "i18n": { "strings": { "en": { "ver-lt-4-10": "matched" } } } } }
+      },
+      {
+        "id": "ver-gt-4-2-0",
+        "when": { "appVersion": { "gt": "4.2.0" } },
+        "set": { "ui": { "i18n": { "strings": { "en": { "ver-gt-4-2-0": "matched" } } } } }
+      },
+      {
+        "id": "ver-eq-4-2-0-0",
+        "when": { "appVersion": { "eq": "4.2.0.0" } },
+        "set": { "ui": { "i18n": { "strings": { "en": { "ver-eq-4-2-0-0": "matched" } } } } }
+      },
+      {
+        "id": "rollout-a",
+        "when": { "percent": 29 },
+        "set": { "ui": { "i18n": { "strings": { "en": { "rollout-a": "matched" } } } } }
+      },
+      {
+        "id": "rollout-b",
+        "when": { "percent": 65 },
+        "set": { "ui": { "i18n": { "strings": { "en": { "rollout-b": "matched" } } } } }
+      },
+      {
+        "id": "exp-treatment",
+        "when": { "experiment": "abr-v2:treatment" },
+        "set": { "ui": { "i18n": { "strings": { "en": { "exp-treatment": "matched" } } } } }
+      },
+      {
+        "id": "exp-control",
+        "when": { "experiment": "abr-v2:control" },
+        "set": { "ui": { "i18n": { "strings": { "en": { "exp-control": "matched" } } } } }
+      },
+      {
+        "id": "and-pass",
+        "when": { "appVersion": { "gte": "4.0", "lt": "5.0" }, "percent": 100 },
+        "set": { "ui": { "i18n": { "strings": { "en": { "and-pass": "matched" } } } } }
+      },
+      {
+        "id": "and-fail",
+        "when": { "appVersion": { "gte": "4.0" }, "percent": 0 },
+        "set": { "ui": { "i18n": { "strings": { "en": { "and-fail": "matched" } } } } }
+      },
+      {
+        "id": "country-unknown",
+        "when": { "country": ["IN"] },
+        "set": { "ui": { "i18n": { "strings": { "en": { "country-unknown": "matched" } } } } }
+      }
+    ]
+  },
+  "steps": [{ "call": "config.get", "saveAs": "cfg" }],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/cfg/value/ui/i18n/strings/en",
+        "match": {
+          "ver-gte-4-2": "matched",
+          "ver-lt-4-10": "matched",
+          "ver-gt-4-2-0": { "$absent": true },
+          "ver-eq-4-2-0-0": "matched",
+          "rollout-a": "matched",
+          "rollout-b": { "$absent": true },
+          "exp-treatment": "matched",
+          "exp-control": { "$absent": true },
+          "and-pass": "matched",
+          "and-fail": { "$absent": true },
+          "country-unknown": { "$absent": true }
+        }
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "app.version 4.2.0 (configs/base.json); device ID conformance-device-0001 (harness).",
+    "Versions (§S4.4): dot-separated numeric components, missing ones count as 0. 4.2.0 ≥ 4.2 (= 4.2.0) ✓; 4.2.0 < 4.10 numerically (2 < 10) ✓ although a string comparison would say otherwise; 4.2.0 > 4.2.0 ✗; 4.2.0 = 4.2.0.0 ✓.",
+    "Stable bucket (§S1): first four bytes of sha256(\"conformance-device-0001:rollout-a\") = 0x9d8729a0 = 2642880928; 2642880928 mod 100 = 28 < 29 ✓. sha256(\"conformance-device-0001:rollout-b\") starts 0x01284d61 = 19418465; mod 100 = 65, not < 65 ✗.",
+    "Experiment abr-v2 (unit device): sha256(\"conformance-device-0001:abr-v2\") starts 0x22c4a200 = 583311872; mod 100 = 72. Cumulative weights in member order: control [0, 50), treatment [50, 100) → treatment.",
+    "Fields are AND-ed: and-pass (4.0 ≤ 4.2.0 < 5.0 and percent 100) ✓, and-fail (percent 0) ✗. A condition on an unknown device value is false: no host geo → country ✗.",
+    "Each matching override adds one key to ui.i18n.strings.en (objects deep-merge, so every match is visible)."
+  ]
+}

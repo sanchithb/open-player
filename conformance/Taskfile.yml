@@ -1,0 +1,53 @@
+# Conformance tasks (go-task v3). Included by the root Taskfile (`task conformance:<task>`); also runs standalone
+# with `task -d conformance <task>`. ROOT defaults to the repository root (the parent of this file's folder).
+version: "3"
+
+vars:
+  ROOT: '{{.ROOT | default (print .TASKFILE_DIR "/..")}}'
+  VECTORS: '{{.VECTORS | default "conformance/vectors/**/*.json"}}'
+  PORT: '{{.PORT | default "7700"}}'
+
+tasks:
+  build:
+    desc: Build @openplayer/core, the runner and the Node reference agent (tsc)
+    dir: "{{.ROOT}}"
+    cmds:
+      - pnpm --filter @openplayer/core build
+      - pnpm --filter @openplayer/conformance-runner build
+      - pnpm --filter @openplayer/conformance-agent-stub build
+
+  test:
+    desc: Unit tests of the reference core, the runner and the stub agent
+    dir: "{{.ROOT}}"
+    deps: [build]
+    cmds:
+      - pnpm --filter @openplayer/core test
+      - pnpm --filter @openplayer/conformance-runner test
+      - pnpm --filter @openplayer/conformance-agent-stub test
+
+  e2e:
+    desc: Run every vector against the Node reference agent (exit 0 only when every applicable vector passes)
+    dir: "{{.ROOT}}"
+    deps: [build]
+    cmds:
+      - node conformance/scripts/e2e.mjs --vectors "{{.VECTORS}}" --report conformance/reports/e2e.json --junit conformance/reports/e2e.junit.xml
+
+  run:
+    desc: Start the runner and wait for any agent (e.g. a device in the lab) on ws://0.0.0.0:{{.PORT}}/agent
+    dir: "{{.ROOT}}"
+    deps: [build]
+    cmds:
+      - node conformance/runner/dist/cli.js run --vectors "{{.VECTORS}}" --port {{.PORT}} --report conformance/reports/run.json --junit conformance/reports/run.junit.xml {{.CLI_ARGS}}
+
+  agent:
+    desc: Start the Node reference agent against a runner (RUNNER=ws://host:7700/agent)
+    dir: "{{.ROOT}}"
+    deps: [build]
+    cmds:
+      - node conformance/agents/stub-node/dist/main.js --runner {{.RUNNER | default "ws://localhost:7700/agent"}}
+
+  derive:
+    desc: Print the PRNG draws, layout arithmetic and bucket values the seeded vectors rely on
+    dir: "{{.ROOT}}"
+    cmds:
+      - node conformance/scripts/derive.mjs

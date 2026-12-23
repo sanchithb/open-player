@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAXMY2Z4A6B8C0D2E4F6G8", "seq": 1300, "issuer": "account.example.com", "type": "parental.update",
+  "issuedAt": "2026-12-18T17:00:00.000Z", "expiresAt": "2026-12-18T18:00:00.000Z",
+  "target": { "households": ["HH-7741"] },
+  "payload": { "maxAllowedRating": "UA13", "pinReset": true },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..1mU4Ubvaf9ePRY5JKWdq6yWcZbh8pSJFWbLEP_TiHyVksWIuMCsNTpxuuqEhbN-c8dSxtWbJcUadcXhkRqi-BA" }

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.stall.watchdog-exhausted-3005.001",
+  "title": "Rule 3: after stallMaxRecoveries steps without progress the stall is fatal 3005 STALL_UNRECOVERABLE",
+  "spec": ["S3", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 2000, "stallMaxRecoveries": 3 } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "call": "play", "await": false, "saveAs": "play1" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ]
+    },
+    {
+      "emit": { "type": "firstframe" },
+      "comment": "t = 0: startup ends, the player is playing (the stall watchdog is armed from here)"
+    },
+    { "waitFor": { "call": "play1" } },
+    { "advanceMs": 7999 },
+    { "assert": { "state": { "state": "buffering" } }, "comment": "t = 7999: three steps done (2000, 4000, 6000)" },
+    { "advanceMs": 1, "comment": "t = 8000: no recovery left" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["stall:recovery", "stall:recovered", "error"],
+      "items": [
+        { "type": "stall:recovery", "match": { "step": "gap-jump", "attempt": 1 } },
+        { "type": "stall:recovery", "match": { "step": "nudge", "attempt": 2 } },
+        { "type": "stall:recovery", "match": { "step": "reload-segment", "attempt": 3 } },
+        {
+          "type": "error",
+          "match": { "code": 3005, "name": "STALL_UNRECOVERABLE", "severity": "fatal", "category": "media", "retryable": true }
+        }
+      ]
+    },
+    "state": { "state": "error" },
+    "errors": [3005]
+  },
+  "notes": [
+    "Watchdog expiries at t = 2000, 4000, 6000 run steps (a) gap-jump, (b) nudge, (c) reload-segment; with stallMaxRecoveries 3 the expiry at t = 8000 raises fatal 3005 (rule 3 step e) and the state machine moves to error (rule 7).",
+    "Step (d) reset-pipeline only runs when stallMaxRecoveries ≥ 4."
+  ]
+}

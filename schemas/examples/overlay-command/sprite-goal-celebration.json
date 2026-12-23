@@ -1,0 +1,12 @@
+{
+  "id": "spr-goal-arg-1",
+  "kind": "sprite",
+  "scope": "content",
+  "timing": { "start": "now", "durationMs": 3000 },
+  "content": {
+    "sprite": { "url": "https://cdn.example.com/overlays/goal-burst-256.webp", "frameWidth": 256, "frameHeight": 256, "frames": 36, "columns": 6, "fps": 12, "loop": false }
+  },
+  "layout": { "anchor": "video", "mode": "preset", "preset": "center", "avoid": ["captions", "controls"] },
+  "motion": { "type": "fade", "fadeMs": 200 },
+  "behavior": { "layer": "sprite", "priority": 50, "showDuringAds": false }
+}

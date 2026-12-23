@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/heatmap/v1.json",
+  "title": "Heatmap",
+  "description": "\"Most replayed\" heatmap fetched from ui.progressBar.heatmap.url (§S8.3) and drawn as an area above the playback bar; also accepted by player.timeline.setHeatmap(bins). Computed by the backend from watched ranges (BE-5, §S10.11 #2).",
+  "x-spec": "S8.3",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "version": {
+      "description": "Document format version; 1 in this specification (§S8.3).",
+      "const": 1
+    },
+    "bins": {
+      "description": "Exactly 100 values: bin i covers the media-time interval [i/100, (i+1)/100) of the content duration; values are normalised so that 1 is the most replayed bin and 0 the least (§S8.3).",
+      "type": "array",
+      "items": {
+        "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction"
+      },
+      "minItems": 100,
+      "maxItems": 100
+    }
+  },
+  "required": [
+    "version",
+    "bins"
+  ],
+  "additionalProperties": false
+}

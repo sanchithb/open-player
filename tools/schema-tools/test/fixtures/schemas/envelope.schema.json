@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/envelope/v1.json",
+  "title": "Envelope",
+  "description": "FIXTURE modelled on the command envelope (§S12.2): an envelope whose payload depends on its type through if/then (validation only; generated code keeps the payload as raw JSON), payload types in $defs that the root does not reference, and a nullable required member.",
+  "type": "object",
+  "properties": {
+    "v": { "const": 1 },
+    "id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId" },
+    "seq": { "type": "integer", "minimum": 0 },
+    "type": { "type": "string", "pattern": "^[a-z]+(\\.[a-z-]+)*$" },
+    "issuedAt": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+    "notBefore": {
+      "description": "Required, but may be null.",
+      "oneOf": [{ "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" }, { "type": "null" }]
+    },
+    "expiresAt": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+    "target": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Target" },
+    "payload": { "type": "object", "description": "Type-specific payload; decode it with the payload type that matches type." },
+    "sig": { "type": "string" }
+  },
+  "required": ["v", "id", "seq", "type", "issuedAt", "notBefore", "payload"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "player.tune" } }, "required": ["type"] },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/TunePayload" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "ping" } }, "required": ["type"] },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/PingPayload" } } }
+    }
+  ],
+  "$defs": {
+    "TunePayload": {
+      "title": "TunePayload",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string" },
+        "force": { "type": "boolean", "default": false }
+      },
+      "required": ["channelId"],
+      "additionalProperties": false
+    },
+    "PingPayload": {
+      "title": "PingPayload",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "Ack": {
+      "title": "Ack",
+      "description": "Not referenced from the root: generated because every $defs entry is generated.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "type": "string", "enum": ["received", "applied", "rejected"] },
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" },
+        "at": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" }
+      },
+      "required": ["id", "status", "at"],
+      "additionalProperties": false
+    }
+  }
+}

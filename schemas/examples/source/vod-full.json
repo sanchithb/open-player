@@ -1,0 +1,45 @@
+{
+  "url": "https://cdn.example.com/vod/tears-of-steel/cmaf/manifest.mpd",
+  "type": "dash",
+  "contentId": "tos-2012",
+  "title": "Tears of Steel",
+  "isLive": false,
+  "startPosition": 120,
+  "drm": {
+    "keySystems": {
+      "widevine": { "licenseUrl": "https://license.example.com/widevine?ct=tos-2012" },
+      "playready": { "licenseUrl": "https://license.example.com/playready" }
+    },
+    "preferred": { "default": ["widevine", "playready"] }
+  },
+  "ads": {
+    "schedule": {
+      "breaks": [
+        { "id": "pre", "offset": "start", "vastUrl": "https://ads.example.com/vast?pos=pre&cb=${random}" },
+        { "id": "mid1", "offset": "00:06:00.000" }
+      ]
+    }
+  },
+  "markers": [
+    { "type": "manifest" },
+    { "type": "webvtt", "url": "https://meta.example.com/v1/chapters/tos-2012.vtt" },
+    {
+      "type": "inline",
+      "markers": [
+        { "id": "intro", "type": "intro", "time": 0, "endTime": 52.5, "label": "Intro", "clickable": false },
+        { "id": "credits", "type": "credits", "time": 640, "endTime": 734, "label": "Credits", "clickable": false }
+      ]
+    }
+  ],
+  "thumbnails": { "url": "https://img.example.com/tos-2012/thumbs.json", "format": "json" },
+  "textTracks": [
+    { "url": "https://cdn.example.com/vod/tears-of-steel/subs/en.vtt", "language": "en", "kind": "subtitles", "label": "English" },
+    { "url": "https://cdn.example.com/vod/tears-of-steel/subs/en-cc.ttml", "language": "en", "kind": "captions", "label": "English (CC)", "format": "ttml" },
+    { "url": "https://cdn.example.com/vod/tears-of-steel/subs/hi.srt", "language": "hi", "format": "srt", "offsetSec": -0.5 }
+  ],
+  "rating": { "system": "in-itr-2021", "value": "UA13", "descriptors": ["violence", "language"], "advisory": "Contains scenes of violence." },
+  "metadata": { "genre": "sci-fi", "season": 1, "premium": true },
+  "headers": { "X-Client-Session": "${token:cdn}" },
+  "engine": "openplayer-mse",
+  "accessibility": { "signLanguageUrl": "https://cdn.example.com/vod/tears-of-steel/isl/manifest.mpd" }
+}

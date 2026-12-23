@@ -1,0 +1,233 @@
+/* Generated from schemas/tokens/openplayer.tokens.json - do not edit. */
+/* Regenerate with: pnpm --filter @openplayer/design-tokens build (spec S14.1). */
+
+/*
+ * OpenPlayer design tokens as CSS custom properties (--op-<path in kebab-case>).
+ * The default UI sets data-op-theme and data-op-layout on its root element and applies runtime
+ * overrides (ui.theme.tokens, ui.setTheme) as inline custom properties on that same element.
+ * Every selector is wrapped in :where() (specificity 0), so any host rule overrides it.
+ */
+
+/* Defaults: theme dark, layout mobile. Every token. */
+:where(:root) {
+  /* color.primary: Accent colour: played part of the playback bar, selected menu items, primary buttons (S14.1, S14.4). */
+  --op-color-primary: #3D7EFF;
+  /* color.onPrimary: Text and icons drawn on color.primary (S14.1). Black on the dark theme's bright accent (5.6:1; white would give 3.7:1, below WCAG 1.4.3), white on the light theme's darker accent. */
+  --op-color-on-primary: #000000;
+  /* color.surface: Control surfaces: control bars, buttons, menus, tooltips and badges sit on this colour at opacity.surface, above the scrim (S14.1, S15.8). */
+  --op-color-surface: #000000;
+  /* color.onSurface: Icons and primary text on control surfaces; the tint of monochrome icons (S14.1, S14.3). */
+  --op-color-on-surface: #FFFFFF;
+  /* color.onSurfaceMuted: Secondary text on control surfaces: durations, descriptions, the inactive GO LIVE badge (S14.1, S14.4). */
+  --op-color-on-surface-muted: #FFFFFFB3;
+  /* color.progress.track: Playback bar: full-length track, the bottom layer (S14.4). */
+  --op-color-progress-track: #FFFFFF33;
+  /* color.progress.seekable: Playback bar: seekable window of a live DVR stream, above the track (S14.4). */
+  --op-color-progress-seekable: #FFFFFF4D;
+  /* color.progress.buffered: Playback bar: buffered ranges (S14.4). */
+  --op-color-progress-buffered: #FFFFFF66;
+  /* color.progress.played: Playback bar: played part, from the start of the range to the playhead (S14.4). */
+  --op-color-progress-played: var(--op-color-primary);
+  /* color.progress.thumb: Playback bar: scrubber thumb, sized by size.progress.thumb (S14.4). */
+  --op-color-progress-thumb: var(--op-color-progress-played);
+  /* color.progress.ad: Playback bar: ad-break markers from AdsManager (S8.3, S14.4). */
+  --op-color-progress-ad: #FFC107;
+  /* color.progress.heatmap: Playback bar: "most replayed" heatmap area drawn above the bar (S8.3). */
+  --op-color-progress-heatmap: #FFFFFF40;
+  /* color.live: Dot of the LIVE badge while the playhead is at the live edge (S14.4). Supplementary: the LIVE text carries the meaning; away from the edge the GO LIVE badge uses color.onSurfaceMuted. */
+  --op-color-live: #E53935;
+  /* color.focus: Focus ring of the focused control, focus.ringWidth wide (S14.5, WCAG 2.4.7). */
+  --op-color-focus: #FFFFFF;
+  /* color.error: Error icon and accents on the error screen and in error messages (S13.5, S14.6). */
+  --op-color-error: #FF5252;
+  /* color.scrim: Layer between the video and the control surfaces while controls are visible, drawn at opacity.scrim (S14.1). */
+  --op-color-scrim: #000000;
+  /* color.badge.background: Badge background, drawn on the control surface (S14.4). */
+  --op-color-badge-background: #FFFFFF26;
+  /* color.badge.text: Badge text (S14.4). */
+  --op-color-badge-text: var(--op-color-on-surface);
+  /* color.badge.border: Badge outline; transparent unless the theme needs one (S14.4). */
+  --op-color-badge-border: #FFFFFF00;
+  /* color.marker.default: Marker icon colour when markers.types[type].color is not set (S8.1, S8.3). */
+  --op-color-marker-default: var(--op-color-on-surface);
+  /* opacity.controls: Multiplies the opacity of the whole control layer ("transparency"). Below 1 the built-in themes no longer guarantee their contrast (S14.1, S15.8). */
+  --op-opacity-controls: 1;
+  /* opacity.surface: Opacity of color.surface behind controls, menus, tooltips and badges (S14.1). */
+  --op-opacity-surface: 0.6;
+  /* opacity.scrim: Opacity of color.scrim over the video while controls are visible (S14.1). */
+  --op-opacity-scrim: 0.5;
+  /* opacity.disabled: Opacity of disabled controls (S14.1). Disabled controls are exempt from the contrast requirements (WCAG 1.4.3, 1.4.11). */
+  --op-opacity-disabled: 0.38;
+  /* size.icon: Icon size (S14.1, S14.3). */
+  --op-size-icon: 24px;
+  /* size.touchTarget: Minimum size of an interactive target; never below 24 (WCAG 2.5.8) (S14.1, S15.8). */
+  --op-size-touch-target: 48px;
+  /* size.progress.height: Height of the playback bar at rest (S14.4). */
+  --op-size-progress-height: 4px;
+  /* size.progress.hover: Height of the playback bar while hovered or scrubbed. On TV the bar does not grow (the table's "-"), so the value equals size.progress.height (S14.4). */
+  --op-size-progress-hover: 6px;
+  /* size.progress.thumb: Diameter of the scrubber thumb (S14.4). */
+  --op-size-progress-thumb: 12px;
+  /* size.progress.chapterGap: Gap that separates chapters on the playback bar (S8.3). */
+  --op-size-progress-chapter-gap: 2px;
+  /* size.marker: Size of timeline marker icons on the playback bar (S8.3). */
+  --op-size-marker: 16px;
+  /* size.thumbnail.width: Width of the scrubbing thumbnail preview; the height follows the aspect ratio of the tile (S8.4). */
+  --op-size-thumbnail-width: 160px;
+  /* radius.control: Corner radius of buttons, badges and tooltips (S14.1). */
+  --op-radius-control: 8px;
+  /* radius.menu: Corner radius of menus and panels (S14.1). */
+  --op-radius-menu: 12px;
+  /* spacing.xs: Spacing step xs (S14.1). */
+  --op-spacing-xs: 4px;
+  /* spacing.sm: Spacing step sm (S14.1). */
+  --op-spacing-sm: 8px;
+  /* spacing.md: Spacing step md (S14.1). */
+  --op-spacing-md: 12px;
+  /* spacing.lg: Spacing step lg (S14.1). */
+  --op-spacing-lg: 16px;
+  /* spacing.xl: Spacing step xl (S14.1). */
+  --op-spacing-xl: 24px;
+  /* font.family.ui: UI font family. "system" selects the platform UI font: the system-ui stack on web, sans-serif (Roboto) on Android, the system font on Apple, HarmonyOS Sans, the Roku system font (S14.1). */
+  --op-font-family-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  /* font.size.body: Body text: menus, buttons, tooltips (S14.1). */
+  --op-font-size-body: 14px;
+  /* font.size.caption: Small text: badges, secondary labels (S14.1). */
+  --op-font-size-caption: 12px;
+  /* font.size.title: Titles: content title, screen headings (S14.1). */
+  --op-font-size-title: 18px;
+  /* font.size.time: Elapsed, remaining and duration time display (S14.1). */
+  --op-font-size-time: 14px;
+  /* font.weight.regular: Regular text weight (S14.1). */
+  --op-font-weight-regular: 400;
+  /* font.weight.bold: Bold text weight: titles, badges, emphasis (S14.1). */
+  --op-font-weight-bold: 700;
+  /* motion.duration.fast: Short transitions: focus changes, toggles, tooltips (S14.1). */
+  --op-motion-duration-fast: 100ms;
+  /* motion.duration.normal: Default transitions: showing and hiding controls, menus (S14.1). */
+  --op-motion-duration-normal: 200ms;
+  /* motion.duration.slow: Large transitions: screens and panels (S14.1). */
+  --op-motion-duration-slow: 300ms;
+  /* motion.easing.standard: Standard easing curve of UI transitions, cubic-bezier(0.2, 0, 0, 1) (S14.1). */
+  --op-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* focus.scale: Scale of the focused control when ui.tv.focusStyle is scale or both (S14.1, S14.5). */
+  --op-focus-scale: 1.1;
+  /* focus.ringWidth: Width of the focus ring when ui.tv.focusStyle is ring or both, and on non-TV layouts (S14.1, S14.5). */
+  --op-focus-ring-width: 3px;
+}
+
+/* Theme dark: theme-dependent tokens. */
+:where([data-op-theme="dark"]) {
+  --op-color-primary: #3D7EFF;
+  --op-color-on-primary: #000000;
+  --op-color-surface: #000000;
+  --op-color-on-surface: #FFFFFF;
+  --op-color-on-surface-muted: #FFFFFFB3;
+  --op-color-progress-track: #FFFFFF33;
+  --op-color-progress-seekable: #FFFFFF4D;
+  --op-color-progress-buffered: #FFFFFF66;
+  --op-color-progress-ad: #FFC107;
+  --op-color-progress-heatmap: #FFFFFF40;
+  --op-color-live: #E53935;
+  --op-color-focus: #FFFFFF;
+  --op-color-error: #FF5252;
+  --op-color-badge-background: #FFFFFF26;
+  --op-color-badge-border: #FFFFFF00;
+  --op-opacity-surface: 0.6;
+  --op-opacity-scrim: 0.5;
+  --op-focus-ring-width: 3px;
+}
+
+/* Theme light: theme-dependent tokens. */
+:where([data-op-theme="light"]) {
+  --op-color-primary: #2563EB;
+  --op-color-on-primary: #FFFFFF;
+  --op-color-surface: #FFFFFF;
+  --op-color-on-surface: #1F1F1F;
+  --op-color-on-surface-muted: #1F1F1FB3;
+  --op-color-progress-track: #1F1F1F33;
+  --op-color-progress-seekable: #1F1F1F4D;
+  --op-color-progress-buffered: #1F1F1F66;
+  --op-color-progress-ad: #B45309;
+  --op-color-progress-heatmap: #1F1F1F40;
+  --op-color-live: #D32F2F;
+  --op-color-focus: #1F1F1F;
+  --op-color-error: #C62828;
+  --op-color-badge-background: #1F1F1F1F;
+  --op-color-badge-border: #1F1F1F00;
+  --op-opacity-surface: 0.9;
+  --op-opacity-scrim: 0.5;
+  --op-focus-ring-width: 3px;
+}
+
+/* Theme high-contrast: theme-dependent tokens. */
+:where([data-op-theme="high-contrast"]) {
+  --op-color-primary: #FFD600;
+  --op-color-on-primary: #000000;
+  --op-color-surface: #000000;
+  --op-color-on-surface: #FFFFFF;
+  --op-color-on-surface-muted: #FFFFFF;
+  --op-color-progress-track: #FFFFFF66;
+  --op-color-progress-seekable: #FFFFFF8C;
+  --op-color-progress-buffered: #FFFFFFB3;
+  --op-color-progress-ad: #00E5FF;
+  --op-color-progress-heatmap: #FFFFFF66;
+  --op-color-live: #FF5252;
+  --op-color-focus: #FFFFFF;
+  --op-color-error: #FF6E6E;
+  --op-color-badge-background: #000000;
+  --op-color-badge-border: #FFFFFF;
+  --op-opacity-surface: 0.9;
+  --op-opacity-scrim: 0.7;
+  --op-focus-ring-width: 4px;
+}
+
+/* Layout mobile: layout-dependent tokens. */
+:where([data-op-layout="mobile"]) {
+  --op-size-icon: 24px;
+  --op-size-progress-height: 4px;
+  --op-size-progress-hover: 6px;
+  --op-size-progress-thumb: 12px;
+  --op-size-marker: 16px;
+  --op-size-thumbnail-width: 160px;
+  --op-font-size-body: 14px;
+  --op-font-size-caption: 12px;
+  --op-font-size-title: 18px;
+  --op-font-size-time: 14px;
+}
+
+/* Layout desktop: layout-dependent tokens. */
+:where([data-op-layout="desktop"]) {
+  --op-size-icon: 28px;
+  --op-size-progress-height: 4px;
+  --op-size-progress-hover: 6px;
+  --op-size-progress-thumb: 12px;
+  --op-size-marker: 16px;
+  --op-size-thumbnail-width: 160px;
+  --op-font-size-body: 14px;
+  --op-font-size-caption: 12px;
+  --op-font-size-title: 18px;
+  --op-font-size-time: 14px;
+}
+
+/* Layout tv: layout-dependent tokens. */
+:where([data-op-layout="tv"]) {
+  --op-size-icon: 40px;
+  --op-size-progress-height: 8px;
+  --op-size-progress-hover: 8px;
+  --op-size-progress-thumb: 16px;
+  --op-size-marker: 24px;
+  --op-size-thumbnail-width: 320px;
+  --op-font-size-body: 21px;
+  --op-font-size-caption: 18px;
+  --op-font-size-title: 27px;
+  --op-font-size-time: 21px;
+}
+
+/* Aliases, re-declared on the themed element so they follow overrides of the tokens they reference. */
+:where([data-op-theme], [data-op-layout]) {
+  --op-color-progress-played: var(--op-color-primary);
+  --op-color-progress-thumb: var(--op-color-progress-played);
+  --op-color-badge-text: var(--op-color-on-surface);
+  --op-color-marker-default: var(--op-color-on-surface);
+}

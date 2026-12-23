@@ -1,0 +1,41 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.filters.001",
+  "title": "Filter chains applied left to right before URL encoding; raw and explicit urlencode",
+  "spec": ["S4.5"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["netMock", "virtualClock"],
+  "clock": "virtual",
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "host": { "attributes": { "mixed": "Mixed-Case", "path": "a/b" } },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": {
+      "url": "https://config.example.com/v1/f/${app.name|lower}/${app.name|upper}/${app.name|base64url}/${app.id|sha256}?a=${host.mixed|lower|sha256}&b=${host.mixed|sha256|upper}&raw=${host.path|raw}&enc=${host.path|urlencode}&imp=${host.path}",
+      "signature": { "required": false }
+    }
+  },
+  "steps": [
+    {
+      "mock": [{ "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }]
+    },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "GET",
+        "count": 1,
+        "url": "https://config.example.com/v1/f/openplayer%20conformance/OPENPLAYER%20CONFORMANCE/T3BlblBsYXllciBjb25mb3JtYW5jZQ/802f5b6ad059d424d7046f0e793129d4acb9017af36eb0905682a8cfe2e9b394?a=994e49fae8a840102ef4be3ef580d4a7269e7b86c0c87dd75db295ce62a361a6&b=86A1C55630456DF70BAAA7DD9DD946EAB16EA80871839CB4CA7C59965F39D9E7&raw=a/b&enc=a%2Fb&imp=a%2Fb"
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "app.name \"OpenPlayer conformance\": |lower → \"openplayer conformance\" → URL-encoded space %20; |upper likewise; |base64url of the UTF-8 bytes without padding = T3BlblBsYXllciBjb25mb3JtYW5jZQ; app.id |sha256 = lower-case hex of SHA-256(\"dev.openplayer.conformance\").",
+    "Order matters: Mixed-Case |lower|sha256 hashes \"mixed-case\"; |sha256|upper upper-cases the hex digest of \"Mixed-Case\".",
+    "|raw inserts a/b unencoded; an explicit |urlencode is not applied twice; the implicit encoding gives the same a%2Fb."
+  ]
+}

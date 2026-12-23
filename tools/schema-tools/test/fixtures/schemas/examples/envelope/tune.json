@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "cmd-01JF000002",
+  "seq": 1234,
+  "type": "player.tune",
+  "issuedAt": "2026-12-18T09:59:58.000Z",
+  "notBefore": "2026-12-18T10:00:00.000Z",
+  "expiresAt": "2026-12-18T23:59:59Z",
+  "target": { "all": false, "groups": ["lco:LCO-4411"], "regions": ["IN-KA"], "percent": 50 },
+  "payload": { "channelId": "ch-101", "force": true },
+  "sig": "eyJhbGciOiJFZERTQSJ9..c2ln"
+}

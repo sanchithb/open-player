@@ -1,0 +1,1 @@
+{ "id": "em-bad-1", "kind": "emergency", "content": { "text": "Flood warning" }, "behavior": { "priority": 80 } }

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.locks.locked-keys-7006.001",
+  "title": "security.lockedKeys: layers 8 and 9 cannot change a locked key or anything below it; each attempt is warning 7006",
+  "spec": ["S4.2", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["stateCapture"],
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json", "security": { "lockedKeys": ["/playback/autoplay", "/ui/controls"] } },
+  "configOverrides": { "playback": { "autoplay": true, "muted": true } },
+  "steps": [
+    { "configure": { "ui": { "controls": { "autoHideMs": 5000 } }, "logging": { "level": "info" } }, "saveAs": "c1" },
+    { "configure": { "playback": null }, "saveAs": "c2" },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "results": [
+      { "pointer": "/cfg/value/playback/autoplay", "match": false },
+      { "pointer": "/cfg/value/playback/muted", "match": true },
+      { "pointer": "/cfg/value/ui/controls/autoHideMs", "match": 3000 },
+      { "pointer": "/cfg/value/logging/level", "match": "info" },
+      { "pointer": "/c1/value/applied", "match": ["/logging/level"] },
+      {
+        "pointer": "/c1/value/rejected",
+        "match": [{ "pointer": "/ui/controls/autoHideMs", "code": 7006, "reason": { "$regex": "^locked:/ui/controls$" } }]
+      },
+      {
+        "pointer": "/c2/value",
+        "match": {
+          "applied": [],
+          "deferred": [],
+          "rejected": [{ "pointer": "/playback", "code": 7006, "reason": "locked:/playback/autoplay" }]
+        }
+      }
+    ],
+    "errors": [7006, 7006, 7006]
+  },
+  "notes": [
+    "§S4.2: pointers in security.lockedKeys cannot be changed by layers 8–9; a lock on an object pointer locks every key below it; attempts are ignored with warning 7006.",
+    "configOverrides: /playback/autoplay is dropped (7006), /playback/muted applies. configure c1: /ui/controls/autoHideMs is below the lock /ui/controls (7006), /logging/level applies (hot). configure c2: null at /playback would replace the subtree holding /playback/autoplay, so the member is dropped (7006) — G0 rule: a non-object value above a lock is an attempt on the lock.",
+    "Three warnings: one per dropped member."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openplayer.dev/schemas/capability-matrix/v1.json",
+  "platform": "web",
+  "package": "@openplayer/conformance-agent-stub",
+  "status": "draft",
+  "specVersion": "1.0",
+  "engines": {
+    "scripted": {
+      "profiles": {
+        "default": {
+          "required": ["scriptedEngine", "virtualClock", "seededRandom", "fixedTextMetrics", "netMock", "overlayRects", "stateCapture", "analyticsCapture"],
+          "optional": ["screenshot", "inputKeys"]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{ "id": "osd-bad-preset", "kind": "osd", "content": { "text": "Hello" }, "layout": { "mode": "preset", "preset": null } }

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openplayer.dev/schemas/error-messages/v1.json",
+  "locale": "es",
+  "messages": {
+    "error.offline": "No tienes conexión. La reproducción continuará cuando vuelvas a estar en línea.",
+    "error.network": "Tenemos problemas para reproducir este contenido. Comprueba tu conexión e inténtalo de nuevo.",
+    "error.region": "Este vídeo no está disponible en tu región.",
+    "error.unsupported": "Este vídeo no se puede reproducir en este dispositivo.",
+    "error.output": "La reproducción está bloqueada en esta conexión de pantalla. Prueba con otra pantalla u otro cable.",
+    "error.concurrency": "Hay demasiadas pantallas reproduciendo. Detén la reproducción en otro dispositivo para continuar.",
+    "error.entitlement": "Tu suscripción no incluye este canal.",
+    "error.drm": "No hemos podido verificar el acceso a este vídeo.",
+    "error.blocked": "Tu proveedor de servicio ha bloqueado este dispositivo.",
+    "error.generic": ""
+  }
+}

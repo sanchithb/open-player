@@ -1,0 +1,54 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "cn-ott-licensee",
+  "version": "2026.1",
+  "title": "China — Internet TV (OTT) licensee rules (2011 Document 181)",
+  "binds": ["publisher", "dpo"],
+  "platforms": ["android", "androidtv", "harmony", "linux", "ios", "ipados"],
+  "preset": {},
+  "locks": ["/security/allowedHosts", "/app/tenantId"],
+  "guards": [
+    {
+      "id": "approved-hosts-only",
+      "target": "config",
+      "message": "The platform links only approved content platforms: every request is limited to security.allowedHosts",
+      "rule": { "gte": [{ "count": [{ "ptr": "/security/allowedHosts" }] }, 1] }
+    },
+    {
+      "id": "licensee-id",
+      "target": "config",
+      "message": "Each terminal is bound to one licensee, identified by app.tenantId",
+      "rule": { "ne": [{ "ptr": "/app/tenantId" }, null] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/cn-ott-licensee/*"],
+  "evidence": ["config-dump", "conformance-report"],
+  "notes": [
+    "Samples offer no free URL entry; the licensee and its client number are carried in app.tenantId and the device ID.",
+    "Data localisation (PIPL): sinks point only at endpoints in China; configuration cannot verify the location of a host, so operators document it.",
+    "The validity of the 2011 rules and the negative-list scope are re-checked in G4.1."
+  ]
+}

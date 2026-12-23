@@ -1,0 +1,161 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.unload-every-state.001",
+  "title": "Rule 11: unload() from idle, loading, ready, buffering, playing, paused, seeking, ended and error",
+  "spec": ["S3", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "unload", "saveAs": "u0", "comment": "idle: no-op that resolves" },
+    { "call": "load", "await": false, "saveAs": "l1", "comment": "loading" },
+    { "call": "unload" },
+    { "call": "load", "await": false, "saveAs": "l2" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ],
+      "comment": "ready"
+    },
+    { "call": "unload" },
+    { "call": "load", "await": false, "saveAs": "l3" },
+    { "call": "play", "await": false, "saveAs": "p3" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ],
+      "comment": "buffering (startup)"
+    },
+    { "call": "unload" },
+    { "call": "load", "await": false, "saveAs": "l4" },
+    { "call": "play", "await": false, "saveAs": "p4" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "playing"
+    },
+    { "call": "unload" },
+    { "call": "load", "await": false, "saveAs": "l5" },
+    { "call": "play", "await": false, "saveAs": "p5" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        { "type": "firstframe" }
+      ]
+    },
+    { "call": "pause", "comment": "paused" },
+    { "call": "unload" },
+    { "call": "load", "await": false, "saveAs": "l6" },
+    { "call": "play", "await": false, "saveAs": "p6" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        { "type": "firstframe" }
+      ]
+    },
+    { "call": "seek", "args": [30], "await": false, "saveAs": "s6", "comment": "seeking" },
+    { "call": "unload" },
+    { "call": "load", "await": false, "saveAs": "l7" },
+    { "call": "play", "await": false, "saveAs": "p7" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        { "type": "firstframe" },
+        { "type": "timeupdate", "position": 596.3 },
+        { "type": "ended" }
+      ],
+      "comment": "ended"
+    },
+    { "call": "unload" },
+    { "call": "load", "await": false, "saveAs": "l8" },
+    {
+      "emit": { "type": "error", "code": 2009, "platformCode": "media3:2004", "httpStatus": 404, "fatal": true },
+      "comment": "error"
+    },
+    { "call": "unload" },
+    { "waitFor": { "call": "l8" } }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "exact",
+        "types": ["unloaded"],
+        "items": ["unloaded", "unloaded", "unloaded", "unloaded", "unloaded", "unloaded", "unloaded", "unloaded"]
+      },
+      {
+        "mode": "subsequence",
+        "items": [
+          { "type": "statechange", "match": { "from": "loading", "to": "stopped" } },
+          { "type": "statechange", "match": { "from": "ready", "to": "stopped" } },
+          { "type": "statechange", "match": { "from": "buffering", "to": "stopped" } },
+          { "type": "statechange", "match": { "from": "playing", "to": "stopped" } },
+          { "type": "statechange", "match": { "from": "paused", "to": "stopped" } },
+          { "type": "statechange", "match": { "from": "seeking", "to": "stopped" } },
+          { "type": "statechange", "match": { "from": "ended", "to": "stopped" } },
+          { "type": "statechange", "match": { "from": "error", "to": "stopped" } }
+        ]
+      }
+    ],
+    "results": [
+      { "pointer": "/u0/status", "match": "fulfilled" },
+      { "pointer": "/l1/error/code", "match": 9009 },
+      { "pointer": "/p3/error/code", "match": 9009 },
+      { "pointer": "/s6/error/code", "match": 9009 },
+      {
+        "pointer": "/l8/error",
+        "match": { "code": 2009, "name": "SOURCE_NOT_FOUND", "severity": "fatal", "platformCode": "media3:2004" }
+      },
+      { "pointer": "/p4/status", "match": "fulfilled" }
+    ],
+    "state": { "state": "stopped", "generation": 8, "isStarting": false },
+    "errors": [2009]
+  },
+  "notes": [
+    "§S3 rule 11: unload() is accepted in every state except destroyed; it rejects pending load(), play() and seek() promises with 9009 and moves to stopped. In idle (and stopped) it is a no-op that resolves immediately, so no unloaded event is emitted for u0.",
+    "From error the engine is already stopped (rule 7); unload() moves error → stopped (diagram).",
+    "The fatal 2009 rejects the pending load l8 with that error (rule 9) and is the only error event."
+  ]
+}

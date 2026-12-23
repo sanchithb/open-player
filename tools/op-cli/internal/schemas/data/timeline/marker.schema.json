@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/marker/v1.json",
+  "title": "Marker",
+  "description": "Timeline marker shown on the playback bar: a point (goal, wicket) or a range (intro, recap, key moment) (§S8.1). Delivered by manifests, sidecar documents, WebVTT chapters, markers.* commands and player.timeline.addMarker() (§S8.2). Absent or null icon, color and label take the defaults of markers.types[type].",
+  "x-spec": "S8.1",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+      "description": "Marker identifier, unique within the content; markers.update and markers.remove address markers by it (§S8.1, §S12.3)."
+    },
+    "type": {
+      "description": "Marker type, kebab-case: the key into markers.types for default icon, colour and label (§S8.1). Types with built-in behaviour: chapter (chapter segments, §S8.3), intro, recap and credits (skip buttons, §S14.6).",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "time": {
+      "description": "Media time of the marker in seconds on the presentation timeline (§S8.1). At least one of time and utc is required; when both are set, time is used.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "x-unit": "s"
+    },
+    "utc": {
+      "description": "Wall-clock time of the marker, for live content; mapped to media time through EXT-X-PROGRAM-DATE-TIME (HLS) or availabilityStartTime + Period@start + presentation time (DASH) (§S8.2).",
+      "anyOf": [
+        {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "endTime": {
+      "description": "Media time where a range marker ends, greater than time; makes this a range marker (key moment, intro, recap) drawn as a highlighted segment (§S8.1, §S8.3).",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "x-unit": "s"
+    },
+    "endUtc": {
+      "description": "Wall-clock end of a range marker positioned with utc, later than utc; mapped to media time like utc (§S8.2).",
+      "anyOf": [
+        {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "label": {
+      "description": "Tooltip and Key-moments text, e.g. GOAL! 45' (§S8.1, §S8.3). Null or absent: the label of markers.types[type] in the UI locale; spoiler-free mode shows \"Key moment\" instead for spoiler markers.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "icon": {
+      "description": "Icon drawn on the bar: builtin:<name> or an image URL (§S8.1). Null or absent: markers.types[type].icon.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MarkerIcon"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "color": {
+      "description": "Colour of the icon tint and of a range segment (§S8.1). Null or absent: markers.types[type].color.",
+      "anyOf": [
+        {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Color"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "thumbnail": {
+      "description": "Preview image shown in the tooltip; null or absent: the ThumbnailManager tile at time (§S8.3).",
+      "anyOf": [
+        {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/AssetUrl"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "Extension point: issuer data passed unchanged to marker events and UI slots, e.g. {\"team\": \"ARG\", \"score\": \"1-0\"} (§S8.1). Not interpreted by the player.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
+    },
+    "seekOffsetSec": {
+      "description": "Seconds added to time when the marker is activated, so a click lands before the moment (§S8.3). Absent: markers.seekOffsetSec.",
+      "type": "number",
+      "x-unit": "s"
+    },
+    "spoiler": {
+      "description": "Hidden, with its label replaced, in spoiler-free mode (§S8.3).",
+      "type": "boolean",
+      "default": false
+    },
+    "priority": {
+      "description": "Rank inside a cluster: the highest-priority marker's icon represents the cluster (§S8.3).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 0
+    },
+    "clickable": {
+      "description": "Whether click/OK seeks to time + seekOffsetSec with seek method marker (§S8.3).",
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "id",
+    "type"
+  ],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "properties": {
+        "time": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "time"
+      ]
+    },
+    {
+      "properties": {
+        "utc": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "utc"
+      ]
+    }
+  ],
+  "$defs": {
+    "MarkerIcon": {
+      "title": "MarkerIcon",
+      "description": "Marker icon reference (§S8.1): builtin:<name> from the built-in set football, cricket, basketball, tennis, hockey, goal-net, card-yellow, card-red, trophy, star, flag, clock, chapter, ad, info, warning, live, replay, highlight; or an image URL with the schemes of AssetUrl (https, http, bundle, data:image, blob; SVG sanitised per §S14.3, PNG, WebP).",
+      "type": "string",
+      "pattern": "^(builtin:(football|cricket|basketball|tennis|hockey|goal-net|card-yellow|card-red|trophy|star|flag|clock|chapter|ad|info|warning|live|replay|highlight)$|https://|http://|bundle://|data:image/|blob:)",
+      "x-macros": true
+    }
+  }
+}

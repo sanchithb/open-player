@@ -1,0 +1,1 @@
+{ "platform": "web", "engines": { "scripted": { "profiles": { "in-trai-sch3": { "required": ["scriptedEngine"] } } } } }

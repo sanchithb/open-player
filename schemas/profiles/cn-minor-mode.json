@@ -1,0 +1,54 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "cn-minor-mode",
+  "version": "2026.1",
+  "title": "China — CAC minor-mode guidelines (2024)",
+  "binds": ["publisher", "app"],
+  "platforms": ["android", "androidtv", "harmony", "ios", "ipados", "web"],
+  "preset": { "privacy": { "kidsMode": true }, "parental": { "enabled": true } },
+  "locks": ["/privacy/kidsMode", "/parental/enabled"],
+  "guards": [
+    {
+      "id": "kids-mode",
+      "target": "config",
+      "message": "Minor mode applies kids-mode data rules (§S17.4)",
+      "rule": { "eq": [{ "ptr": "/privacy/kidsMode" }, true] }
+    },
+    {
+      "id": "parental-control",
+      "target": "config",
+      "message": "Parental verification is required to leave minor mode and to play content above the age tier",
+      "rule": { "eq": [{ "ptr": "/parental/enabled" }, true] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/cn-minor-mode/*"],
+  "evidence": ["config-dump", "conformance-report"],
+  "notes": [
+    "Activate this profile in the configuration used for devices or accounts in minor mode (for example a dedicated remote configuration); compliance.profiles cannot change at runtime.",
+    "Device-level daily time limits, age tiers (parental.maxAllowedRating set by the host per tier), the PIN to exit minor mode and catalogue filtering are host features; configuration has no key for them.",
+    "How minors' rules apply to telemetry is re-checked in G4.1."
+  ]
+}

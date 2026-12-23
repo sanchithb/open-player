@@ -1,0 +1,15 @@
+{
+  "id": "rc-tos-2012",
+  "kind": "rating-card",
+  "scope": "content",
+  "timing": { "start": "event:content-start", "durationMs": 10000 },
+  "content": {
+    "text": "U/A 13+ · Violence, Language",
+    "lang": "en",
+    "image": { "url": "bundle://ratings/in-itr-2021/UA13.png", "height": "9%" }
+  },
+  "style": { "font": { "size": "2.6%", "weight": 600 }, "color": "#FFFFFF", "background": { "color": "#000000", "opacity": 0.5, "padding": "0.5%", "radius": 6 } },
+  "layout": { "anchor": "video", "mode": "preset", "preset": "top-left", "avoid": [] },
+  "behavior": { "layer": "rating", "priority": 50 },
+  "compliance": { "profile": "in-it-rules-2021", "proof": true }
+}

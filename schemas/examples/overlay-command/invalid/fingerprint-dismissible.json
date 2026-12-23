@@ -1,0 +1,1 @@
+{ "id": "fp-bad-1", "kind": "fingerprint", "content": { "text": "${device.idShort}" }, "behavior": { "dismissible": true } }

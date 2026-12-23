@@ -1,0 +1,75 @@
+# Specification site (G0.3): checks that the committed spec/ matches Part III of plan.md, then builds
+# the Docusaurus site in docs/ with broken links, anchors and Markdown links treated as errors.
+# Actions are pinned by full commit SHA; the comment gives the release tag (same pins as schemas.yml).
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plan.md"
+      - "spec/**"
+      - "docs/**"
+      - "rfcs/**"
+      - "tools/spec-tools/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "plan.md"
+      - "spec/**"
+      - "docs/**"
+      - "rfcs/**"
+      - "tools/spec-tools/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    name: spec freshness and site build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm version comes from "packageManager" in package.json (pnpm@9.15.4).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Spec generator unit tests
+        run: pnpm --filter @openplayer/spec-tools test
+
+      - name: Regenerate spec/ from plan.md
+        run: node tools/spec-tools/extract-spec.mjs
+
+      - name: Committed spec/ is up to date
+        run: |
+          if ! git diff --exit-code -- spec/ || [ -n "$(git status --porcelain --untracked-files=all -- spec/)" ]; then
+            git status --short -- spec/
+            echo "::error::spec/ does not match plan.md. Run 'node tools/spec-tools/extract-spec.mjs' (or 'task docs:spec:extract') and commit the result."
+            exit 1
+          fi
+
+      # The build script runs the extraction again (a no-op here) and then 'docusaurus build'.
+      - name: Build the site
+        run: pnpm --filter @openplayer/docs-site build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: docs/build
+          if-no-files-found: error
+          retention-days: 14

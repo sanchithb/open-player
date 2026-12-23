@@ -1,0 +1,5 @@
+{ "v": 1, "id": "cmd-01JFQATHV9W1X3Y5Z7A9B1C3D5", "seq": 3102, "issuer": "live-markers.example.com", "type": "markers.remove",
+  "issuedAt": "2026-12-18T14:47:00.000Z", "expiresAt": "2026-12-18T14:52:00.000Z",
+  "target": { "all": true },
+  "payload": { "channelId": "ch-101", "ids": ["goal-1"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..aTOqtFrGl3wfLhKGHbGqkSJXIpLIFKfGyWVRBdK8zzUwsSJAA956CEzSzO4II0q6xUt1ZnaCwcvmg3aSMa9jDQ" }

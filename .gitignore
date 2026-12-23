@@ -1,0 +1,41 @@
+# OS and editors
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Node / TypeScript
+node_modules/
+.pnpm-store/
+.turbo/
+dist/
+coverage/
+*.tsbuildinfo
+.docusaurus/
+
+# Build output of every ecosystem (never commit generated files under a build/ folder;
+# committed generated sources live in folders named generated/ or Generated/)
+build/
+.gradle/
+local.properties
+*.class
+.build/
+.swiftpm/
+xcuserdata/
+DerivedData/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+/tools/op-cli/bin/
+
+# Test output
+test-results/
+playwright-report/
+conformance/reports/
+
+# Local secrets (never commit). Test-only keys under conformance/fixtures/keys/ are allowed.
+.env
+.env.*
+!.env.example

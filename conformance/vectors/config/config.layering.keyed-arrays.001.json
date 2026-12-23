@@ -1,0 +1,73 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.layering.keyed-arrays.001",
+  "title": "Keyed arrays merge by id and {id, $delete: true} removes an entry; other arrays replace",
+  "spec": ["S4.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["stateCapture"],
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": {
+    "$ref": "configs/base.json",
+    "analytics": {
+      "sinks": [
+        {
+          "id": "main",
+          "type": "http",
+          "purpose": "analytics",
+          "url": "https://collector.example.com/v1/events",
+          "events": ["*"]
+        }
+      ]
+    },
+    "playback": { "preferredAudioLanguages": ["hi", "en"] }
+  },
+  "configOverrides": {
+    "analytics": {
+      "sinks": [
+        { "id": "compliance", "$delete": true },
+        { "id": "main", "url": "https://collector-eu.example.com/v1/events" },
+        {
+          "id": "diag",
+          "type": "http",
+          "purpose": "diagnostics",
+          "url": "https://logs.example.com/v1/events",
+          "events": ["error"]
+        },
+        { "id": "ghost", "$delete": true }
+      ]
+    },
+    "playback": { "preferredAudioLanguages": ["ta"] }
+  },
+  "steps": [{ "call": "config.get", "saveAs": "cfg" }],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/cfg/value/analytics/sinks",
+        "match": [
+          {
+            "id": "main",
+            "type": "http",
+            "purpose": "analytics",
+            "url": "https://collector-eu.example.com/v1/events",
+            "events": ["*"]
+          },
+          {
+            "id": "diag",
+            "type": "http",
+            "purpose": "diagnostics",
+            "url": "https://logs.example.com/v1/events",
+            "events": ["error"]
+          }
+        ]
+      },
+      { "pointer": "/cfg/value/playback/preferredAudioLanguages", "match": ["ta"] }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "analytics.sinks is keyed (§S4.2): base.json contributes compliance, the main document adds main; configOverrides deletes compliance, deep-merges a new url into main (keeping its position and other members), appends diag and ignores the deletion of the unknown ghost. No $delete member appears in the result.",
+    "playback.preferredAudioLanguages is an ordinary array: the higher layer replaces it."
+  ]
+}

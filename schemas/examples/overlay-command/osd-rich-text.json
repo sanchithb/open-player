@@ -1,0 +1,18 @@
+{
+  "id": "osd-new-channel",
+  "kind": "osd",
+  "scope": "global",
+  "target": { "all": true },
+  "timing": { "start": "now", "durationMs": 12000, "window": { "from": "19:00", "to": "01:00", "tz": "Asia/Kolkata" } },
+  "content": {
+    "text": "NEW: Example Sports HD on channel 120",
+    "lang": "en",
+    "spans": [
+      { "text": "NEW: ", "color": "#FFC107", "weight": 800 },
+      { "text": "Example Sports HD", "weight": 700 },
+      { "text": " on channel 120", "italic": true }
+    ]
+  },
+  "layout": { "mode": "grid", "grid": { "cols": 3, "rows": 3 }, "avoid": ["captions", "controls", "overlays"] },
+  "behavior": { "dismissible": true }
+}

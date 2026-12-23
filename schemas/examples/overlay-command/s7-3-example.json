@@ -1,0 +1,68 @@
+{
+  "id": "fp-ch101-20261218-1000",
+  "kind": "fingerprint",
+  "scope": "content",
+  "visibility": "overt",
+  "target": {
+    "all": false, "devices": [], "users": [], "subscribers": [], "households": [],
+    "groups": ["lco:LCO-4411"], "channels": ["ch-101"], "contents": [], "regions": ["IN-KA"],
+    "platforms": [], "percent": 100
+  },
+  "timing": {
+    "start": "now",
+    "durationMs": 10000,
+    "repeat": { "count": 6, "intervalMs": 600000, "jitterMs": 60000 },
+    "window": { "from": "18:00", "to": "23:30", "tz": "Asia/Kolkata", "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+    "notBefore": null, "expiresAt": "2026-12-19T00:00:00Z",
+    "reshowOnSeek": false
+  },
+  "content": {
+    "text": "${subscriber.id} ${device.idShort}",
+    "lang": "en", "dir": "auto",
+    "spans": null,
+    "image":  null,
+    "sprite": null,
+    "qr": null,
+    "ackLabel": null,
+    "covertPoints": null
+  },
+  "style": {
+    "font": { "family": "system-ui", "size": "3.2%", "weight": 700, "italic": false, "letterSpacing": 0 },
+    "color": "#FFFFFF", "opacity": 0.9,
+    "background": { "color": "#000000", "opacity": 0.4, "padding": "0.4%", "radius": 6, "fullWidth": false },
+    "outline": { "color": "#000000", "width": 2 },
+    "shadow": { "color": "#000000", "blur": 4, "dx": 2, "dy": 2 },
+    "blink": null,
+    "colorCycle": null,
+    "rotationDeg": 0
+  },
+  "layout": {
+    "anchor": "video",
+    "mode": "random",
+    "position": { "x": "50%", "y": "85%" },
+    "align": "center", "valign": "middle",
+    "preset": null,
+    "hopIntervalMs": 0,
+    "grid": null,
+    "safeArea": "graphics",
+    "region": null,
+    "avoid": ["captions", "controls"],
+    "maxWidth": "80%"
+  },
+  "motion": {
+    "type": "none",
+    "direction": "rtl",
+    "speedPxPerSec": 120, "loops": 3, "gapPx": 96, "fadeMs": 250
+  },
+  "behavior": {
+    "layer": "fingerprint",
+    "priority": 90, "preempt": false,
+    "dismissible": false, "requireAck": false, "modal": "player",
+    "persistAcrossContent": false, "persistAcrossUi": true,
+    "showDuringAds": true, "showInPip": true,
+    "pausePlayback": false, "muteAudio": false
+  },
+  "compliance": { "profile": "in-trai-sch3", "proof": true, "tamperAction": "pause" },
+  "meta": { "issuer": "sms.example.com", "campaignId": "fp-weekly" },
+  "sig": "eyJhbGciOiJFUzI1NiIsImtpZCI6Im92bC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..nha3z4caP9ynARE0GajItC1NDIaKSHwYUUJbU2Yb-Q0EFDihwLDrhswM9-1pGIYgVtjrRtMHffz-EQ1TmFb4tg"
+}

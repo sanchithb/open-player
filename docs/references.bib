@@ -1,0 +1,259 @@
+% OpenPlayer bibliography (plan.md Part VII, R1 "Fifteen research results that shape the design").
+% DOIs are given only where they were verified; entries marked "to verify" need a check against the publisher.
+
+% R1 #1 — BOLA and DYNAMIC
+@inproceedings{spiteri2016bola,
+  author    = {Spiteri, Kevin and Urgaonkar, Rahul and Sitaraman, Ramesh K.},
+  title     = {{BOLA}: Near-Optimal Bitrate Adaptation for Online Videos},
+  booktitle = {IEEE INFOCOM 2016},
+  year      = {2016},
+  doi       = {10.1109/INFOCOM.2016.7524428}
+}
+@inproceedings{spiteri2018theory,
+  author    = {Spiteri, Kevin and Sitaraman, Ramesh K. and Sparacio, Daniel},
+  title     = {From Theory to Practice: Improving Bitrate Adaptation in the {DASH} Reference Player},
+  booktitle = {Proceedings of the 9th ACM Multimedia Systems Conference (MMSys)},
+  year      = {2018},
+  doi       = {10.1145/3204949.3204953},
+  note      = {Also introduces the Sabre simulator (BSD-2), basis of @openplayer/abr-sim}
+}
+% R1 #2 — BBA
+@inproceedings{huang2014bba,
+  author    = {Huang, Te-Yuan and Johari, Ramesh and McKeown, Nick and Trunnell, Matthew and Watson, Mark},
+  title     = {A Buffer-Based Approach to Rate Adaptation: Evidence from a Large Video Streaming Service},
+  booktitle = {Proceedings of ACM SIGCOMM 2014},
+  year      = {2014},
+  doi       = {10.1145/2619239.2626296}
+}
+% R1 #3 — MPC
+@inproceedings{yin2015mpc,
+  author    = {Yin, Xiaoqi and Jindal, Abhishek and Sekar, Vyas and Sinopoli, Bruno},
+  title     = {A Control-Theoretic Approach for Dynamic Adaptive Video Streaming over {HTTP}},
+  booktitle = {Proceedings of ACM SIGCOMM 2015},
+  year      = {2015},
+  doi       = {10.1145/2785956.2787486}
+}
+% R1 #4 — Puffer / Fugu
+@inproceedings{yan2020puffer,
+  author    = {Yan, Francis Y. and Ayers, Hudson and Zhu, Chenzhi and Fouladi, Sadjad and Hong, James and Zhang, Keyi and Levis, Philip and Winstein, Keith},
+  title     = {Learning in situ: a randomized experiment in video streaming},
+  booktitle = {17th USENIX Symposium on Networked Systems Design and Implementation (NSDI 20)},
+  year      = {2020}
+}
+% R1 #5 — SODA
+@inproceedings{chen2024soda,
+  author    = {Chen, Tianyu and Lin, Yiheng and Christianson, Nicolas and Akhtar, Zahaib and Dharmaji, Sharath and Hajiesmaili, Mohammad and Wierman, Adam and Sitaraman, Ramesh K.},
+  title     = {{SODA}: An Adaptive Bitrate Controller for Consistent High-Quality Video Streaming},
+  booktitle = {Proceedings of ACM SIGCOMM 2024},
+  year      = {2024},
+  note      = {DOI to verify}
+}
+% R1 #6 — LoL+ and L2A-LL
+@article{bentaleb2022lolplus,
+  author    = {Bentaleb, Abdelhak and Akcay, Mehmet N. and Lim, May and Begen, Ali C. and Zimmermann, Roger},
+  title     = {Catching the Moment with {LoL+} in Twitch-Like Low-Latency Live Streaming Platforms},
+  journal   = {IEEE Transactions on Multimedia},
+  year      = {2022},
+  note      = {DOI to verify}
+}
+@inproceedings{karagkioules2020l2a,
+  author    = {Karagkioules, Theo and Mekuria, Rufael and Griffioen, Dirk and Wagenaar, Arjen},
+  title     = {Online Learning for Low-Latency Adaptive Streaming},
+  booktitle = {Proceedings of the 11th ACM Multimedia Systems Conference (MMSys)},
+  year      = {2020},
+  note      = {DOI to verify}
+}
+% R1 #7 — CausalSim
+@inproceedings{alomar2023causalsim,
+  author    = {Alomar, Abdullah and Hamadanian, Pouya and Nasr-Esfahany, Arash and Agarwal, Anish and Alizadeh, Mohammad and Shah, Devavrat},
+  title     = {{CausalSim}: A Causal Framework for Unbiased Trace-Driven Simulation},
+  booktitle = {20th USENIX Symposium on Networked Systems Design and Implementation (NSDI 23)},
+  year      = {2023}
+}
+% R1 #8 — startup delay and abandonment
+@inproceedings{krishnan2012quality,
+  author    = {Krishnan, S. Shunmuga and Sitaraman, Ramesh K.},
+  title     = {Video Stream Quality Impacts Viewer Behavior: Inferring Causality Using Quasi-Experimental Designs},
+  booktitle = {Proceedings of the 2012 ACM Internet Measurement Conference (IMC)},
+  year      = {2012},
+  doi       = {10.1145/2398776.2398799}
+}
+% R1 #9 — engagement
+@inproceedings{dobrian2011engagement,
+  author    = {Dobrian, Florin and Sekar, Vyas and Awan, Asad and Stoica, Ion and Joseph, Dilip and Ganjam, Aditya and Zhan, Jibin and Zhang, Hui},
+  title     = {Understanding the Impact of Video Quality on User Engagement},
+  booktitle = {Proceedings of ACM SIGCOMM 2011},
+  year      = {2011},
+  doi       = {10.1145/2018436.2018478}
+}
+% R1 #10 — ITU-T P.1203 / P.1204
+@inproceedings{raake2017p1203,
+  author    = {Raake, Alexander and Garcia, Marie-Neige and Robitza, Werner and List, Peter and G{\"o}ring, Steve and Feiten, Bernhard},
+  title     = {A bitstream-based, scalable video-quality model for {HTTP} adaptive streaming: {ITU-T} {P.1203.1}},
+  booktitle = {Ninth International Conference on Quality of Multimedia Experience (QoMEX)},
+  year      = {2017},
+  doi       = {10.1109/QoMEX.2017.7965631}
+}
+@article{raake2020p1204,
+  author    = {Raake, Alexander and others},
+  title     = {Multi-Model Standard for Bitstream-, Pixel-Based and Hybrid Video Quality Assessment of {UHD/4K}: {ITU-T} {P.1204}},
+  journal   = {IEEE Access},
+  year      = {2020},
+  note      = {Author list and DOI to verify}
+}
+% R1 #11 — video ads
+@inproceedings{krishnan2013ads,
+  author    = {Krishnan, S. Shunmuga and Sitaraman, Ramesh K.},
+  title     = {Understanding the Effectiveness of Video Ads: A Measurement Study},
+  booktitle = {Proceedings of the 2013 ACM Internet Measurement Conference (IMC)},
+  year      = {2013},
+  doi       = {10.1145/2504730.2504748}
+}
+% R1 #12 — collusion-secure codes and forensic watermarking
+@article{tardos2008fingerprint,
+  author    = {Tardos, G{\'a}bor},
+  title     = {Optimal Probabilistic Fingerprint Codes},
+  journal   = {Journal of the ACM},
+  volume    = {55},
+  number    = {2},
+  year      = {2008},
+  doi       = {10.1145/1346330.1346335}
+}
+@article{boneh1998collusion,
+  author    = {Boneh, Dan and Shaw, James},
+  title     = {Collusion-Secure Fingerprinting for Digital Data},
+  journal   = {IEEE Transactions on Information Theory},
+  volume    = {44},
+  number    = {5},
+  year      = {1998},
+  doi       = {10.1109/18.705568}
+}
+@article{fiat2001dynamic,
+  author    = {Fiat, Amos and Tassa, Tamir},
+  title     = {Dynamic Traitor Tracing},
+  journal   = {Journal of Cryptology},
+  year      = {2001},
+  note      = {First presented at CRYPTO '99; volume and DOI to verify}
+}
+@techreport{etsi104002,
+  institution = {ETSI},
+  title       = {{ETSI TS 104 002}: forensic {A/B} watermarking (DASH-IF interoperable watermarking integration)},
+  type        = {Technical Specification},
+  number      = {TS 104 002},
+  note        = {Exact title and version to verify}
+}
+% R1 #13 — subset difference
+@inproceedings{naor2001revocation,
+  author    = {Naor, Dalit and Naor, Moni and Lotspiech, Jeff},
+  title     = {Revocation and Tracing Schemes for Stateless Receivers},
+  booktitle = {Advances in Cryptology — CRYPTO 2001},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {2139},
+  year      = {2001},
+  doi       = {10.1007/3-540-44647-8_3}
+}
+% R1 #14 — Widevine security
+@inproceedings{patat2022wideleak,
+  author    = {Patat, Gwendal and Sabt, Mohamed and Fouque, Pierre-Alain},
+  title     = {{WideLeak}: How Over-the-Top Platforms Fail in Android},
+  booktitle = {52nd Annual IEEE/IFIP International Conference on Dependable Systems and Networks (DSN)},
+  year      = {2022},
+  note      = {DOI to verify}
+}
+% R1 #15 — privacy-preserving telemetry
+@inproceedings{erlingsson2014rappor,
+  author    = {Erlingsson, {\'U}lfar and Pihur, Vasyl and Korolova, Aleksandra},
+  title     = {{RAPPOR}: Randomized Aggregatable Privacy-Preserving Ordinal Response},
+  booktitle = {Proceedings of the 2014 ACM SIGSAC Conference on Computer and Communications Security (CCS)},
+  year      = {2014},
+  doi       = {10.1145/2660267.2660348}
+}
+@inproceedings{ding2017telemetry,
+  author    = {Ding, Bolin and Kulkarni, Janardhan and Yekhanin, Sergey},
+  title     = {Collecting Telemetry Data Privately},
+  booktitle = {Advances in Neural Information Processing Systems 30 (NeurIPS 2017)},
+  year      = {2017}
+}
+@inproceedings{corrigangibbs2017prio,
+  author    = {Corrigan-Gibbs, Henry and Boneh, Dan},
+  title     = {Prio: Private, Robust, and Scalable Computation of Aggregate Statistics},
+  booktitle = {14th USENIX Symposium on Networked Systems Design and Implementation (NSDI 17)},
+  year      = {2017}
+}
+
+% Runners-up
+@inproceedings{mao2017pensieve,
+  author    = {Mao, Hongzi and Netravali, Ravi and Alizadeh, Mohammad},
+  title     = {Neural Adaptive Video Streaming with Pensieve},
+  booktitle = {Proceedings of ACM SIGCOMM 2017},
+  year      = {2017}
+}
+@inproceedings{akhtar2018oboe,
+  author    = {Akhtar, Zahaib and others},
+  title     = {Oboe: Auto-tuning Video {ABR} Algorithms to Network Conditions},
+  booktitle = {Proceedings of ACM SIGCOMM 2018},
+  year      = {2018}
+}
+@inproceedings{spang2023sammy,
+  author    = {Spang, Bruce and others},
+  title     = {Sammy: Smoothing Video Traffic to be a Friendly Internet Neighbor},
+  booktitle = {Proceedings of ACM SIGCOMM 2023},
+  year      = {2023}
+}
+@inproceedings{bentaleb2021cmcd,
+  author    = {Bentaleb, Abdelhak and Lim, May and Akcay, Mehmet N. and Begen, Ali C. and Zimmermann, Roger},
+  title     = {Common Media Client Data ({CMCD}): Initial Findings},
+  booktitle = {Proceedings of the 31st ACM Workshop on Network and Operating Systems Support for Digital Audio and Video (NOSSDAV)},
+  year      = {2021}
+}
+@inproceedings{dekel2017watermarks,
+  author    = {Dekel, Tali and Rubinstein, Michael and Liu, Ce and Freeman, William T.},
+  title     = {On the Effectiveness of Visible Watermarks},
+  booktitle = {IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2017}
+}
+@article{celik2004prewarping,
+  author    = {Celik, Mehmet U. and Sharma, Gaurav and Tekalp, A. Murat},
+  title     = {Collusion-Resilient Fingerprinting by Random Pre-Warping},
+  journal   = {IEEE Signal Processing Letters},
+  year      = {2004},
+  note      = {Volume and DOI to verify}
+}
+@inproceedings{turkkan2022greenabr,
+  author    = {Turkkan, Bekir Oguzhan and others},
+  title     = {{GreenABR}: Energy-Aware Adaptive Bitrate Streaming with Deep Reinforcement Learning},
+  booktitle = {Proceedings of the 13th ACM Multimedia Systems Conference (MMSys)},
+  year      = {2022}
+}
+
+% Datasets and tools
+@inproceedings{riiser2013commute,
+  author    = {Riiser, Haakon and Vigmostad, Paul and Griwodz, Carsten and Halvorsen, P{\aa}l},
+  title     = {Commute Path Bandwidth Traces from {3G} Networks: Analysis and Applications},
+  booktitle = {Proceedings of the 4th ACM Multimedia Systems Conference (MMSys)},
+  year      = {2013}
+}
+@article{vanderhooft2016lte,
+  author    = {van der Hooft, Jeroen and others},
+  title     = {{HTTP/2}-Based Adaptive Streaming of {HEVC} Video Over {4G/LTE} Networks},
+  journal   = {IEEE Communications Letters},
+  year      = {2016}
+}
+@inproceedings{narayanan2020lumos5g,
+  author    = {Narayanan, Arvind and others},
+  title     = {{Lumos5G}: Mapping and Predicting Commercial {mmWave} {5G} Throughput},
+  booktitle = {Proceedings of the 2020 ACM Internet Measurement Conference (IMC)},
+  year      = {2020}
+}
+@inproceedings{raca2020beyond,
+  author    = {Raca, Darijo and Leahy, Dylan and Sreenan, Cormac J. and Quinlan, Jason J.},
+  title     = {Beyond Throughput, The Next Generation: A {5G} Dataset with Channel and Context Metrics},
+  booktitle = {Proceedings of the 11th ACM Multimedia Systems Conference (MMSys)},
+  year      = {2020}
+}
+@inproceedings{netravali2015mahimahi,
+  author    = {Netravali, Ravi and Sivaraman, Anirudh and Das, Somak and Goyal, Ameesh and Winstein, Keith and Mickens, James and Balakrishnan, Hari},
+  title     = {Mahimahi: Accurate Record-and-Replay for {HTTP}},
+  booktitle = {2015 USENIX Annual Technical Conference (USENIX ATC 15)},
+  year      = {2015}
+}

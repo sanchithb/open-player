@@ -1,0 +1,45 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.calls-in-idle-9010.001",
+  "title": "Rule 13: play() and seek() before a source reject with 9010; unload() resolves; pause() is a no-op",
+  "spec": ["S3", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "play", "saveAs": "p", "expectError": 9010 },
+    { "call": "seek", "args": [10], "saveAs": "s", "expectError": 9010 },
+    { "call": "unload", "saveAs": "u" },
+    { "call": "pause", "saveAs": "pa" }
+  ],
+  "expect": {
+    "events": { "mode": "exact", "types": ["statechange", "play", "pause", "seeking", "unloaded"], "items": [] },
+    "results": [
+      {
+        "pointer": "/p/error",
+        "match": {
+          "code": 9010,
+          "name": "INVALID_STATE",
+          "severity": "warning",
+          "retryable": false,
+          "attempts": 0,
+          "sessionId": null
+        }
+      },
+      { "pointer": "/s/error/code", "match": 9010 },
+      { "pointer": "/u/status", "match": "fulfilled" },
+      { "pointer": "/pa/status", "match": "fulfilled" }
+    ],
+    "state": { "state": "idle", "generation": 0, "isStarting": false },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 13: play(), seek() and the track setters in idle, stopped or error reject with 9010 INVALID_STATE; rule 11: unload() in idle resolves immediately; pause() is not listed and does nothing.",
+    "schemas/errors/error-object.schema.json: sessionId is null without an analytics session, attempts 0 for 9010."
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openplayer.dev/schemas/icon-manifest/v1.json",
+  "set": "default",
+  "license": "Apache-2.0",
+  "icons": {
+    "icon.play": { "file": "icon-play.svg", "description": "Play.", "multicolor": false, "rtlMirror": false, "sha256": "9f1c0b6c3e1d4a7b8c2e5f60718293a4b5c6d7e8f9012345678901234567890a" }
+  }
+}

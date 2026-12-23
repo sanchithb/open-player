@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openplayer.dev/schemas/platform-error-mappings/v1.json",
+  "specVersion": "1.0",
+  "sources": [
+    { "id": "media3", "title": "Media3 PlaybackException.errorCode", "namespaces": ["media3"], "codeFormat": "PlaybackException.errorCode as a decimal integer, e.g. media3:2004.", "platforms": ["android", "androidtv", "fireos"], "fallbackCode": 3003, "spec": ["S13.2"] }
+  ],
+  "common": [],
+  "rows": [
+    {
+      "id": "media3-drm-license-rejected",
+      "source": "media3",
+      "platformCode": "media3:6004",
+      "platformName": "DRM_LICENSE_ACQUISITION_FAILED",
+      "conditions": { "requestType": ["drm"] },
+      "code": 4004,
+      "normative": true,
+      "spec": ["S13.2"],
+      "notes": "§S13.2: 4003 or 4004 by HTTP status; a 4xx answer is a rejection."
+    }
+  ]
+}

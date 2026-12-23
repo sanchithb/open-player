@@ -1,0 +1,56 @@
+# Schemas changelog
+
+## 1.0.0-alpha.1 (G0, unreleased)
+
+First set of JSON Schemas for the OpenPlayer specification 1.0 draft (plan.md Part III, Draft 1.1, including the G0 clarifications of Appendix C). Every schema has valid and invalid examples under `examples/`, and typed code is generated from them for TypeScript, Kotlin, Swift and C++ (`tools/schema-tools`).
+
+44 schemas:
+
+| File | Name (`$id` …/<name>/v1.json) | Root type |
+|---|---|---|
+| `analytics/analytics-batch.schema.json` | `analytics-batch` | `AnalyticsBatch` |
+| `analytics/analytics-event-catalogue.schema.json` | `analytics-event-catalogue` | `AnalyticsEventCatalogue` |
+| `analytics/analytics-event.schema.json` | `analytics-event` | `AnalyticsExpandedEvent` |
+| `api/host-context.schema.json` | `host-context` | `HostContext` |
+| `api/source.schema.json` | `source` | `Source` |
+| `commands/command-ack-batch.schema.json` | `command-ack-batch` | `CommandAckBatch` |
+| `commands/command-envelope.schema.json` | `command-envelope` | `CommandEnvelope` |
+| `commands/command-payloads.schema.json` | `command-payloads` | `CommandPayloads` |
+| `commands/command-poll-response.schema.json` | `command-poll-response` | `CommandPollResponse` |
+| `commands/command-ws-message.schema.json` | `command-ws-message` | `CommandWsMessage` |
+| `common.schema.json` | `common` | `OpenPlayerCommon` |
+| `compat/compat-entry.schema.json` | `compat-entry` | `CompatEntry` |
+| `config.schema.json` | `config` | `Config` |
+| `conformance/capability-matrix.schema.json` | `capability-matrix` | `CapabilityMatrix` |
+| `conformance/conformance-vector.schema.json` | `conformance-vector` | `ConformanceVector` |
+| `conformance/harness-protocol.schema.json` | `harness-protocol` | `HarnessProtocol` |
+| `conformance/streams-catalogue.schema.json` | `streams-catalogue` | `StreamsCatalogue` |
+| `diagnostics/crash-report.schema.json` | `crash-report` | `CrashReport` |
+| `diagnostics/diagnostics-bundle-response.schema.json` | `diagnostics-bundle-response` | `DiagnosticsBundleResponse` |
+| `diagnostics/diagnostics-bundle.schema.json` | `diagnostics-bundle` | `DiagnosticsBundle` |
+| `diagnostics/log-batch.schema.json` | `log-batch` | `LogBatch` |
+| `diagnostics/log-record.schema.json` | `log-record` | `LogRecord` |
+| `drm/drm-heartbeat-request.schema.json` | `drm-heartbeat-request` | `DrmHeartbeatRequest` |
+| `drm/drm-heartbeat-response.schema.json` | `drm-heartbeat-response` | `DrmHeartbeatResponse` |
+| `drm/drm-key-systems.schema.json` | `drm-key-systems` | `DrmKeySystems` |
+| `drm/license-response-extension.schema.json` | `license-response-extension` | `LicenseResponseExtension` |
+| `errors/error-catalogue.schema.json` | `error-catalogue` | `ErrorCatalogue` |
+| `errors/error-messages.schema.json` | `error-messages` | `ErrorMessages` |
+| `errors/error-object.schema.json` | `error-object` | `OpenPlayerErrorObject` |
+| `errors/platform-error-mappings.schema.json` | `platform-error-mappings` | `PlatformErrorMappings` |
+| `icons/icon-manifest.schema.json` | `icon-manifest` | `IconManifest` |
+| `overlay/overlay-command.schema.json` | `overlay-command` | `OverlayCommand` |
+| `profiles/compliance-profile.schema.json` | `compliance-profile` | `ComplianceProfile` |
+| `security/keyset.schema.json` | `keyset` | `Keyset` |
+| `services/channel-lineup.schema.json` | `channel-lineup` | `ChannelLineup` |
+| `services/clock-response.schema.json` | `clock-response` | `ClockResponse` |
+| `services/epg.schema.json` | `epg` | `EpgDocument` |
+| `services/parental-pin-verify-request.schema.json` | `parental-pin-verify-request` | `ParentalPinVerifyRequest` |
+| `services/parental-pin-verify-response.schema.json` | `parental-pin-verify-response` | `ParentalPinVerifyResponse` |
+| `services/resume-state.schema.json` | `resume-state` | `ResumeState` |
+| `timeline/heatmap.schema.json` | `heatmap` | `Heatmap` |
+| `timeline/marker-sidecar.schema.json` | `marker-sidecar` | `MarkerSidecar` |
+| `timeline/marker.schema.json` | `marker` | `Marker` |
+| `timeline/thumbnail-map.schema.json` | `thumbnail-map` | `ThumbnailMap` |
+
+Data files: 27 compliance profiles (`profiles/`), the DRM key-system registry (`drm/keysystems.json`), the error catalogue, English messages and platform mappings (`errors/`), the analytics event catalogue (`analytics/event-catalogue.json`), the icon manifest (`icons/icons.json`) and the design tokens (`tokens/openplayer.tokens.json`).

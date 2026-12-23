@@ -1,0 +1,67 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.mapping.common-rules.001",
+  "title": "Rules common to every source (§S13.3 1008 and 2009) and the fallback code, checked through the Roku and HarmonyOS sources",
+  "spec": ["S13.3", "S13.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["errorMapping:roku", "errorMapping:harmony"],
+  "steps": [
+    { "mapError": { "source": "roku", "platformCode": "roku:http", "httpStatus": 451 }, "saveAs": "m1" },
+    {
+      "mapError": { "source": "roku", "platformCode": "roku:drm", "httpStatus": 403, "context": { "reasonHeader": "geo" } },
+      "saveAs": "m2"
+    },
+    {
+      "mapError": {
+        "source": "harmony",
+        "platformCode": "ohos:5400106",
+        "httpStatus": 410,
+        "context": { "requestType": "manifest" }
+      },
+      "saveAs": "m3"
+    },
+    { "mapError": { "source": "harmony", "platformCode": "ohos:5400106" }, "saveAs": "m4" }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/m1/value/error",
+        "match": { "code": 1008, "name": "GEO_BLOCKED", "severity": "fatal", "platformCode": "roku:http", "httpStatus": 451 }
+      },
+      { "pointer": "/m1/value/via", "match": "common" },
+      { "pointer": "/m1/value/rule", "match": "http-451-geo" },
+      {
+        "pointer": "/m2/value/error",
+        "match": { "code": 1008, "name": "GEO_BLOCKED", "severity": "fatal", "platformCode": "roku:drm", "httpStatus": 403 }
+      },
+      { "pointer": "/m2/value/via", "match": "common" },
+      { "pointer": "/m2/value/rule", "match": "http-403-geo" },
+      {
+        "pointer": "/m3/value/error",
+        "match": {
+          "code": 2009,
+          "name": "SOURCE_NOT_FOUND",
+          "severity": "fatal",
+          "platformCode": "ohos:5400106",
+          "httpStatus": 410
+        }
+      },
+      { "pointer": "/m3/value/via", "match": "common" },
+      { "pointer": "/m3/value/rule", "match": "manifest-not-found" },
+      {
+        "pointer": "/m4/value/error",
+        "match": { "code": 3003, "name": "MEDIA_PIPELINE_ERROR", "severity": "recoverable", "platformCode": "ohos:5400106" }
+      },
+      { "pointer": "/m4/value/via", "match": "fallback" },
+      { "pointer": "/m4/value/rule", "match": null }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.3: 1008 GEO_BLOCKED when HTTP 451, or 403 with X-OpenPlayer-Reason: geo; 2009 SOURCE_NOT_FOUND for a manifest 404/410. These rules apply to every source before its rows.",
+    "HarmonyOS has no rows yet (the table belongs to HARMONY-1), so any other code takes the source's fallbackCode 3003 (README step 3).",
+    "Evaluation (schemas/errors/README.md): common rules first, then the source's rows in order, then the source's fallbackCode; an input that is not supplied never satisfies a condition. Severity is the catalogue severity, escalated to fatal for 1002–1004 when requestType is manifest."
+  ]
+}

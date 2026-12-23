@@ -1,0 +1,127 @@
+{
+  "overlay.show": {
+    "id": "osd-1",
+    "kind": "osd",
+    "content": {
+      "text": "Welcome to Example TV"
+    }
+  },
+  "overlay.update": {
+    "id": "osd-1",
+    "patch": {
+      "style": {
+        "color": "#FFEB3B"
+      }
+    }
+  },
+  "overlay.hide": {
+    "id": "osd-1"
+  },
+  "overlay.clear": {
+    "layer": "osd",
+    "kind": "osd"
+  },
+  "message.mail": {
+    "id": "mail-1",
+    "subject": "Planned maintenance",
+    "body": "Service may be interrupted on 20 Dec between 01:00 and 03:00.",
+    "priority": 30,
+    "expiresAt": "2026-12-21T00:00:00.000Z"
+  },
+  "message.forced": {
+    "text": "Your trial ends today.",
+    "ackLabel": "OK",
+    "modal": "player"
+  },
+  "emergency.alert": {
+    "text": "Tsunami warning for coastal areas. Move to higher ground.",
+    "severity": "extreme",
+    "area": "Coastal Tamil Nadu",
+    "expiresAt": "2026-12-18T12:00:00.000Z",
+    "audio": {
+      "tone": true
+    }
+  },
+  "player.stop": {
+    "reason": "rights-expired",
+    "message": "This programme is no longer available."
+  },
+  "player.reload": {
+    "reason": "manifest-update"
+  },
+  "player.tune": {
+    "url": "https://live.example.com/emergency/index.m3u8",
+    "force": false
+  },
+  "device.block": {
+    "reason": "fraud",
+    "message": "Device deactivated. Contact support.",
+    "until": "2027-01-01T00:00:00.000Z"
+  },
+  "device.unblock": {
+    "reason": "appeal-accepted"
+  },
+  "config.refresh": {},
+  "config.patch": {
+    "patch": {
+      "logging": {
+        "level": "info"
+      }
+    },
+    "ttlSec": 3600
+  },
+  "logs.upload": {
+    "ticket": "SUP-1"
+  },
+  "diagnostics.set": {
+    "statsOverlay": true,
+    "durationMin": 30,
+    "sessionIds": [
+      "0193d6a0-7b2c-7d4e-8f10-123456789abc"
+    ]
+  },
+  "markers.add": {
+    "contentId": "tos-2012",
+    "markers": [
+      {
+        "id": "ch-2",
+        "type": "chapter",
+        "time": 300,
+        "label": "The bridge"
+      }
+    ]
+  },
+  "markers.update": {
+    "contentId": "tos-2012",
+    "markers": [
+      {
+        "id": "ch-2",
+        "type": "chapter",
+        "time": 305,
+        "label": "The bridge"
+      }
+    ]
+  },
+  "markers.remove": {
+    "contentId": "tos-2012",
+    "ids": [
+      "ch-2"
+    ]
+  },
+  "markers.clear": {
+    "channelId": "ch-101"
+  },
+  "analytics.flush": {},
+  "analytics.set": {
+    "sampling": {
+      "sessions": 1
+    }
+  },
+  "ads.break": {
+    "durationSec": 30
+  },
+  "parental.update": {
+    "removeLimit": true
+  },
+  "ping": {}
+}

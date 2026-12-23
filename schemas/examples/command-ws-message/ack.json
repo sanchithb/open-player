@@ -1,0 +1,2 @@
+{ "type": "ack", "batchId": "0193d6c1-5a2b-7c3d-8e4f-5a6b7c8d9e0f",
+  "acks": [{ "cmdId": "cmd-01JFQASGT8V0W2X4Y6Z8A0B2C4", "issuer": "live-markers.example.com", "seq": 3101, "deviceId": "stb-7f3a9c21", "status": "received", "reason": null, "ts": "2026-12-18T14:45:15.310Z" }] }

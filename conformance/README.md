@@ -1,0 +1,179 @@
+# conformance/
+
+The OpenPlayer conformance suite (plan.md §S19): vectors, the runner, the harness protocol, the Node reference agent, base configurations, capability matrices and the reference stream catalogue. Every package proves it implements Part III by running these vectors through its own conformance agent.
+
+```
+conformance/
+├─ vectors/<area>/<id>.json      vectors (schema: schemas/conformance/conformance-vector.schema.json)
+├─ configs/                      base configurations referenced by vectors ($ref)
+├─ profiles/                     test-only compliance profiles injected with harness.profiles
+├─ capabilities/<name>.json      capability matrices (schemas/conformance/capability-matrix.schema.json)
+├─ streams.json                  reference streams (schemas/conformance/streams-catalogue.schema.json)
+├─ expected/<platform>/<id>/     golden screenshots (none yet)
+├─ runner/                       @openplayer/conformance-runner (op-conformance)
+├─ agents/stub-node/             @openplayer/conformance-agent-stub (Node reference agent)
+├─ scripts/e2e.mjs               runner + reference agent over every vector
+├─ scripts/derive.mjs            prints the PRNG draws, layout arithmetic and buckets used by vectors
+├─ Taskfile.yml                  build, test, e2e, run, agent, derive
+└─ reports/                      run output (git-ignored)
+```
+
+The harness protocol is `schemas/conformance/harness-protocol.schema.json`; this README explains how the pieces fit and states every rule a vector author or an agent implementer needs.
+
+## Running
+
+Requirements: Node 22, pnpm 9.15.4, `pnpm install` at the root.
+
+```sh
+task -d conformance build        # tsc: packages/js/core, runner, stub agent
+task -d conformance test         # unit tests (vitest)
+task -d conformance e2e          # every vector against the Node reference agent
+node conformance/scripts/e2e.mjs --build --only overlay.layout.preset.001   # one vector, building first
+```
+
+Against any agent (a browser, an emulator, a TV in the lab):
+
+```sh
+node conformance/runner/dist/cli.js run --vectors "conformance/vectors/**/*.json" --port 7700 \
+     --report conformance/reports/run.json --junit conformance/reports/run.junit.xml
+# then start the agent with ws://<runner host>:7700/agent, for example:
+node conformance/agents/stub-node/dist/main.js --runner ws://localhost:7700/agent
+```
+
+`op-conformance run` options: `--vectors <glob>` (repeatable), `--port 7700`, `--host 0.0.0.0`, `--tls-cert <pem> --tls-key <pem>` (serves `wss://`), `--agent-timeout <ms>` (wait for an agent, default 60000), `--rpc-timeout <ms>` (one request, default 30000), `--retries <n>` (re-runs of a vector that ended in `error`, default 1), `--only <id,id>`, `--report <json>`, `--junit <xml>`, `--matrix <file>` (force a capability matrix), `--repo <dir>`, `--quiet`. Exit code 0 only when every applicable vector passed; 1 when one failed or ended in error; 2 for usage or start-up problems.
+
+## Verdicts and the pass rate (§S19.1)
+
+| Verdict | When |
+|---|---|
+| `passed` | every step succeeded and every expectation held |
+| `failed` | a step failed (unexpected rejection, timeout of a `waitFor`, failed `assert`) or an expectation did not hold; also when the agent lacks a capability that its matrix marks required, or one the matrix does not list |
+| `not-applicable` | the agent lacks a capability its matrix marks optional for the vector's engine and active profiles, or the vector's `platforms` excludes the agent's platform |
+| `error` | the vector is invalid (schema, `$ref`, unknown stream) or the harness failed (agent disconnected, RPC timeout); vectors ending in `error` are run again (`--retries`) |
+
+Pass rate = `passed / (total − not-applicable)`. Without a capability matrix for the agent, missing capabilities are failures and the report says so. The JSON report lists, per vector, the verdict, reason, duration, attempts, failures (location, message, JSON-Pointer path, expected, actual) and skipped checks; the JUnit file maps `failed` → `<failure>`, `error` → `<error>`, `not-applicable` → `<skipped>`, one `<testsuite>` per area.
+
+**Capability matrices.** `capabilities/<name>.json` lists, per engine and per compliance profile (`default` plus the profile IDs), the capabilities that are `required` and `optional`. The runner picks the matrix whose `platform` equals the agent's `platform` and whose `package` equals its `package`; otherwise the matrix of that platform without `package`. For a vector it uses the engine `harness.engine` (else the agent's first engine) and the lists of `default` plus every profile in the vector's `compliance.profiles`. `stub-node.json` is the matrix of the Node reference agent; `web.json` is a draft for `@openplayer/web`.
+
+## How an agent connects (§S19.2)
+
+1. The runner listens on `ws(s)://<host>:7700/agent`; the agent connects as a WebSocket client and then answers JSON-RPC 2.0 requests from the runner (one message per text frame, no batches).
+2. The runner calls `agent.hello`; the result identifies the agent: `kind` (`product` or `reference`), `package`, `version`, `specVersion`, `platform` (a `PlatformId`), `family`, `formFactor`, `model`, `engines`, `capabilities`.
+3. For each vector the runner calls `reset`, `events.subscribe {types: ["*"]}`, runs leading `mock` steps, `player.create` (unless the first player step is a `create` step), the steps, then `capture.state`, `overlay.rects`, `capture.analytics`, `capture.requests`, and finally `player.destroy`.
+4. The agent sends `event` notifications for every player event and `call.settled` for `player.call` requests sent with `await: false`. **An agent must send the notifications caused by a request before its response.**
+5. Error codes: `-32601` method not found (also for optional methods the agent does not implement), `-32602` invalid params, `-32603` internal, `-32000` the API call or `create()` rejected (`data` = the error object of §S13.1), `-32001` no player, `-32002` player exists, `-32003` capability missing (`data.capability`), `-32004` not a public API method, `-32005` part of the API but not supported by this agent, `-32006` agent-side timeout.
+
+**Capability names.** Harness: `scriptedEngine`, `virtualClock`, `seededRandom`, `fixedTextMetrics`, `netMock`, `screenshot`, `overlayRects`, `inputKeys`, `viewResize`, `netProfile`, `analyticsCapture`, `logCapture`, `ackCapture`, `stateCapture`, `tokenProviders`, `platformDefaults`, `profileInjection`, `errorMapping:<source>` (one per source of `schemas/errors/platform-mappings.json`). Product: the §S5 engine flags (`managedStreaming`, `inbandEvents` …), `keySystem:<name>`, `overlayScope:<scope>`.
+
+**Harness hooks** (`player.create.harness`): `seed`, `clock` (`virtual`/`real`), `now`, `deviceId`, `view {width, height, scaling}`, `fixedTextMetrics`, `engine: "scripted"`, `platformDefaults` (replaces layer 2), `tokenProviders` (`{name: {value | error, delayMs}}`), `profiles` (extra compliance profiles; test profiles use IDs starting with `test-`).
+
+**Virtual clock.** With `clock: "virtual"` every timer of the player (state machine, overlay scheduler, token providers, mocked network delays, request timeouts) runs on a clock that moves only with `clock.advance`. Work that becomes due at the current instant — an overlay shown by the API, the first fingerprint instance at the first frame — runs during the next `clock.advance`, so vectors use `{"advanceMs": 0}` to let it happen. `clock.advance` fires due timers in time order, ties in scheduling order, and answers after the resulting events were sent. `harness.now` is the virtual wall-clock start.
+
+**Scripted engine.** With `harness.engine: "scripted"` the engine adapter only records the commands it receives (load, play, pause, seek, recover, unload) and emits what `engine.emit` injects (`HarnessEngineEvent`: the normalised events of §S5 tagged by `type`). Each injected event carries the generation of the current `load()` unless it names one (§S3 rule 14). Rules used by the reference agent: `loading → ready` needs both `manifestloaded` and `tracks`; the natural video size for `videoContentRect` is `variantchange.to.width × height` once the first frame was shown; a `drm` event of kind `challenge` makes the player build and send a license request from `drm.keySystems.<keySystem>` (§S6.4).
+
+**Network mock.** `net.mock {routes}` appends routes `{match: {method?, url | urlPattern}, respond: {status, headers, body | json | bodyBase64, delayMs, networkError}, times?}`; the first route that matches and has uses left answers; a request no route answers fails with a network error. `capture.requests` returns what the player sent (method, URL, headers, body, purpose, time, status); requests stopped by 7004/7009 are not sent and therefore not captured.
+
+## Writing a vector
+
+```json
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.lifecycle.autoplay-off.001",
+  "title": "playback.autoplay off: load() resolves at ready and the player stays in ready",
+  "spec": ["S3"], "specVersion": "1.0", "tiers": [1, 2], "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z" },
+  "config": { "$ref": "configs/base.json", "playback": { "autoplay": false } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "emit": [{ "type": "manifestloaded", "durationSec": 596.48 }, { "type": "tracks" }] },
+    { "waitFor": { "call": "load1" } },
+    { "advanceMs": 5000 }
+  ],
+  "expect": {
+    "results": [{ "pointer": "/load1/status", "match": "fulfilled" }],
+    "state": { "state": "ready", "isStarting": false },
+    "errors": []
+  },
+  "notes": ["Derivation of every expected value …"]
+}
+```
+
+Rules:
+
+- **File and id.** `vectors/<area>/<id>.json`; `id` is `<area>.<topic>[.<sub>].<nnn>` and its first segment is the folder. Areas: those of §S19.1 plus `config` (configuration layering and macros). IDs are never reused.
+- **Expected values are derived from the spec**, not copied from an implementation: `notes` shows the derivation (draws of the reference generator, layout arithmetic, bucket values, layer precedence). `node conformance/scripts/derive.mjs` recomputes the seeded and bucketed values from the spec formulas without `@openplayer/core`.
+- **Seeds.** Any vector that depends on random values sets `seed` (and `fixedTextMetrics` for text boxes); without a seed the agent uses its CSPRNG.
+- **Config.** `config.$ref` names `configs/<file>.json` (resolved recursively, relative to `conformance/`); the other members of `config` are merged over it with the §S4.2 rules (objects deep-merge; scalars, `null` and arrays replace; keyed arrays merge by `id` with `{"id": x, "$delete": true}`). The runner does not validate the result: invalid configurations are legitimate input. `configOverrides` is layer 8; `host` is the `HostContext`.
+- **Source.** `"stream:<id>"` (from `streams.json`; a planned stream is usable only with the scripted engine, which receives a placeholder URL) or an inline `Source`. `{"call": "load"}` without `args` loads it.
+- **Keep vectors independent of a platform's own defaults**: use keys platform defaults do not set, inject layer 2 with `harness.platformDefaults` when a vector is about layer 2, and match platform-specific values (`device.platform`, `device.model`) with patterns.
+
+### Steps
+
+Each step is an object whose naming member selects the kind; every step may carry `comment`.
+
+| Step | Members | Effect |
+|---|---|---|
+| `call` | `call`, `args`, `await` (default true), `saveAs`, `expectError` (code or `true`), `timeoutMs` (10000) | `player.call`. With `await: false` the call continues in the background: its outcome is saved when `call.settled` arrives, `waitFor {call}` waits for it, and `expectError` is checked then; without `expectError` a deferred rejection is only saved. With `await: true` an unexpected rejection fails the vector. |
+| `waitFor` | `waitFor {event, match}` / `{state}` / `{analytics, match, data}` / `{call}`, `timeoutMs` (5000) | Waits in real time. `event` consumes the next matching event after the one consumed by the previous `waitFor` (earlier events of the vector count). `state` polls `capture.state`; `analytics` polls `capture.analytics` every 50 ms; `call` waits for a deferred call. The virtual clock does not move while waiting. |
+| `advanceMs` | number | `clock.advance` (virtual clock only). |
+| `sleepMs` | integer | Real-time pause in the runner. |
+| `screenshot` | `screenshot` (name), `region` (`video`/`screen`) | Captures a PNG into `reports/artifacts/<id>/`; skipped and reported as skipped without the `screenshot` capability (§S19.4). |
+| `key` | `HarnessKey` | `input.key`. |
+| `resize` | `{width, height}` | `view.resize`; layout is recomputed. |
+| `emit` | engine event or list | `engine.emit` (scripted engine). |
+| `mock` | routes | `net.mock`; leading `mock` steps run before `player.create`. |
+| `configure` | patch, `saveAs` | `config.configure(patch)`; the `ConfigureResult` is saved. |
+| `assert` | expectations | Evaluates expectations now (events so far, current captures). |
+| `create` | `{config?, configOverrides?, host?}`, `saveAs`, `expectError` | Explicit `player.create`; replaces the automatic one when it is the first player step. |
+| `destroy` | `true` | `player.destroy` (harness). |
+| `reset` | `true` | `reset`, then the runner subscribes again. |
+| `mapError` | `HarnessErrorsMapParams`, `saveAs` | `errors.map`; `{error, via, rule}` is saved. |
+
+The results map holds `{<saveAs>: {status: "fulfilled" | "rejected" | "pending", value?, error?}}`.
+
+### Expectations
+
+| Member | Checks |
+|---|---|
+| `events` | One or more `{mode, items, types?, absent?}`. The observed events are filtered to the types of `items` (or `types`). `exact`: same length, item *i* matches event *i*. `subsequence`: items match in order, not necessarily adjacent (earliest match). `set`: same multiset, any order. `absent`: no observed event matches. Items are a type name or `{type, match}`. |
+| `analytics` | `[{event, match?, data?, sink?, count?}]` against the captured records: `match` applies to the whole `AnalyticsEvent`, `data` to its `data` member (for `overlay_displayed`: the proof of §S7.13). `count` is exact; without it at least one record must match. |
+| `requests` | `[{method?, url | urlPattern, headers?, body?, count?, absent?}]`; header names are case-insensitive, `null` means the header must be absent. |
+| `results` | `[{pointer, match} | {pointer, absent: true}]`, JSON Pointers into the results map. |
+| `state` | matcher for `capture.state` (`state`, `context`, `isStarting`, `position`, `generation`). |
+| `rects` | `{tol (0.01), mode (exact / contains), items}` against `overlay.rects` (layer order, then id, then instance); plain numbers for x, y, w, h use `tol` (1 % of the reference box, §S19.4). |
+| `errors` | the codes of all `error` and `warning` events: an array is the exact multiset (`[]` = none); `{includes, excludes}` otherwise. Rejected API calls are not events — check them with `expectError`/`results`. |
+| `screenshots` | `{name: {ssimMin}}`: SSIM of the luma channel against `expected/<platform>/<id>/<name>.png`. |
+
+### Matching (`ConformanceMatcher`)
+
+1. `"*"` matches any present value, `null` included (`{"$exact": "*"}` is the literal).
+2. `{"approx": n, "tol": t}` matches a number within `t`.
+3. An object whose members all start with `$` is an operator object; all operators must hold: `$regex` (ECMAScript, search semantics), `$absent` (`true`: the member is missing), `$type` (`string`, `number`, `integer`, `boolean`, `null`, `array`, `object`), `$gt`/`$gte`/`$lt`/`$lte`, `$len` (a matcher for the length), `$oneOf`, `$not`, `$contains` (an array element matches), `$exact` (deep equality, no subset rule).
+4. Any other object matches with subset semantics: listed members must match, others are ignored.
+5. Arrays match element by element and must have the same length.
+6. Strings, booleans and `null` match by equality, numbers by numeric equality.
+
+Failures report the JSON Pointer of the first mismatching value, the expected and the actual value.
+
+## The Node reference agent
+
+`agents/stub-node` (`@openplayer/conformance-agent-stub`) is a `kind: "reference"` agent: it reports platform `web`, family `web`, form factor `desktop`, model `node-stub`, engines `["scripted"]`, and is matched to `capabilities/stub-node.json` by its package name. It is built only from `@openplayer/core` (the platform-neutral reference modules) plus Node services: SHA-256 and random bytes from `node:crypto`, Ajv for configuration validation, the mocked network service, and the virtual or real clock. It loads `schemas/config.schema.json` (layer 1 and `x-apply`), `schemas/profiles/*.json`, `schemas/errors/catalogue.json` and `schemas/errors/platform-mappings.json`; a missing file degrades the agent with a warning on stderr instead of failing.
+
+Implemented: configuration layers 1–9 with `extends` (`https://` through the network mock, `bundle://` from `conformance/bundle/`) and remote configuration (§S4.3; the agent holds no trusted keys, so a remote document is applied only with `remote.signature.required: false`, as an unsigned layer), locks, guards (config and runtime targets), `configure()`, macros in remote-config and license requests, the state machine of §S3, the overlay host with the local fingerprint schedule and API text overlays (layout of §S7.8, proofs of §S7.13), error objects and `errors.map`. Not implemented (answered `-32601`/`-32005`): screenshots, key input, network shaping, command channel, analytics sinks other than the capture sink, real media.
+
+**Player events emitted** (payloads): `statechange {from, to}`, `loadstart {source}`, `loaded {durationSec, isLive, tracks}`, `play {intent}`, `firstframe {startupMs}`, `buffering {cause}`, `bufferingend {durationMs, cause}`, `playing`, `pause {reason}`, `seeking {from, to, method}`, `seeked {position, latencyMs}`, `timeupdate {position}`, `ended`, `unloaded`, `destroyed`, `error` / `warning` (the error object of §S13.1), `stall:recovery {step, attempt}`, `stall:recovered {step, attempts}`, `config:updated {applied, deferred}`, `config:error {code, reason, rejected}`, `overlay:shown {id, instance, kind, layer, rect}`, `overlay:moved` (same payload), `overlay:hidden {id, instance, kind, reason}`, `drm:licenserequest {keySystem}`, `drm:licenseresponse {latencyMs, status}`, `resize {width, height}`.
+
+**Event order for one transition**: first the events describing what ended (`firstframe`, `bufferingend`, `seeked`, `stall:recovered`), then `statechange`, then the events describing what began (`loadstart`, `loaded`, `buffering`, `playing`, `pause`, `seeking`, `ended`, `unloaded`, `destroyed`, `error`). `play {intent}` is emitted when a play intent is registered (a `play()` call, or autoplay at `load()`).
+
+## Rules made exact in G0 (summary)
+
+The vectors rely on these readings of the spec; each is proposed for plan.md in the G0.9 report.
+
+- **State machine (§S3).** Autoplay registers the play intent at `load()` (intent `auto`), so `isStarting` is true from `load()`; `loading → ready` needs `manifestloaded` and `tracks`; startup ends at the engine's `firstframe` (a position advance during startup counts as the first frame); leaving `buffering` needs a position advance; `pause()` while a `play()` is pending rejects it with 9009; stall ladder steps `gap-jump`, `nudge`, `reload-segment`, `reset-pipeline`, one per watchdog expiry, reported as `stall:recovery`/`stall:recovered`, fatal 3005 at the expiry after `stallMaxRecoveries` steps; `play()` in `ended` restarts from 0 with `buffering {cause: seek}`; API rejections (9009, 9010) are not `error`/`warning` events.
+- **Configuration (§S4.2).** Layer 1 is what a validator that fills defaults derives from `{}` (only properties with their own `default` are created); active profiles are read from layers 1, 2 and 4–7; presets merge in profile order and cannot set `/compliance`, `/overrides` or `/experiments`; validation runs on the merge after the main document (failure: fatal 7001) and after every later layer (failure: that layer rejected); locks are reported per leaf, a non-object value above a lock counts as an attempt on it; non-strict guard failures are warnings 7001 (severity recoverable); `config.get()` returns the configuration including deferred values.
+- **Macros (§S4.5).** The fallback is the rest of the body after the first non-filter segment and is inserted verbatim; a missing value without fallback is 7004 but an empty value is resolved; inside URLs the final value is encoded once unless `raw` or an explicit `urlencode`; identifier macros are rejected in URLs whether or not a value exists; `subscriber.*` and `overlay.*` resolve only in overlay text, `challenge.*` only in DRM templates; generators always use the CSPRNG; token providers are called once per request with `ctx.url` = the URL with every non-token macro expanded; a failing provider is 7009 (fallback unused).
+- **Overlays (§S7.7, §S7.8).** The jitter of the next instance is drawn after the layout, even when `jitterSec` is 0; `round(v) = floor(v + 0.5)`; instances due at the same instant start in layer order, then by id; the local schedule's id is `schedule.fingerprint`; `repeat.count` is the total number of instances; relayout re-runs `place()` (and draws) in layer, id, instance order; padding percentages, like font sizes, refer to the anchor box height before the shrink, `maxWidth` to R's width; the 6008 fallback scale is `max(0.6, min(1, R.w/box.w, R.h/box.h))`; the video scaling mode is a harness option (`view.scaling`).
+- **Experiments (§S4.4).** Variants are taken in member order (config.schema.json `ConfigExperiment`).

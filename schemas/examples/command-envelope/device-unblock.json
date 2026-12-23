@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAMBN3P5Q7R9S1T3V5W7X9", "seq": 1261, "issuer": "sms.example-dpo.in", "type": "device.unblock",
+  "issuedAt": "2026-12-19T09:00:00.000Z", "expiresAt": "2026-12-26T09:00:00.000Z",
+  "target": { "devices": ["stb-7f3a9c21"] },
+  "payload": { "reason": "dues-cleared", "message": "Your service is active again." },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..d-mtG47z4wEjSSm45B68ryoGpFZ11PbDcgvnl_mt83OJyVnrb2PV8idpfvIlfyEphHO59eQ611Whn_IZ45rAAg" }

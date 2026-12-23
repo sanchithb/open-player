@@ -1,0 +1,122 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.fingerprint.random-placement.001",
+  "title": "§S19.1 sample, corrected: local fingerprint schedule in a player-scope host, seed 42, scripted engine, two instances with proofs",
+  "spec": ["S7.7", "S7.8", "S7.13", "S19.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "seededRandom", "fixedTextMetrics", "virtualClock", "overlayRects", "analyticsCapture"],
+  "seed": 42,
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": {
+      "host": { "scope": "player" },
+      "fingerprint": {
+        "enabled": true,
+        "template": "${device.idShort}",
+        "minChars": 8,
+        "layout": { "mode": "random" },
+        "schedule": { "intervalSec": 60, "durationSec": 10, "jitterSec": 0, "initialDelaySec": 0 }
+      }
+    }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame, the schedule starts (§S7.7 rule 11, scope player)"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    { "advanceMs": 61000, "comment": "instance 1 ran 0–10 s; instance 2 started at 60 s" },
+    { "screenshot": "fp-a", "region": "video" },
+    { "advanceMs": 10000, "comment": "71 s: instance 2 has ended, so both proofs exist" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        "loaded",
+        "firstframe",
+        { "type": "overlay:shown", "match": { "id": "schedule.fingerprint", "instance": 1 } },
+        { "type": "overlay:hidden", "match": { "instance": 1, "reason": "expired" } },
+        { "type": "overlay:shown", "match": { "instance": 2 } },
+        { "type": "overlay:hidden", "match": { "instance": 2 } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "schedule.fingerprint",
+          "instance": 1,
+          "kind": "fingerprint",
+          "scope": "content",
+          "source": "schedule",
+          "visibility": "overt",
+          "hidden_reason": "expired",
+          "shown_at": "2026-12-18T10:00:00.000Z",
+          "duration_ms": { "approx": 10000, "tol": 250 },
+          "rect": {
+            "x": { "approx": 0.555966, "tol": 0.01 },
+            "y": { "approx": 0.158305, "tol": 0.01 },
+            "w": { "approx": 0.1341, "tol": 0.01 },
+            "h": { "approx": 0.0464, "tol": 0.01 },
+            "anchor": "video"
+          },
+          "scope_achieved": "player",
+          "text_sha256": { "$regex": "^[0-9a-f]{64}$" }
+        }
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "instance": 2,
+          "shown_at": "2026-12-18T10:01:00.000Z",
+          "duration_ms": { "approx": 10000, "tol": 250 },
+          "rect": { "x": { "approx": 0.674162, "tol": 0.01 }, "y": { "approx": 0.117525, "tol": 0.01 } }
+        }
+      },
+      { "event": "overlay_displayed", "count": 2 }
+    ],
+    "screenshots": { "fp-a": { "ssimMin": 0.98 } },
+    "errors": []
+  },
+  "notes": [
+    "Corrections to the §S19.1 sample: the scripted engine replaces the real stream (no media needed), the expected rectangles are derived below instead of the placeholder 0.4231, the analytics matcher applies to data (the proof fields) and the stall watchdog is moved out of the way (the scripted engine reports no progress while the virtual clock advances).",
+    "Text: ${device.idShort} = first 12 base32 characters of sha256(\"conformance-device-0001\") — 12 code points whatever the value. Box with fixed text metrics (§S19.2) at R.h = 1080 before the shrink: font 3.2 % × 1080 = 34.56 px; 12 code points × 0.6 × 34.56 = 248.832 px; line 1.2 × 34.56 = 41.472 px; padding 0.4 % × 1080 = 4.32 px on each side → box 257.472 × 50.112 px.",
+    "R = shrink(view 1920 × 1080, graphics 0.90) = (96, 54, 1728, 972); random x = 96 + rand()·(1728 − 257.472) = 96 + rand()·1470.528, y = 54 + rand()·(972 − 50.112) = 54 + rand()·921.888.",
+    "Draw order (§S7.7 rule 12): instance 1 draws its layout (#1 x, #2 y), then the jitter of instance 2 (#3, drawn although jitterSec is 0: round((2 × 0.1117 − 1) × 0) = 0); instance 2 draws #4 x, #5 y, then #6 for instance 3.",
+    "Instance 1 (t = 0): x = 96 + 0.6606156826019287 × 1470.528 = 1067.4539 → 0.555966; y = 54 + 0.12688004970550537 × 921.888 = 170.9692 → 0.158305.",
+    "Instance 2 (t = 60 000 = 0 + 60 000 + 0): x = 96 + 0.8149393796920776 × 1470.528 = 1294.3912 → 0.674162; y = 54 + 0.07910561561584473 × 921.888 = 126.9265 → 0.117525.",
+    "Proofs (§S7.13) are emitted when an instance ends: duration_ms = 10 000 on the virtual clock; shown_at follows harness.now. The screenshot is skipped on agents without the screenshot capability (§S19.4: rectangles are still checked)."
+  ]
+}

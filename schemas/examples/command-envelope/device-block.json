@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAKAM2N4P6Q8R0S2T4V6W8", "seq": 1260, "issuer": "sms.example-dpo.in", "type": "device.block",
+  "issuedAt": "2026-12-18T13:00:00.000Z", "expiresAt": "2026-12-25T13:00:00.000Z",
+  "target": { "devices": ["stb-7f3a9c21"] },
+  "payload": { "reason": "blacklisted-stb", "message": "This set-top box has been deactivated by Example DPO. Call 1800-000-000.", "lang": "en", "until": null },
+  "ack": { "required": true, "levels": ["received", "executed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..U3ddBashmu-H4qV23QJdhsUP_RjwtxFCxXx2IrwCcB7rUj1dNPbf8jvu910Fj3DgUluFpfvKMme1pK7zZVuZDw" }

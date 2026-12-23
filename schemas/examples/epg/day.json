@@ -1,0 +1,23 @@
+{
+  "from": "2026-12-17T18:30:00.000Z",
+  "to": "2026-12-18T18:30:00.000Z",
+  "programmes": [
+    {
+      "id": "prg-ch101-20261218-0930",
+      "channelId": "ch-101",
+      "start": "2026-12-18T09:30:00.000Z",
+      "end": "2026-12-18T11:30:00.000Z",
+      "title": "Champions Cup: Final",
+      "description": "Live coverage of the final.",
+      "lang": "en",
+      "rating": { "system": "in-itr-2021", "value": "U" },
+      "genres": ["sports", "football"],
+      "images": [
+        { "url": "https://img.example.com/epg/prg-ch101-20261218-0930.jpg", "type": "thumbnail", "width": 480, "height": 270 }
+      ],
+      "startOverAllowed": true,
+      "catchupUntil": "2026-12-25T11:30:00.000Z"
+    },
+    { "id": "prg-ch102-20261218-1000", "channelId": "ch-102", "start": "2026-12-18T10:00:00.000Z", "end": "2026-12-18T10:30:00.000Z", "title": "Morning News", "seriesId": "morning-news", "episode": { "season": 12, "number": 241 }, "catchupUntil": null }
+  ]
+}

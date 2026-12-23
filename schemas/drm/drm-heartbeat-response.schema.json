@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/drm-heartbeat-response/v1.json",
+  "title": "DrmHeartbeatResponse",
+  "description": "Response to the concurrency heartbeat (§S6.7). allow false applies drm.concurrency.onDenied (stop-with-message, pause or log), emits concurrency_denied and raises 4020 DRM_CONCURRENCY_LIMIT. When heartbeats fail (network down, 5xx), playback continues for drm.concurrency.offlineGraceSec from the first failed heartbeat, then stops with 4021 DRM_HEARTBEAT_LOST. Clients ignore members this version does not define.",
+  "x-spec": "S6.7",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "allow": {
+      "description": "Whether this session may continue (§S6.7).",
+      "type": "boolean"
+    },
+    "ttlSec": {
+      "description": "Validity of this decision; the next heartbeat is sent after min(drm.concurrency.intervalSec, ttlSec) seconds (§S6.7).",
+      "type": "integer",
+      "minimum": 1,
+      "x-unit": "s"
+    },
+    "message": {
+      "description": "Text for the viewer when allow is false; null: the localised error.concurrency message (§S13.5).",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 512,
+      "default": null
+    },
+    "fingerprintToken": {
+      "description": "Latest forensic watermark token (§S6.11): passed to the client watermark provider and exposed as ${wm.token}; null: keep the previous token.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "default": null
+    }
+  },
+  "required": [
+    "allow",
+    "ttlSec"
+  ],
+  "additionalProperties": false
+}

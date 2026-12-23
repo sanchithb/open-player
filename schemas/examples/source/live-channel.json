@@ -1,0 +1,17 @@
+{
+  "url": "https://live.example.com/ch-101/index.m3u8",
+  "type": "hls",
+  "contentId": "ipl-2026-final",
+  "channelId": "ch-101",
+  "title": "Cricket Live",
+  "isLive": true,
+  "startPosition": -30,
+  "drm": { "keySystems": { "fairplay": { "licenseUrl": "https://license.example.com/fairplay?ch=ch-101" } } },
+  "ads": false,
+  "markers": [
+    { "type": "manifest" },
+    { "type": "sidecar", "url": "https://meta.example.com/v1/markers/ipl-2026-final.json", "refreshSec": 10 },
+    { "type": "commands" }
+  ],
+  "rating": { "system": "in-itr-2021", "value": "U" }
+}

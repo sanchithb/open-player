@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a capability. Changes to specified behaviour need an RFC; this form starts the discussion.
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Who needs this, on which platforms, and why the current specification is not enough.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: Configuration keys, API, events or wire formats you have in mind.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: rfc
+    attributes:
+      label: Process
+      options:
+        - label: I understand that normative changes are decided through an RFC (rfcs/README.md).
+          required: true

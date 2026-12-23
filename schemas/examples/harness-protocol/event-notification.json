@@ -1,0 +1,1 @@
+{ "jsonrpc": "2.0", "method": "event", "params": { "type": "statechange", "data": { "from": "loading", "to": "ready" }, "seq": 3, "mono": 0, "wall": "2026-12-18T10:00:00.000Z" } }

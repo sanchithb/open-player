@@ -1,0 +1,14 @@
+{ "acks": [
+  { "cmdId": "cmd-01JFQ8Z5K3M2N4P6R8T0V2X4Y6", "issuer": "sms.example.com", "seq": 1234, "deviceId": "stb-7f3a9c21",
+    "status": "received", "reason": null, "ts": "2026-12-18T10:00:00.412Z", "details": null },
+  { "cmdId": "cmd-01JFQ8Z5K3M2N4P6R8T0V2X4Y6", "issuer": "sms.example.com", "seq": 1234, "deviceId": "stb-7f3a9c21",
+    "status": "executed", "reason": null, "ts": "2026-12-18T10:00:00.530Z", "details": null },
+  { "cmdId": "cmd-01JFQAG7H9J1K3M5N7P9Q1R3S5", "issuer": "sms.example.com", "seq": 1250, "deviceId": "stb-7f3a9c21",
+    "status": "rejected", "reason": "key-not-authorised", "ts": "2026-12-18T12:00:01.020Z", "details": { "code": 6101, "message": "kid cmd-2026-1 does not name player.stop" } },
+  { "cmdId": "cmd-01JFQAQER6S8T0V2W4X6Y8Z0A2", "issuer": "support.example.com", "seq": 1280, "deviceId": "stb-7f3a9c21",
+    "status": "executed", "reason": null, "ts": "2026-12-18T15:00:07.881Z", "details": { "ticket": "OP-UPL-7KQ2-0042" } },
+  { "cmdId": "cmd-01JFQAD4E6F8G0H2J4K6M8N0P2", "issuer": "sms.example.com", "seq": 1240, "deviceId": "stb-7f3a9c21",
+    "status": "displayed", "reason": null, "ts": "2026-12-18T19:42:10.004Z" },
+  { "cmdId": "cmd-01JFQASGT8V0W2X4Y6Z8A0B2C4", "issuer": "live-markers.example.com", "seq": 3101, "deviceId": "stb-7f3a9c21",
+    "status": "rejected", "reason": "not-targeted", "ts": "2026-12-18T14:45:15.310Z" }
+] }

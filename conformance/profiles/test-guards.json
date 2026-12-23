@@ -1,0 +1,103 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "test-guards",
+  "version": "2026.1",
+  "title": "Conformance test profile: exercises presets (layer 3), profile locks and config guards without depending on a regulation's evolving values",
+  "binds": [
+    "app"
+  ],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "android",
+    "androidtv",
+    "ios",
+    "tvos",
+    "linux",
+    "rdk",
+    "windows",
+    "roku",
+    "harmony"
+  ],
+  "preset": {
+    "overlays": {
+      "fingerprint": {
+        "enabled": true,
+        "minChars": 10,
+        "schedule": {
+          "intervalSec": 600,
+          "durationSec": 10,
+          "jitterSec": 0
+        }
+      }
+    },
+    "ui": {
+      "controls": {
+        "autoHideMs": 4000
+      }
+    }
+  },
+  "locks": [
+    "/overlays/fingerprint/enabled",
+    "/overlays/fingerprint/schedule"
+  ],
+  "guards": [
+    {
+      "id": "fp-enabled",
+      "target": "config",
+      "message": "Fingerprinting stays enabled",
+      "rule": {
+        "eq": [
+          {
+            "ptr": "/overlays/fingerprint/enabled"
+          },
+          true
+        ]
+      }
+    },
+    {
+      "id": "fp-max-gap",
+      "target": "config",
+      "message": "Largest gap between fingerprints ≤ 600 s",
+      "rule": {
+        "lte": [
+          {
+            "add": [
+              {
+                "ptr": "/overlays/fingerprint/schedule/intervalSec"
+              },
+              {
+                "ptr": "/overlays/fingerprint/schedule/jitterSec"
+              }
+            ]
+          },
+          600
+        ]
+      }
+    },
+    {
+      "id": "min-chars",
+      "target": "config",
+      "message": "Fingerprint text has at least 8 characters",
+      "rule": {
+        "gte": [
+          {
+            "ptr": "/overlays/fingerprint/minChars"
+          },
+          8
+        ]
+      }
+    }
+  ],
+  "tests": [
+    "conformance/vectors/config/config.guards.*",
+    "conformance/vectors/config/config.layering.profile-preset.001.json"
+  ],
+  "evidence": [
+    "config-dump"
+  ],
+  "notes": [
+    "Test-only profile, injected with harness.profiles (capability profileInjection); never shipped in schemas/profiles/. Ids of test profiles start with test- so they cannot shadow a real profile."
+  ]
+}

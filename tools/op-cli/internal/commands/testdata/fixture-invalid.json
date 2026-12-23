@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "autoHideMs": -5,
+  "theme": { "primary": "red" },
+  "unknownKey": true
+}

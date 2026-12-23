@@ -1,0 +1,70 @@
+{
+  "schema": "openplayer.crash/1.0",
+  "report_id": "0193d6f0-4a5b-7c6d-9e7f-8091a2b3c4d5",
+  "kind": "native",
+  "ts": "2026-12-18T10:15:00.000Z",
+  "detected_at": "2026-12-18T10:16:00.000Z",
+  "platform": "androidtv",
+  "device": { "id": "3f2b8c1e-9d4a-4e7b-b6c5-1a2d3e4f5a6b", "platform": "androidtv", "os": "android", "os_version": "14", "model": "Chromecast HD", "manufacturer": "Google", "class": "low", "screen_w": 1920, "screen_h": 1080, "hdr": ["hdr10", "hlg", "dolby-vision"], "network": "wifi" },
+  "app_id": "com.example.tv",
+  "versions": {
+    "sdk": { "package": "dev.openplayer:openplayer-android", "version": "1.2.0", "spec": "1.0" },
+    "app_version": "4.2.0",
+    "os": "android",
+    "os_version": "14",
+    "runtime": null,
+    "engines": [
+      { "id": "media3", "capabilities": ["inbandEvents", "keyStatusEvents", "persistentLicenses", "secureSurface", "pip"] }
+    ],
+    "plugins": ["drmtoday-auth@1.0.3"]
+  },
+  "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+  "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+  "player_state": "playing",
+  "position_s": 2101.2,
+  "signal": { "name": "SIGSEGV", "number": 11, "code": "SEGV_MAPERR", "fault_address": "0x0000000000000010" },
+  "exit_reason": "ApplicationExitInfo REASON_CRASH_NATIVE: signal 11 (SIGSEGV)",
+  "frames": [
+    { "function": "ac4_decode_frame", "module": "libvendor_ac4.so", "file": null, "line": null, "column": null, "address": "0x7a3c2b1e40", "in_openplayer": false },
+    { "function": "op::engine::AudioSink::render", "module": "libopenplayer.so", "file": "audio_sink.cpp", "line": 212, "column": null, "address": "0x7a3d01f2a8", "in_openplayer": true }
+  ],
+  "threads": [
+    {
+      "name": "ExoPlayer:Playback",
+      "crashed": false,
+      "frames": [
+        { "function": "androidx.media3.exoplayer.ExoPlayerImplInternal.doSomeWork", "module": "androidx.media3.exoplayer", "file": "ExoPlayerImplInternal.java", "line": 1123, "column": null, "address": null, "in_openplayer": false }
+      ]
+    }
+  ],
+  "logs": [
+    {
+      "ts": "2026-12-18T09:59:57.400Z",
+      "mono_ms": 809745,
+      "level": "info",
+      "cat": "drm",
+      "msg": "License request sent",
+      "data": { "key_system": "widevine", "message_type": "license-request", "challenge_bytes": 2311, "challenge_sha256": "2dd00bd77e0222ced882665481a9c1d9f907309d16e05ed007a1ea63928477a9" },
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "seq": 4101,
+      "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+    },
+    {
+      "ts": "2026-12-18T09:59:57.720Z",
+      "mono_ms": 810065,
+      "level": "info",
+      "cat": "drm",
+      "msg": "License applied",
+      "data": { "key_system": "widevine", "latency_ms": 318, "license_bytes": 1734, "license_sha256": "cc1d3b0234846714b0aeda6cc34b057b4305bb83dd447fb88f816efeb59a4e96" },
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "seq": 4102,
+      "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+    },
+    { "ts": "2026-12-18T09:59:59.180Z", "mono_ms": 811525, "level": "info", "cat": "engine", "msg": "First frame", "data": { "startup_ms": 1380 }, "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71", "seq": 4103, "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f" },
+    { "ts": "2026-12-18T10:01:00.000Z", "mono_ms": 872345, "level": "warn", "cat": "buffer", "msg": "Rebuffering started", "data": { "cause": "underrun", "buffer_s": 0 }, "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71", "seq": 4104, "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f" },
+    { "ts": "2026-12-18T10:01:01.800Z", "mono_ms": 874145, "level": "info", "cat": "buffer", "msg": "Rebuffering ended", "data": { "duration_ms": 1800 }, "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71", "seq": 4105, "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f" }
+  ],
+  "attachments": [
+    { "name": "tombstone_04", "content_type": "text/plain", "size_bytes": 48211, "sha256": "9be4d820aca910ba177fcfeeab2762afefa4b7888e4a92f25fec0032a5688078" }
+  ]
+}

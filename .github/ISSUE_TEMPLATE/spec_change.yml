@@ -1,0 +1,23 @@
+name: Specification problem
+description: The specification is ambiguous, contradictory or wrong (a gap that implementations could fill differently).
+labels: ["spec", "triage"]
+body:
+  - type: input
+    id: section
+    attributes:
+      label: Spec section(s)
+      placeholder: "§S7.8, §S19.2"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is ambiguous or wrong
+      description: Quote the text and describe two readings that would produce different behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: Proposed text and conformance vector
+      description: The exact replacement text and a vector that distinguishes the readings.

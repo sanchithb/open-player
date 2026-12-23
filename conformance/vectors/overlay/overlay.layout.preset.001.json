@@ -1,0 +1,91 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.layout.preset.001",
+  "title": "preset: 9-point positions inside the safe area (no random draws)",
+  "spec": ["S7.8"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["fixedTextMetrics", "overlayRects", "virtualClock"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "p1-top-left",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "PRESET-TOPLF" },
+          "layout": { "anchor": "video", "safeArea": "graphics", "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "p2-top-center",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "PRESET-TOPCT" },
+          "layout": { "anchor": "video", "safeArea": "graphics", "mode": "preset", "preset": "top-center" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "p3-center",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "PRESET-CENTR" },
+          "layout": { "anchor": "video", "safeArea": "graphics", "mode": "preset", "preset": "center" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "p4-bottom-right",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "PRESET-BOTRT" },
+          "layout": { "anchor": "video", "safeArea": "graphics", "mode": "preset", "preset": "bottom-right" }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "rects": {
+      "tol": 0.0001,
+      "items": [
+        { "id": "p1-top-left", "x": 0.05, "y": 0.05, "w": 0.1341, "h": 0.0464 },
+        { "id": "p2-top-center", "x": 0.43295, "y": 0.05, "w": 0.1341, "h": 0.0464 },
+        { "id": "p3-center", "x": 0.43295, "y": 0.4768, "w": 0.1341, "h": 0.0464 },
+        { "id": "p4-bottom-right", "x": 0.8159, "y": 0.9036, "w": 0.1341, "h": 0.0464 }
+      ]
+    },
+    "errors": []
+  },
+  "notes": [
+    "Box with fixed text metrics (§S19.2) at R.h = 1080 before the shrink: font 3.2 % × 1080 = 34.56 px; 12 code points × 0.6 × 34.56 = 248.832 px; line 1.2 × 34.56 = 41.472 px; padding 0.4 % × 1080 = 4.32 px on each side → box 257.472 × 50.112 px.",
+    "§S7.8 preset: x ∈ {R.x, R.x + (R.w − box.w)/2, R.x + R.w − box.w}, y likewise with R = (96, 54, 1728, 972).",
+    "top-left (96, 54) → (0.05, 0.05); top-center x = 96 + (1728 − 257.472)/2 = 831.264 → 0.43295; center y = 54 + (972 − 50.112)/2 = 514.944 → 0.4768; bottom-right (1566.528, 975.888) → (0.8159, 0.9036). No draw is consumed, so the vector needs no seed."
+  ]
+}

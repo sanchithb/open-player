@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openplayer.dev/schemas/error-catalogue/v1.json",
+  "specVersion": "1.0",
+  "errors": [
+    {
+      "code": 1002,
+      "name": "HTTP_ERROR",
+      "category": "network",
+      "severity": "recoverable",
+      "severities": ["recoverable", "fatal"],
+      "escalation": "Fatal when the failed request is a manifest or a media playlist the player needs (request type manifest); recoverable for every other request type, which fails over through streaming.cdn.",
+      "specSeverity": "recoverable (segment) / fatal (manifest)",
+      "raisedWhen": "non-2xx after retries",
+      "recovery": "CDN failover (`streaming.cdn`)",
+      "retryable": true,
+      "autoRetry": true,
+      "userMessageKey": "error.network",
+      "spec": ["S13.3", "S13.4"],
+      "notes": "Automatic retry (§S13.4) applies only when the error is fatal (manifest).",
+      "since": "1.0",
+      "vastCodes": [301]
+    }
+  ]
+}

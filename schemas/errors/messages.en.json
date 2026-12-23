@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openplayer.dev/schemas/error-messages/v1.json",
+  "locale": "en",
+  "messages": {
+    "error.offline": "You're offline. Playback will continue when you're back online.",
+    "error.network": "We're having trouble playing this. Check your connection and try again.",
+    "error.region": "This video isn't available in your region.",
+    "error.unsupported": "This video can't be played on this device.",
+    "error.output": "Playback is blocked on this display connection. Try another screen or cable.",
+    "error.concurrency": "Too many screens are playing. Stop playback on another device to continue.",
+    "error.entitlement": "Your subscription doesn't include this channel.",
+    "error.protected-playback": "Protected playback is turned off on this device. Turn it on in the device or browser settings and try again.",
+    "error.drm": "We couldn't verify access to this video.",
+    "error.blocked": "This device has been blocked by your service provider.",
+    "error.generic": "Something went wrong."
+  }
+}

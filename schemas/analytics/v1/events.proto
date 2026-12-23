@@ -1,0 +1,286 @@
+// OpenPlayer analytics events: the protobuf sink format (plan.md §S10.2, analytics.sinks[].format "protobuf").
+//
+// The JSON Schemas in schemas/analytics/ are the source of truth; this file is their binary encoding.
+// A sink POSTs one serialised Batch with Content-Type application/x-protobuf (Content-Encoding gzip when
+// compression is gzip), plus the headers of §S10.7 rule 1.
+//
+// Mapping to the JSON form (normative):
+// - Field names are the JSON member names (snake_case). Convert with proto names preserved
+//   (protojson UseProtoNames, JsonFormat.printer().preservingProtoFieldNames()).
+// - Wall-clock fields of the envelope and batch (Batch.sent_at, Event.ts) are int64 epoch milliseconds,
+//   as §S1 requires for binary formats; the JSON form writes them as ISO-8601 UTC with milliseconds.
+//   Wall-clock values inside data (e.g. overlay_displayed.shown_at) keep their JSON string form.
+// - A JSON null is an unset field: scalar members that may be null are proto3 optional fields; message
+//   members (content, playback, user) are left unset.
+// - Members whose JSON value is an enum are strings carrying exactly the JSON values; the JSON Schema
+//   validates them.
+// - Content.metadata holds the Source.metadata members, which the JSON form writes directly into content.
+// - Event data: the five high-volume events have typed payload messages and producers MUST use them:
+//   heartbeat, timeupdate, volume_change, abr_decision, download_progress (§S10.5, §S10.9). Every other
+//   event carries its JSON data object unchanged in `data` (google.protobuf.Struct; numbers are doubles,
+//   exact for integers up to 2^53). Collectors MUST accept `data` for a typed event as well, because an
+//   event that gains a typed payload in a later minor version is still sent as `data` by older producers.
+//
+// Field numbers (evolution): numbers are never reused. Each message keeps a reserved block for future
+// specification fields; a minor version that adds a field takes its number from that block and narrows
+// the reservation in the same change (wire- and JSON-compatible: buf breaking runs with WIRE_JSON).
+// Numbers 1-15 encode in one byte and are kept for the most frequent fields.
+
+syntax = "proto3";
+
+package openplayer.analytics.v1;
+
+import "google/protobuf/struct.proto";
+
+option csharp_namespace = "OpenPlayer.Analytics.V1";
+option java_multiple_files = true;
+option java_outer_classname = "EventsProto";
+option java_package = "dev.openplayer.analytics.v1";
+
+// One analytics batch (§S10.2, schema AnalyticsBatch).
+message Batch {
+  // "openplayer.analytics/1.<minor>".
+  string schema = 1;
+  // UUIDv7 of the assembled batch; kept on re-sends.
+  string batch_id = 2;
+  // Transmission time, epoch milliseconds (device clock).
+  int64 sent_at = 3;
+  // Non-critical events dropped by queue overflow since the previous batch (§S10.7 rule 4).
+  int64 dropped_events = 4;
+  // Critical events dropped by overflow of queue.maxCriticalEvents (§S10.7 rule 4).
+  int64 dropped_critical_events = 5;
+  // Context shared by every event of the batch.
+  Context context = 6;
+  // Events in capture order.
+  repeated Event events = 7;
+
+  // Future batch-level fields.
+  reserved 8 to 15;
+}
+
+// Context shared by every event of a batch (schema AnalyticsContext).
+message Context {
+  // The device (AnalyticsContextDevice).
+  message Device {
+    // Analytics ID, or the security device ID for compliance sinks (§S17.2).
+    string id = 1;
+    // PlatformId (§S1).
+    string platform = 2;
+    string os = 3;
+    optional string os_version = 4;
+    optional string model = 5;
+    optional string manufacturer = 6;
+    // DeviceClass: low | mid | high.
+    string class = 7;
+    optional int32 screen_w = 8;
+    optional int32 screen_h = 9;
+    // AnalyticsHdrFormat values.
+    repeated string hdr = 10;
+    // ethernet | wifi | cellular | other | unknown.
+    string network = 11;
+
+    reserved 12 to 15;
+  }
+
+  // The integrating app (AnalyticsContextApp).
+  message App {
+    string id = 1;
+    string version = 2;
+    optional string tenant_id = 3;
+    optional string profile = 4;
+
+    reserved 5 to 15;
+  }
+
+  // The OpenPlayer package (AnalyticsContextSdk).
+  message Sdk {
+    string package = 1;
+    string version = 2;
+    string spec = 3;
+
+    reserved 4 to 15;
+  }
+
+  // Viewer identity (AnalyticsContextUser); hashed per identity.hash (§S10.6).
+  message User {
+    optional string id = 1;
+    optional string profile_id = 2;
+    optional string subscriber_id = 3;
+    optional string household_id = 4;
+    repeated string groups = 5;
+
+    reserved 6 to 15;
+  }
+
+  // Consent when the events were captured (AnalyticsContextConsent, §S17.1).
+  message Consent {
+    bool analytics = 1;
+    bool advertising = 2;
+    bool diagnostics = 3;
+    optional bool personalisation = 4;
+    optional bool vppa = 5;
+
+    reserved 6 to 15;
+  }
+
+  Device device = 1;
+  App app = 2;
+  Sdk sdk = 3;
+  // Unset when the batch carries no identity (necessary-only capture, compliance sinks, kids mode).
+  User user = 4;
+  Consent consent = 5;
+  // Experiment name -> variant (§S4.4).
+  map<string, string> experiments = 6;
+
+  reserved 7 to 15;
+}
+
+// Content being played (schema AnalyticsEventContent).
+message Content {
+  optional string id = 1;
+  // ContentType: vod | live | linear | event | ad.
+  string type = 2;
+  optional string channel_id = 3;
+  optional double duration_s = 4;
+  optional string rating = 5;
+
+  reserved 6 to 14;
+
+  // Source.metadata members (snake_case keys, scalar values); written directly into content in JSON.
+  map<string, google.protobuf.Value> metadata = 15;
+}
+
+// Playback state at capture (schema AnalyticsEventPlayback).
+message Playback {
+  optional double position_s = 1;
+  // AnalyticsPlayerState (§S3).
+  string state = 2;
+  // content | ad.
+  string context = 3;
+  // EngineId (§S5).
+  optional string engine = 4;
+  optional int64 bitrate_kbps = 5;
+  optional int32 width = 6;
+  optional int32 height = 7;
+  optional double fps = 8;
+  optional string video_codec = 9;
+  optional string audio_codec = 10;
+  optional string audio_lang = 11;
+  optional string text_lang = 12;
+  double rate = 13;
+  double volume = 14;
+  bool muted = 15;
+  bool fullscreen = 16;
+  bool pip = 17;
+  bool casting = 18;
+  optional double live_latency_s = 19;
+  optional double buffer_s = 20;
+  optional int64 bandwidth_kbps = 21;
+  optional string cdn = 22;
+
+  reserved 23 to 31;
+}
+
+// One event: the envelope (§S10.2) and its data.
+message Event {
+  // UUIDv7, the de-duplication key (§S10.7 rule 5).
+  string event_id = 1;
+  // Event name from schemas/analytics/event-catalogue.json.
+  string event = 2;
+  int64 seq = 3;
+  // Capture time, epoch milliseconds (device clock).
+  int64 ts = 4;
+  int64 mono_ms = 5;
+  // Unset until a first clock estimate exists (§S10.8).
+  optional int64 clock_offset_ms = 6;
+  // Unset for events outside a session.
+  optional string session_id = 7;
+  string player_id = 8;
+  optional string previous_session_id = 9;
+  // Unset when session_id is unset.
+  Content content = 10;
+  // Unset when session_id is unset.
+  Playback playback = 11;
+
+  // Future envelope fields (one-byte tags).
+  reserved 12 to 15;
+
+  // Event data: the typed payload of a high-volume event, otherwise the JSON data object.
+  oneof payload {
+    google.protobuf.Struct data = 16;
+    HeartbeatData heartbeat = 17;
+    TimeupdateData timeupdate = 18;
+    VolumeChangeData volume_change = 19;
+    AbrDecisionData abr_decision = 20;
+    DownloadProgressData download_progress = 21;
+  }
+
+  // Future typed payloads.
+  reserved 22 to 47;
+}
+
+// data of heartbeat (§S10.5): deltas since the previous heartbeat plus samples.
+message HeartbeatData {
+  int64 elapsed_ms = 1;
+  int64 play_ms = 2;
+  int64 pause_ms = 3;
+  int64 rebuffer_ms = 4;
+  int64 rebuffer_count = 5;
+  int64 ad_play_ms = 6;
+  int64 seeks_fwd = 7;
+  int64 seeks_back = 8;
+  int64 bytes = 9;
+  optional int64 avg_bitrate_kbps = 10;
+  int64 dropped_frames = 11;
+  int64 decoded_frames = 12;
+  optional double latency_s = 13;
+  optional double buffer_s = 14;
+  optional int64 bandwidth_kbps = 15;
+  optional string cdn = 16;
+  bool auto_tuned = 17;
+
+  reserved 18 to 31;
+}
+
+// data of timeupdate (§S10.9): empty; the position is in Playback.
+message TimeupdateData {
+  reserved 1 to 15;
+}
+
+// data of volume_change.
+message VolumeChangeData {
+  double from_volume = 1;
+  double to_volume = 2;
+  bool from_muted = 3;
+  bool to_muted = 4;
+  // user | api | system.
+  string cause = 5;
+
+  reserved 6 to 15;
+}
+
+// data of abr_decision (§S5.1).
+message AbrDecisionData {
+  string algorithm = 1;
+  string rule = 2;
+  double buffer_s = 3;
+  int64 throughput_kbps = 4;
+  int32 chosen_rung = 5;
+  int64 chosen_bitrate_kbps = 6;
+  optional int32 previous_rung = 7;
+  int32 ladder_size = 8;
+  optional int32 max_height = 9;
+  optional int64 max_bitrate_kbps = 10;
+
+  reserved 11 to 15;
+}
+
+// data of download_progress.
+message DownloadProgressData {
+  string download_id = 1;
+  int64 bytes_downloaded = 2;
+  optional int64 bytes_total = 3;
+  optional double percent = 4;
+
+  reserved 5 to 15;
+}

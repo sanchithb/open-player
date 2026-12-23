@@ -1,0 +1,94 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "eu-avmsd",
+  "version": "2026.1",
+  "title": "European Union — Audiovisual Media Services Directive (art. 6a, 7, 28b)",
+  "binds": ["publisher", "broadcaster"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": { "parental": { "ratingCards": true }, "overlays": { "ratingCard": { "enabled": true } } },
+  "locks": ["/parental/ratingCards", "/overlays/ratingCard/enabled"],
+  "guards": [
+    {
+      "id": "rating-cards",
+      "target": "config",
+      "message": "Content that may impair minors carries a rating (art. 6a, 28b)",
+      "rule": {
+        "and": [
+          { "eq": [{ "ptr": "/parental/ratingCards" }, true] },
+          { "eq": [{ "ptr": "/overlays/ratingCard/enabled" }, true] }
+        ]
+      }
+    },
+    {
+      "id": "captions-control",
+      "target": "config",
+      "message": "The captions control stays available at the first level (EN 301 549 clause 7.3; §S14.2)",
+      "rule": { "not": { "contains": [{ "ptr": "/ui/controls/hidden" }, "captions"] } }
+    },
+    {
+      "id": "audio-description-control",
+      "target": "config",
+      "message": "The audio-description control stays available at the first level (EN 301 549 clause 7.3; §S14.2)",
+      "rule": { "not": { "contains": [{ "ptr": "/ui/controls/hidden" }, "audioDescription"] } }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/eu-avmsd/*"],
+  "evidence": ["screenshots", "acr", "conformance-report"],
+  "notes": [
+    "Rating systems differ per member state; the host supplies Source.rating. Parental PIN (parental.enabled, switched on per user) and kids mode protect minors.",
+    "Art. 7: services become progressively accessible (captions, audio description, signing).",
+    "EMFA art. 20: operator launcher builds must not lock settings beyond what an active profile requires."
+  ]
+}

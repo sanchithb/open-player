@@ -1,0 +1,17 @@
+{
+  "id": "tick-cyclone-advisory-1",
+  "kind": "ticker",
+  "scope": "global",
+  "target": { "all": true, "regions": ["IN-TN", "IN-AP"] },
+  "timing": { "start": "now", "durationMs": 0, "expiresAt": "2026-12-18T18:00:00.000Z" },
+  "content": { "text": "Weather advisory: heavy rain expected along the coast tonight. Stay tuned to news channels for updates from the authorities.", "lang": "en" },
+  "style": {
+    "font": { "size": "3.4%", "weight": 600 },
+    "color": "#FFFFFF",
+    "background": { "color": "#000000", "opacity": 0.7, "padding": "0.5%", "radius": 0, "fullWidth": true }
+  },
+  "layout": { "anchor": "screen", "region": { "x": "0%", "y": "88%", "w": "100%", "h": "12%" }, "safeArea": "action", "avoid": ["captions"] },
+  "motion": { "type": "scroll", "direction": "rtl", "speedPxPerSec": 140, "loops": 3, "gapPx": 200 },
+  "behavior": { "layer": "ticker", "priority": 70, "persistAcrossContent": true, "persistAcrossUi": true },
+  "compliance": { "profile": "in-trai-sch3", "proof": true }
+}

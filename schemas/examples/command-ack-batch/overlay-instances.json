@@ -1,0 +1,6 @@
+{ "acks": [
+  { "cmdId": "cmd-01JFQ8Z5K3M2N4P6R8T0V2X4Y6", "issuer": "sms.example.com", "seq": 1234, "deviceId": "stb-7f3a9c21", "status": "displayed", "ts": "2026-12-18T10:00:00.120Z", "details": { "instance": 1 } },
+  { "cmdId": "cmd-01JFQ8Z5K3M2N4P6R8T0V2X4Y6", "issuer": "sms.example.com", "seq": 1234, "deviceId": "stb-7f3a9c21", "status": "completed", "ts": "2026-12-18T10:50:41.002Z", "details": { "instance": 6 } },
+  { "cmdId": "cmd-01JFQ9A2B4C6D8E0F2G4H6J8K0", "issuer": "sms.example.com", "seq": 1235, "deviceId": "stb-7f3a9c21", "status": "failed", "reason": "overlay-invalid", "ts": "2026-12-18T10:20:00.200Z", "details": { "code": 6004 } },
+  { "cmdId": "cmd-01JFQ9B7C9D1E3F5G7H9J1K3M5", "issuer": "sms.example.com", "seq": 1236, "deviceId": "stb-7f3a9c21", "status": "expired", "reason": "expired", "ts": "2026-12-18T12:00:00.000Z", "details": { "code": 6102 } }
+] }

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/log-record/v1.json",
+  "title": "LogRecord",
+  "description": "One log record (§S11): the unit of the ring buffer (logging.ringBufferSize), of DiagnosticsApi.getLogs(), of remote log batches, of crash reports and of diagnostics bundles. Field names are snake_case because records go to log sinks (§S1). Keys and URL query parameters matching logging.redact (case-insensitive) are replaced by [redacted] before the record is stored; DRM challenges and licenses appear only as size and SHA-256 (§S11).",
+  "x-spec": "S11",
+  "type": "object",
+  "properties": {
+    "ts": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Device wall-clock time of the record (§S1)." },
+    "mono_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Monotonic clock in ms when the record was written (§S1); only differences within one process are meaningful." },
+    "level": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LogLevel", "description": "Severity (§S11). Errors are logged at fatal, error or warn according to their severity (schemas/errors/README.md)." },
+    "cat": { "$ref": "#/$defs/LogRecordCategory", "description": "Module category (§S11)." },
+    "msg": { "type": "string", "minLength": 1, "description": "Message for developers, English, redacted." },
+    "data": { "type": "object", "description": "Extension point: structured fields of the record, snake_case keys, any JSON values, redacted like msg; {} when there are none. Error records carry the analytics ErrorData members (code, name, severity, …)." },
+    "session_id": {
+      "oneOf": [{ "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7" }, { "type": "null" }],
+      "description": "Analytics session the record belongs to (§S10.6); null outside a session."
+    },
+    "seq": { "type": "integer", "minimum": 1, "description": "Sequence number per process: every record written in the process (all players share the counter) gets the next value, starting at 1, so gaps show records filtered or lost." },
+    "player_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7", "description": "Player that wrote the record; absent for records written outside a player (before create() resolves, static functions)." },
+    "context": { "$ref": "#/$defs/LogContext", "description": "Present only on NDJSON lines of the remote log sink (one fully expanded record per line); absent everywhere else, where the enclosing document carries the context." }
+  },
+  "required": ["ts", "mono_ms", "level", "cat", "msg", "data", "session_id", "seq"],
+  "additionalProperties": false,
+  "$defs": {
+    "LogRecordCategory": {
+      "title": "LogRecordCategory",
+      "description": "Log category: the module that wrote the record (§S11).",
+      "type": "string",
+      "enum": [
+        "config", "net", "manifest", "abr", "buffer", "engine", "drm", "overlay", "command", "ads", "analytics", "ui", "a11y", "policy", "livetv",
+        "offline", "platform", "plugin"
+      ],
+      "x-enum-descriptions": {
+        "config": "ConfigManager (§S4).",
+        "net": "HTTP and transport.",
+        "manifest": "Manifest parsing.",
+        "abr": "ABR decisions (§S5.1).",
+        "buffer": "Buffering and the stall watchdog (§S3).",
+        "engine": "Engine adapter (§S5).",
+        "drm": "DrmManager (§S6).",
+        "overlay": "OverlayEngine (§S7).",
+        "command": "CommandChannel (§S12).",
+        "ads": "AdsManager (§S9).",
+        "analytics": "AnalyticsEngine (§S10).",
+        "ui": "Default UI (§S14).",
+        "a11y": "Accessibility (§S15).",
+        "policy": "PolicyEngine and compliance (§S18).",
+        "livetv": "LiveTvManager.",
+        "offline": "OfflineManager (§S6.8).",
+        "platform": "PlatformServices.",
+        "plugin": "Plugins."
+      }
+    },
+    "LogContext": {
+      "title": "LogContext",
+      "description": "Device, app and package of a log document (the analytics context without identity, consent and experiments).",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "device": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsContextDevice", "description": "The device; device.id is the analytics ID (§S17.2)." },
+        "app": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsContextApp", "description": "The integrating app." },
+        "sdk": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsContextSdk", "description": "The OpenPlayer package." }
+      },
+      "required": ["device", "app", "sdk"],
+      "additionalProperties": false
+    },
+    "DiagnosticsVersions": {
+      "title": "DiagnosticsVersions",
+      "description": "Versions of everything involved in playback, for crash reports and diagnostics snapshots (§S11).",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "sdk": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsContextSdk", "description": "OpenPlayer package and spec version." },
+        "app_version": { "type": "string", "minLength": 1, "description": "app.version." },
+        "os": { "type": "string", "minLength": 1, "description": "Operating system name, as AnalyticsContextDevice.os." },
+        "os_version": { "type": ["string", "null"], "minLength": 1, "description": "Operating system version; null when unknown." },
+        "runtime": { "type": ["string", "null"], "minLength": 1, "description": "Runtime or browser and its version where relevant, e.g. Chrome 131.0.6778.85, WebView 131, Tizen web runtime 8.0; null for native apps." },
+        "engines": {
+          "type": "array",
+          "items": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEngineInfo", "description": "An engine." },
+          "description": "Engines available and their capability flags (§S5)."
+        },
+        "plugins": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "description": "Registered plugin names (§S4.7 plugins), with versions when the plugin reports one (name@version)." }
+      },
+      "required": ["sdk", "app_version", "os", "os_version", "runtime", "engines", "plugins"],
+      "additionalProperties": false
+    }
+  }
+}

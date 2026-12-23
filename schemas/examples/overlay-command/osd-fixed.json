@@ -1,0 +1,17 @@
+{
+  "id": "osd-renewal-20261218",
+  "kind": "osd",
+  "scope": "global",
+  "target": { "groups": ["plan:basic"], "regions": ["IN"] },
+  "timing": { "start": "now", "durationMs": 15000, "expiresAt": "2026-12-31T18:29:59.000Z" },
+  "content": { "text": "Your pack expires on 31 Dec. Recharge to keep watching without interruption.", "lang": "en" },
+  "style": {
+    "font": { "size": "3%", "weight": 600 },
+    "color": "#FFFFFF",
+    "background": { "color": "#0D47A1", "opacity": 0.85, "padding": "0.8%", "radius": 8 }
+  },
+  "layout": { "anchor": "screen", "mode": "fixed", "position": { "x": "50%", "y": "80%" }, "align": "center", "valign": "bottom", "maxWidth": "70%" },
+  "motion": { "type": "fade", "fadeMs": 300 },
+  "behavior": { "priority": 60, "dismissible": true, "persistAcrossUi": true },
+  "meta": { "issuer": "sms.example.com", "campaignId": "renewal-dec" }
+}

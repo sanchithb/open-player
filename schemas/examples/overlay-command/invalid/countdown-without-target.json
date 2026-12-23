@@ -1,0 +1,1 @@
+{ "id": "cd-bad", "kind": "countdown", "content": { "text": "Kick-off in ${overlay.remaining}" } }

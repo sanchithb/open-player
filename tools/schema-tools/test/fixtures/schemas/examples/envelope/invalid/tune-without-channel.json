@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cmd-01JF000003",
+  "seq": 2,
+  "type": "player.tune",
+  "issuedAt": "2026-12-18T09:59:58Z",
+  "notBefore": null,
+  "payload": { "force": true }
+}

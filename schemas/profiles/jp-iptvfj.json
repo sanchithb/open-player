@@ -1,0 +1,58 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "jp-iptvfj",
+  "version": "2026.1",
+  "title": "Japan — IPTV Forum Japan specifications for IP re-broadcast (STD-0005 v1.6) with Marlin DRM",
+  "binds": ["dpo", "drm", "stb"],
+  "platforms": ["linux", "rdk", "androidtv", "tizen", "webos"],
+  "preset": {
+    "drm": { "preferred": { "default": ["marlin", "playready", "widevine"] } },
+    "overlays": { "emergency": { "enabled": true, "audioTone": true } },
+    "analytics": { "consent": { "required": true } }
+  },
+  "locks": ["/overlays/emergency/enabled", "/analytics/consent/required"],
+  "guards": [
+    {
+      "id": "emergency-enabled",
+      "target": "config",
+      "message": "Emergency warnings relayed by the operator are displayed",
+      "rule": { "eq": [{ "ptr": "/overlays/emergency/enabled" }, true] }
+    },
+    {
+      "id": "viewing-history-consent",
+      "target": "config",
+      "message": "Viewing history needs consent (MIC viewer-data guideline)",
+      "rule": { "eq": [{ "ptr": "/analytics/consent/required" }, true] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/jp-iptvfj/*"],
+  "evidence": ["conformance-report", "drm-report", "consent-log"],
+  "notes": [
+    "IP re-broadcast must be identical to the terrestrial service (STD-0005 v1.6); service identity is an operator obligation.",
+    "Marlin DRM ships as the marlin DrmSystemPlugin when a partner supplies an implementation (§S6.9); drm.keySystems.marlin carries its license settings, and the preset puts marlin first in drm.preferred.",
+    "ARIB captions and EWBS mapping as in jp-arib."
+  ]
+}

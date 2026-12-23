@@ -1,0 +1,96 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "in-mib-ott-a11y-2026",
+  "version": "2026.1",
+  "title": "India — MIB Accessibility Guidelines for OTT platforms, 6 February 2026",
+  "binds": ["publisher"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": { "accessibility": { "signLanguage": { "enabled": true } } },
+  "locks": ["/accessibility/signLanguage/enabled"],
+  "guards": [
+    {
+      "id": "captions-control",
+      "target": "config",
+      "message": "The captions control stays available at the first level (EN 301 549 clause 7.3; §S14.2)",
+      "rule": { "not": { "contains": [{ "ptr": "/ui/controls/hidden" }, "captions"] } }
+    },
+    {
+      "id": "audio-description-control",
+      "target": "config",
+      "message": "The audio-description control stays available at the first level (EN 301 549 clause 7.3; §S14.2)",
+      "rule": { "not": { "contains": [{ "ptr": "/ui/controls/hidden" }, "audioDescription"] } }
+    },
+    {
+      "id": "sign-language-window",
+      "target": "config",
+      "message": "Indian Sign Language is offered as a synchronised picture-in-picture window (§S15.5)",
+      "rule": { "eq": [{ "ptr": "/accessibility/signLanguage/enabled" }, true] }
+    },
+    {
+      "id": "sign-language-control",
+      "target": "config",
+      "message": "The sign-language control stays available when an ISL stream exists",
+      "rule": { "not": { "contains": [{ "ptr": "/ui/controls/hidden" }, "signLanguage"] } }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/in-mib-ott-a11y-2026/*"],
+  "evidence": ["acr", "a11y-usage-report", "conformance-report"],
+  "notes": [
+    "New content within 36 months needs at least one hearing feature (closed or open captions, or ISL) and audio description; this is a content obligation of the publisher.",
+    "CC, AD and ISL indicators (badges) also on trailers (§S15.4); apps compatible with assistive technologies (§S15.7).",
+    "An accessibility conformance report, then quarterly reports from usage analytics (§S10.11 #17, BE-5).",
+    "Exempt: live and deferred-live content, audio-only content and standalone content of 10 minutes or less."
+  ]
+}

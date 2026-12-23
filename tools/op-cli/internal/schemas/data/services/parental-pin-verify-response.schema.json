@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/parental-pin-verify-response/v1.json",
+  "title": "ParentalPinVerifyResponse",
+  "description": "Response of POST parental.pin.verifyUrl: HTTP 200 with this body for every attempt the server processed, correct or not. While the entry is locked the server does not check the PIN and answers ok false with lockedUntil. Any other status, a timeout or an invalid body means verification is unavailable: the content stays blocked (fail closed) and the PIN dialog offers to try again. analytics: parental_unlock on success, parental_block with action pin-locked when lockedUntil is set.",
+  "x-spec": "S14.6",
+  "type": "object",
+  "properties": {
+    "ok": { "type": "boolean", "description": "Whether the PIN was correct." },
+    "retriesLeft": { "type": ["integer", "null"], "minimum": 0, "description": "Attempts left before the entry is locked; null when the server does not limit attempts." },
+    "lockedUntil": {
+      "oneOf": [
+        { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+        { "type": "null" }
+      ],
+      "description": "End of the lock after too many wrong PINs; null when not locked."
+    }
+  },
+  "required": ["ok", "retriesLeft", "lockedUntil"],
+  "additionalProperties": false
+}

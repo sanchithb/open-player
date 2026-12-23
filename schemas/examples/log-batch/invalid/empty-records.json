@@ -1,0 +1,11 @@
+{
+  "schema": "openplayer.logs/1.0",
+  "batch_id": "0193d6d8-0c1d-7e2f-8a3b-4c5d6e7f8a9b",
+  "sent_at": "2026-12-18T10:14:11.000Z",
+  "context": {
+    "device": { "id": "3f2b8c1e-9d4a-4e7b-b6c5-1a2d3e4f5a6b", "platform": "tizen", "os": "tizen", "os_version": "8.0", "model": "UA55DU8000", "manufacturer": "Samsung", "class": "mid", "screen_w": 1920, "screen_h": 1080, "hdr": ["hdr10", "hlg"], "network": "ethernet" },
+    "app": { "id": "com.example.tv", "version": "4.2.0", "tenant_id": "example-in", "profile": "production" },
+    "sdk": { "package": "@openplayer/tizen", "version": "1.2.0", "spec": "1.0" }
+  },
+  "records": []
+}

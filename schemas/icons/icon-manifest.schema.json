@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/icon-manifest/v1.json",
+  "title": "IconManifest",
+  "description": "Manifest of an icon set (§S14.3): icon key to SVG file, provenance, and rendering flags. Read by op-cli icons build and by packages that bundle the set. The default set is schemas/icons/icons.json.",
+  "x-spec": "S14.3",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string", "const": "https://openplayer.dev/schemas/icon-manifest/v1.json", "description": "Schema of this document (schemas/README.md rule 11)." },
+    "set": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Name of the icon set, as selected by ui.theme.icons.set (§S14.3)." },
+    "license": { "type": "string", "minLength": 1, "description": "SPDX licence expression of the set's files (§S14.3; ADR 010)." },
+    "attribution": { "type": "string", "minLength": 1, "description": "Attribution required by the sources; also listed in the set's NOTICE file." },
+    "icons": {
+      "type": "object",
+      "description": "Icons by key: icon.* keys of §S14.3 and marker.<name> keys of the built-in marker icons (§S8.1).",
+      "propertyNames": { "pattern": "^(icon(\\.[a-z][a-zA-Z0-9]*)+|marker\\.[a-z0-9]+(-[a-z0-9]+)*)$" },
+      "additionalProperties": { "$ref": "#/$defs/IconManifestEntry" },
+      "minProperties": 1
+    }
+  },
+  "required": ["$schema", "set", "license", "icons"],
+  "additionalProperties": false,
+  "$defs": {
+    "IconManifestEntry": {
+      "title": "IconManifestEntry",
+      "description": "One icon of the set (§S14.3).",
+      "type": "object",
+      "properties": {
+        "file": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.svg$", "description": "SVG file name, relative to the set folder; kebab-case of the key (icon.volume.high → icon-volume-high.svg) (§S14.3)." },
+        "description": { "type": "string", "minLength": 1, "description": "What the icon shows and where the default UI uses it (§S14.2, §S14.3)." },
+        "multicolor": { "type": "boolean", "default": false, "description": "Keep the file's own colours instead of tinting with color.onSurface; equivalent to the #mc suffix of ui.theme.icons.overrides (§S14.3)." },
+        "rtlMirror": { "type": "boolean", "default": false, "description": "Mirror horizontally in right-to-left layouts (back, chevron). Transport icons never mirror (§S14.7)." },
+        "sha256": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex", "description": "SHA-256 of the file, lower-case hex; checked by the import script (§S14.3)." },
+        "source": {
+          "description": "Provenance of the artwork (§S14.3; ADR 010).",
+          "oneOf": [{ "$ref": "#/$defs/MaterialSymbolsSource" }, { "$ref": "#/$defs/OriginalIconSource" }]
+        }
+      },
+      "required": ["file", "description", "multicolor", "rtlMirror", "sha256", "source"],
+      "additionalProperties": false
+    },
+    "MaterialSymbolsSource": {
+      "title": "MaterialSymbolsSource",
+      "description": "A Google Material Symbols glyph (Apache-2.0), copied byte for byte from the npm package (§S14.3).",
+      "type": "object",
+      "properties": {
+        "kind": { "const": "material-symbols", "description": "Discriminator: a Material Symbols glyph." },
+        "name": { "type": "string", "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$", "description": "Material Symbols icon name, e.g. play_arrow." },
+        "style": { "type": "string", "enum": ["outlined", "rounded", "sharp"], "description": "Material Symbols style family." },
+        "fill": { "type": "integer", "enum": [0, 1], "description": "FILL axis: 0 outlined glyph, 1 filled glyph." },
+        "weight": { "type": "integer", "minimum": 100, "maximum": 700, "description": "wght axis of the package (svg-400 → 400)." },
+        "grade": { "type": "integer", "description": "GRAD axis of the package files." },
+        "opticalSize": { "type": "integer", "description": "opsz axis of the package files." },
+        "package": { "type": "string", "description": "npm package the file was copied from." },
+        "version": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SemVer", "description": "Version of that npm package." }
+      },
+      "required": ["kind", "name", "style", "fill", "weight", "grade", "opticalSize", "package", "version"],
+      "additionalProperties": false
+    },
+    "OriginalIconSource": {
+      "title": "OriginalIconSource",
+      "description": "Artwork drawn for OpenPlayer where Material Symbols has no suitable glyph (§S14.3).",
+      "type": "object",
+      "properties": {
+        "kind": { "const": "original", "description": "Discriminator: original artwork." },
+        "author": { "type": "string", "minLength": 1, "description": "Author, e.g. OpenPlayer contributors." },
+        "license": { "type": "string", "minLength": 1, "description": "SPDX licence of the file." },
+        "note": { "type": "string", "description": "Why an original was drawn, e.g. trademark constraints." }
+      },
+      "required": ["kind", "author", "license"],
+      "additionalProperties": false
+    }
+  }
+}

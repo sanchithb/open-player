@@ -1,0 +1,321 @@
+{
+  "schema": "openplayer.diagnostics/1.0",
+  "bundle_id": "0193d6e2-7d8e-7f90-a1b2-c3d4e5f60718",
+  "created_at": "2026-12-18T10:15:00.000Z",
+  "trigger": "command",
+  "ticket": "SUP-48213",
+  "command_id": "cmd-01JF8QA0LU",
+  "range": { "since": "2026-12-18T09:00:00.000Z", "until": null, "level": "info" },
+  "context": {
+    "device": { "id": "3f2b8c1e-9d4a-4e7b-b6c5-1a2d3e4f5a6b", "platform": "tizen", "os": "tizen", "os_version": "8.0", "model": "UA55DU8000", "manufacturer": "Samsung", "class": "mid", "screen_w": 1920, "screen_h": 1080, "hdr": ["hdr10", "hlg"], "network": "ethernet" },
+    "app": { "id": "com.example.tv", "version": "4.2.0", "tenant_id": "example-in", "profile": "production" },
+    "sdk": { "package": "@openplayer/tizen", "version": "1.2.0", "spec": "1.0" }
+  },
+  "snapshot": {
+    "versions": {
+      "sdk": { "package": "@openplayer/tizen", "version": "1.2.0", "spec": "1.0" },
+      "app_version": "4.2.0",
+      "os": "tizen",
+      "os_version": "8.0",
+      "runtime": "Tizen web runtime 8.0",
+      "engines": [
+        { "id": "avplay", "capabilities": ["inbandEvents", "keyStatusEvents", "multicast"] },
+        { "id": "openplayer-mse", "capabilities": ["managedStreaming", "customAbr", "networkHooks", "requestTimings", "inbandEvents", "scte35"] }
+      ],
+      "plugins": ["drmtoday-auth"]
+    },
+    "config_hash": "b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+    "compliance_profiles": ["in-it-rules-2021", "in-dpdp"],
+    "capabilities": {
+      "reason": "install",
+      "engines": [
+        { "id": "avplay", "capabilities": ["inbandEvents", "keyStatusEvents", "multicast"] },
+        { "id": "openplayer-mse", "capabilities": ["managedStreaming", "customAbr", "networkHooks", "requestTimings", "inbandEvents", "scte35"] }
+      ],
+      "video_codecs": ["avc1.640028", "hvc1.2.4.L153.B0", "av01.0.08M.10"],
+      "audio_codecs": ["mp4a.40.2", "ec-3", "opus"],
+      "hdr": ["hdr10", "hlg"],
+      "hdcp": "2.2",
+      "key_systems": [
+        { "key_system": "widevine", "key_system_string": "com.widevine.alpha", "security_level": "hardware", "video_robustness": ["HW_SECURE_ALL", "SW_SECURE_DECODE"], "audio_robustness": ["SW_SECURE_CRYPTO"], "encryption_schemes": ["cenc", "cbcs"], "persistent_license": true }
+      ],
+      "overlay_scope": "app",
+      "compat_workarounds": [],
+      "preset_conflicts": [
+        { "pointer": "/overlays/fingerprint/schedule/intervalSec", "profiles": ["in-trai-sch3", "in-trai-sch10"], "value": 600 }
+      ]
+    },
+    "stats": {
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "state": "error",
+      "playback": {
+        "position_s": 1234.5,
+        "state": "paused",
+        "context": "content",
+        "engine": "avplay",
+        "bitrate_kbps": 4500,
+        "width": 1920,
+        "height": 1080,
+        "fps": 50,
+        "video_codec": "hvc1.2.4.L123.B0",
+        "audio_codec": "mp4a.40.2",
+        "audio_lang": "hi",
+        "text_lang": null,
+        "rate": 1,
+        "volume": 0.8,
+        "muted": false,
+        "fullscreen": true,
+        "pip": false,
+        "casting": false,
+        "live_latency_s": 6.2,
+        "buffer_s": 22.1,
+        "bandwidth_kbps": 23000,
+        "cdn": "cdn1.example.com"
+      },
+      "format": "dash",
+      "key_system": "widevine",
+      "robustness": "HW_SECURE_ALL",
+      "security_level": "hardware",
+      "hdcp": "2.2",
+      "decoded_frames": 104250,
+      "dropped_frames": 125
+    },
+    "errors": [
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      },
+      {
+        "ts": "2026-12-18T10:14:09.900Z",
+        "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+        "error": { "code": 1002, "name": "HTTP_ERROR", "category": "network", "severity": "recoverable", "message": "License request failed with HTTP 503 after 3 attempts", "http_status": 503, "url": "https://license.example.com/widevine?ct=[redacted]", "retryable": true, "attempts": 3, "retried": false, "support_code": "OP-1002-2KJG", "user_message_key": "error.network" }
+      }
+    ]
+  },
+  "logs": [
+    {
+      "ts": "2026-12-18T09:59:57.400Z",
+      "mono_ms": 809745,
+      "level": "info",
+      "cat": "drm",
+      "msg": "License request sent",
+      "data": { "key_system": "widevine", "message_type": "license-request", "challenge_bytes": 2311, "challenge_sha256": "2dd00bd77e0222ced882665481a9c1d9f907309d16e05ed007a1ea63928477a9" },
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "seq": 4101,
+      "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+    },
+    {
+      "ts": "2026-12-18T09:59:57.720Z",
+      "mono_ms": 810065,
+      "level": "info",
+      "cat": "drm",
+      "msg": "License applied",
+      "data": { "key_system": "widevine", "latency_ms": 318, "license_bytes": 1734, "license_sha256": "cc1d3b0234846714b0aeda6cc34b057b4305bb83dd447fb88f816efeb59a4e96" },
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "seq": 4102,
+      "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+    },
+    { "ts": "2026-12-18T09:59:59.180Z", "mono_ms": 811525, "level": "info", "cat": "engine", "msg": "First frame", "data": { "startup_ms": 1380 }, "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71", "seq": 4103, "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f" },
+    { "ts": "2026-12-18T10:01:00.000Z", "mono_ms": 872345, "level": "warn", "cat": "buffer", "msg": "Rebuffering started", "data": { "cause": "underrun", "buffer_s": 0 }, "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71", "seq": 4104, "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f" },
+    { "ts": "2026-12-18T10:01:01.800Z", "mono_ms": 874145, "level": "info", "cat": "buffer", "msg": "Rebuffering ended", "data": { "duration_ms": 1800 }, "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71", "seq": 4105, "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f" },
+    {
+      "ts": "2026-12-18T10:14:09.900Z",
+      "mono_ms": 1662245,
+      "level": "error",
+      "cat": "net",
+      "msg": "License request failed: HTTP 503",
+      "data": { "url": "https://license.example.com/widevine?ct=[redacted]", "http_status": 503, "attempt": 3 },
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "seq": 4106,
+      "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+    },
+    {
+      "ts": "2026-12-18T10:14:10.000Z",
+      "mono_ms": 1662345,
+      "level": "fatal",
+      "cat": "drm",
+      "msg": "DRM_LICENSE_NETWORK",
+      "data": { "code": 4003, "name": "DRM_LICENSE_NETWORK", "severity": "fatal", "platform_code": "media3:6004", "support_code": "OP-4003-2KJG" },
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "seq": 4107,
+      "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+    }
+  ],
+  "dead_letters": [
+    {
+      "sink_id": "compliance",
+      "rejected_at": "2026-12-18T10:11:40.500Z",
+      "http_status": 400,
+      "batch": {
+        "schema": "openplayer.analytics/1.0",
+        "batch_id": "01a28898-6b20-735d-b963-d25cb8d422a4",
+        "sent_at": "2026-12-18T10:00:20.000Z",
+        "dropped_events": 0,
+        "context": {
+          "device": { "id": "MAC-00-1A-2B-3C-4D-5E", "platform": "rdk", "os": "rdk", "os_version": "8.1", "model": "STB-4K-X1", "manufacturer": "Example Devices", "class": "low", "screen_w": 1920, "screen_h": 1080, "hdr": [], "network": "ethernet" },
+          "app": { "id": "in.example.dpo.stb", "version": "1.0.0", "tenant_id": "example-dpo", "profile": null },
+          "sdk": { "package": "libopenplayer", "version": "1.0.0", "spec": "1.0" },
+          "consent": { "analytics": false, "advertising": false, "diagnostics": false },
+          "experiments": {}
+        },
+        "events": [
+          {
+            "event_id": "01a28898-4493-7379-8922-58798af32a7a",
+            "event": "overlay_displayed",
+            "seq": 64,
+            "ts": "2026-12-18T10:00:10.131Z",
+            "mono_ms": 822476,
+            "clock_offset_ms": -42,
+            "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+            "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "content": { "id": "live-ch-101", "type": "linear", "channel_id": "ch-101", "duration_s": null, "rating": null },
+            "playback": {
+              "position_s": 1234.5,
+              "state": "playing",
+              "context": "content",
+              "engine": "gstreamer",
+              "bitrate_kbps": 8000,
+              "width": 1920,
+              "height": 1080,
+              "fps": 25,
+              "video_codec": "avc1.640028",
+              "audio_codec": "mp4a.40.2",
+              "audio_lang": "hi",
+              "text_lang": null,
+              "rate": 1,
+              "volume": 0.8,
+              "muted": false,
+              "fullscreen": true,
+              "pip": false,
+              "casting": false,
+              "live_latency_s": null,
+              "buffer_s": 22.1,
+              "bandwidth_kbps": null,
+              "cdn": null
+            },
+            "data": {
+              "overlay_id": "fp-ch101-20261218-1000",
+              "instance": 3,
+              "kind": "fingerprint",
+              "scope": "content",
+              "visibility": "overt",
+              "source": "command",
+              "shown_at": "2026-12-18T10:00:00.120Z",
+              "hidden_at": "2026-12-18T10:00:10.131Z",
+              "duration_ms": 10011,
+              "hidden_reason": "expired",
+              "rect": { "x": 0.61, "y": 0.22, "w": 0.18, "h": 0.04, "anchor": "video" },
+              "text_sha256": "7e7e7b8870ea2e3967bf089e7f62592577d116a8e6d0941be73de8038bd86ebd",
+              "style_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+              "verification": { "samples": 20, "failed": 0, "topmost": true },
+              "media_time_start": 1234.5,
+              "subscriber_id_hash": "64f3342fe546f8791d7b8239a235290a55c3c6898d6e065821fa2e1eb1a185d7",
+              "app_screen": "player",
+              "command_seq": 1234,
+              "issuer": "sms.example.com",
+              "sig_kid": "cmd-2026-1",
+              "profile": "in-trai-sch3",
+              "scope_achieved": "system"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

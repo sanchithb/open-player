@@ -1,0 +1,75 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.mapping.tizen-avplay.001",
+  "title": "Tizen AVPlay onerror values → OpenPlayer codes (§S13.2 Tizen AVPlay row)",
+  "spec": ["S13.2", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["errorMapping:tizen-avplay"],
+  "steps": [
+    {
+      "mapError": { "source": "tizen-avplay", "platformCode": "avplay:PLAYER_ERROR_CONNECTION_FAILED" },
+      "saveAs": "m1"
+    },
+    {
+      "mapError": { "source": "tizen-avplay", "platformCode": "avplay:PLAYER_ERROR_NOT_SUPPORTED_FILE" },
+      "saveAs": "m2"
+    },
+    { "mapError": { "source": "tizen-avplay", "platformCode": "avplay:PLAYER_ERROR_INVALID_URI" }, "saveAs": "m3" },
+    { "mapError": { "source": "tizen-avplay", "platformCode": "avplay:PLAYER_ERROR_SEEK_FAILED" }, "saveAs": "m4" }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/m1/value/error",
+        "match": {
+          "code": 1002,
+          "name": "HTTP_ERROR",
+          "severity": "recoverable",
+          "platformCode": "avplay:PLAYER_ERROR_CONNECTION_FAILED"
+        }
+      },
+      { "pointer": "/m1/value/via", "match": "row" },
+      { "pointer": "/m1/value/rule", "match": "avplay-connection-failed" },
+      {
+        "pointer": "/m2/value/error",
+        "match": {
+          "code": 2002,
+          "name": "FORMAT_UNSUPPORTED",
+          "severity": "fatal",
+          "platformCode": "avplay:PLAYER_ERROR_NOT_SUPPORTED_FILE"
+        }
+      },
+      { "pointer": "/m2/value/via", "match": "row" },
+      { "pointer": "/m2/value/rule", "match": "avplay-not-supported-file" },
+      {
+        "pointer": "/m3/value/error",
+        "match": {
+          "code": 2009,
+          "name": "SOURCE_NOT_FOUND",
+          "severity": "fatal",
+          "platformCode": "avplay:PLAYER_ERROR_INVALID_URI"
+        }
+      },
+      { "pointer": "/m3/value/via", "match": "row" },
+      { "pointer": "/m3/value/rule", "match": "avplay-invalid-uri" },
+      {
+        "pointer": "/m4/value/error",
+        "match": {
+          "code": 3003,
+          "name": "MEDIA_PIPELINE_ERROR",
+          "severity": "recoverable",
+          "platformCode": "avplay:PLAYER_ERROR_SEEK_FAILED"
+        }
+      },
+      { "pointer": "/m4/value/via", "match": "row" },
+      { "pointer": "/m4/value/rule", "match": "avplay-seek-failed" }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.2: PLAYER_ERROR_CONNECTION_FAILED → 1002 · PLAYER_ERROR_NOT_SUPPORTED_FILE → 2002 · PLAYER_ERROR_INVALID_URI → 2009 · PLAYER_ERROR_SEEK_FAILED → 3003.",
+    "Evaluation (schemas/errors/README.md): common rules first, then the source's rows in order, then the source's fallbackCode; an input that is not supplied never satisfies a condition. Severity is the catalogue severity, escalated to fatal for 1002–1004 when requestType is manifest."
+  ]
+}

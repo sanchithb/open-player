@@ -1,0 +1,1 @@
+{ "id": "fm-bad-1", "kind": "forced-message", "content": { "text": "Payment pending" }, "behavior": { "requireAck": false } }

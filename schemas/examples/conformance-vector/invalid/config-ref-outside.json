@@ -1,0 +1,1 @@
+{ "id": "config.ref.001", "spec": ["S4.2"], "specVersion": "1.0", "tiers": [1], "platforms": "all", "config": { "$ref": "../secrets.json" }, "steps": [], "expect": {} }

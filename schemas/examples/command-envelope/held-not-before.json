@@ -1,0 +1,9 @@
+{ "v": 1, "id": "cmd-01JFQAYNZ3A5B7C9D1E3F5G7H9", "seq": 1320, "issuer": "sms.example.com", "type": "overlay.show",
+  "issuedAt": "2026-12-18T18:00:00.000Z", "notBefore": "2026-12-31T18:25:00.000Z", "expiresAt": "2026-12-31T19:00:00.000Z",
+  "target": { "all": true, "regions": ["IN"] },
+  "payload": { "id": "ny-countdown", "kind": "countdown", "scope": "global",
+    "timing": { "start": "now", "expiresAt": "2026-12-31T18:30:00.000Z" },
+    "content": { "text": "Happy New Year in ${overlay.remaining}", "lang": "en", "countdown": { "to": "2026-12-31T18:30:00.000Z", "format": "minutes" } },
+    "layout": { "anchor": "screen", "mode": "preset", "preset": "top-center" } },
+  "ack": { "required": true, "levels": ["received", "displayed", "completed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..CCKFbVcmFBA3j7amjiAgDo4AUA6QkOvH0-1kSZhWDWQFM6ESmz6lIavWMnT4rXvnb5dVMDxBcNIJqyD8lWYwCg" }

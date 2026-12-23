@@ -1,0 +1,76 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.mapping.web-mse-eme.001",
+  "title": "MSE and EME failures → OpenPlayer codes (§S13.2 Web MSE / EME row)",
+  "spec": ["S13.2", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["errorMapping:web-mse-eme"],
+  "steps": [
+    { "mapError": { "source": "web-mse-eme", "platformCode": "mse:appendBuffer/QuotaExceededError" }, "saveAs": "m1" },
+    {
+      "mapError": { "source": "web-mse-eme", "platformCode": "eme:requestMediaKeySystemAccess/NotSupportedError" },
+      "saveAs": "m2"
+    },
+    { "mapError": { "source": "web-mse-eme", "platformCode": "eme:setServerCertificate/TypeError" }, "saveAs": "m3" },
+    {
+      "mapError": { "source": "web-mse-eme", "platformCode": "eme:generateRequest/NotSupportedError" },
+      "saveAs": "m4"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/m1/value/error",
+        "match": {
+          "code": 3009,
+          "name": "BUFFER_QUOTA_EXCEEDED",
+          "severity": "recoverable",
+          "platformCode": "mse:appendBuffer/QuotaExceededError"
+        }
+      },
+      { "pointer": "/m1/value/via", "match": "row" },
+      { "pointer": "/m1/value/rule", "match": "mse-append-quota" },
+      {
+        "pointer": "/m2/value/error",
+        "match": {
+          "code": 4001,
+          "name": "DRM_NO_SUPPORTED_KEY_SYSTEM",
+          "severity": "fatal",
+          "platformCode": "eme:requestMediaKeySystemAccess/NotSupportedError"
+        }
+      },
+      { "pointer": "/m2/value/via", "match": "row" },
+      { "pointer": "/m2/value/rule", "match": "eme-request-access" },
+      {
+        "pointer": "/m3/value/error",
+        "match": {
+          "code": 4002,
+          "name": "DRM_CERTIFICATE_FAILED",
+          "severity": "fatal",
+          "platformCode": "eme:setServerCertificate/TypeError"
+        }
+      },
+      { "pointer": "/m3/value/via", "match": "row" },
+      { "pointer": "/m3/value/rule", "match": "eme-server-certificate" },
+      {
+        "pointer": "/m4/value/error",
+        "match": {
+          "code": 4006,
+          "name": "DRM_SESSION_FAILED",
+          "severity": "fatal",
+          "platformCode": "eme:generateRequest/NotSupportedError"
+        }
+      },
+      { "pointer": "/m4/value/via", "match": "row" },
+      { "pointer": "/m4/value/rule", "match": "eme-generate-request" }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.2: QuotaExceededError from appendBuffer → 3009 · requestMediaKeySystemAccess rejected for every config → 4001 · setServerCertificate rejected → 4002 · generateRequest rejected → 4006.",
+    "Rows with a platformCode ending in * match by prefix (<method>/ followed by any DOMException name).",
+    "Evaluation (schemas/errors/README.md): common rules first, then the source's rows in order, then the source's fallbackCode; an input that is not supplied never satisfies a condition. Severity is the catalogue severity, escalated to fatal for 1002–1004 when requestType is manifest."
+  ]
+}

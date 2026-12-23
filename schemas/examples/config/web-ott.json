@@ -1,0 +1,45 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "app": { "id": "com.example.web", "name": "Example Web", "version": "2.3.1", "tenantId": "example-eu" },
+  "playback": {
+    "autoplay": "muted-fallback",
+    "resume": { "enabled": true, "readUrl": "https://api.example.com/v1/resume/${content.id}", "writeUrl": "https://api.example.com/v1/resume",
+                "headers": { "Authorization": "Bearer ${token:api}" } },
+    "preferredAudioLanguages": ["en", "fr"], "preferredTextLanguages": ["en"],
+    "engine": { "web": "auto", "safari": "native" }
+  },
+  "streaming": { "abr": { "dataSaver": "cellular" }, "cmcd": { "enabled": true, "version": 1, "transmission": "query", "keys": ["br", "bl", "ot", "sid", "cid", "su"] } },
+  "drm": {
+    "keySystems": {
+      "widevine": { "licenseUrl": "https://license.example.com/widevine", "headers": { "Authorization": "Bearer ${token:drm}" },
+                    "robustness": { "video": ["SW_SECURE_DECODE"], "audio": ["SW_SECURE_CRYPTO"] } },
+      "playready": { "licenseUrl": "https://license.example.com/playready", "headers": { "Authorization": "Bearer ${token:drm}" } },
+      "fairplay": { "certificateUrl": "https://license.example.com/fairplay/cert", "licenseUrl": "https://license.example.com/fairplay",
+                    "headers": { "Authorization": "Bearer ${token:drm}" } }
+    },
+    "outputPolicy": { "maxHeightBySecurity": { "software": 1080 } }
+  },
+  "ads": {
+    "enabled": true,
+    "schedule": { "breaks": [{ "id": "pre", "offset": "start", "vastUrl": "https://ads.example.com/vast?pos=pre&gdpr_consent=[GDPRCONSENT]&cb=${random}" },
+                             { "id": "mid-50", "offset": "50%", "vastUrl": "https://ads.example.com/vast?pos=mid&gdpr_consent=[GDPRCONSENT]&cb=${random}" }] },
+    "rules": { "frequencyCap": { "maxBreaksPerHour": 4 }, "pauseAds": { "enabled": true, "afterSec": 5, "vastUrl": "https://ads.example.com/vast?pos=pause" } },
+    "omid": { "enabled": true }
+  },
+  "analytics": {
+    "sinks": [
+      { "id": "main", "type": "http", "url": "https://collector.example.com/v1/events", "format": "ndjson",
+        "headers": { "Authorization": "Bearer ${token:analytics}" } },
+      { "id": "errors", "type": "otlp-http", "purpose": "diagnostics", "url": "https://otel.example.com/v1/logs", "events": ["error", "capability_report"] }
+    ],
+    "consent": { "categories": ["analytics", "advertising", "diagnostics", "personalisation"] }
+  },
+  "logging": { "level": "info", "console": true },
+  "ui": {
+    "theme": { "base": "dark", "tokens": { "color.primary": "#1DB954", "size.icon@tv": 40 }, "fonts": [{ "family": "Inter", "url": "https://cdn.example.com/fonts/inter.woff2", "weight": 400 }] },
+    "keyboard": { "map": { "p": "play-pause", "k": null } },
+    "i18n": { "strings": { "en": { "error.generic": "Something went wrong. Please try again." } } }
+  },
+  "privacy": { "consentProvider": "tcf" }
+}

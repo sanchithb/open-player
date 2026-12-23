@@ -1,0 +1,13 @@
+{
+  "id": "eas-20261218-0412",
+  "kind": "emergency",
+  "scope": "global",
+  "target": { "all": true, "regions": ["US-FL"] },
+  "timing": { "start": "now", "durationMs": 0, "expiresAt": "2026-12-18T06:00:00.000Z" },
+  "content": { "text": "EMERGENCY ALERT: Hurricane warning for Miami-Dade County until 6:00 AM. Follow evacuation orders from local officials.", "lang": "en" },
+  "style": { "font": { "size": "3.6%", "weight": 800 }, "color": "#FFFFFF", "background": { "color": "#B00020", "opacity": 1, "padding": "0.6%", "radius": 0, "fullWidth": true } },
+  "layout": { "anchor": "screen", "region": { "x": "0%", "y": "0%", "w": "100%", "h": "14%" }, "safeArea": "action", "avoid": [] },
+  "motion": { "type": "scroll", "direction": "rtl", "speedPxPerSec": 120, "loops": 0 },
+  "behavior": { "layer": "emergency", "priority": 100, "preempt": true, "persistAcrossContent": true, "persistAcrossUi": true, "showDuringAds": true },
+  "compliance": { "profile": "us-eas", "proof": true }
+}

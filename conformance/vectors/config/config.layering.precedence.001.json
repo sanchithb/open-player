@@ -1,0 +1,79 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.layering.precedence.001",
+  "title": "Layers 1, 2, 4, 5, 6, 7, 8 and 9: each key is set by two adjacent layers and the higher one wins",
+  "spec": ["S4.2", "S4.3", "S4.4", "S4.6"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["netMock", "platformDefaults"],
+  "harness": {
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "platformDefaults": { "playback": { "offlineTimeoutSec": 61 }, "logging": { "ringBufferSize": 1000 } }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "extends": ["https://config.example.com/v1/base.json"],
+    "remote": {
+      "url": "https://config.example.com/v1/player/${device.platform}/${app.version}.json",
+      "signature": { "required": false }
+    },
+    "streaming": { "stallMaxRecoveries": 5 },
+    "markers": { "clusterMinPx": 13 },
+    "overrides": [
+      {
+        "id": "app-4",
+        "when": { "appVersion": { "gte": "4.0" } },
+        "set": { "thumbnails": { "preloadWindowSec": 122 }, "ui": { "controls": { "autoHideMs": 3100 } } }
+      }
+    ]
+  },
+  "configOverrides": { "ui": { "controls": { "autoHideMs": 3200 } }, "streaming": { "stallWatchdogMs": 2100 } },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": { "method": "GET", "url": "https://config.example.com/v1/base.json" },
+          "respond": { "json": { "logging": { "ringBufferSize": 1100 }, "streaming": { "stallMaxRecoveries": 4 } } }
+        },
+        {
+          "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/v1/player/[a-z]+/4\\.2\\.0\\.json$" },
+          "respond": { "json": { "markers": { "clusterMinPx": 14 }, "thumbnails": { "preloadWindowSec": 121 } } }
+        }
+      ]
+    },
+    { "call": "config.get", "saveAs": "created" },
+    { "configure": { "streaming": { "stallWatchdogMs": 2200 } }, "saveAs": "c9" },
+    { "call": "config.get", "saveAs": "after" }
+  ],
+  "expect": {
+    "results": [
+      { "pointer": "/created/value/playback/offlineTimeoutSec", "match": 61 },
+      { "pointer": "/created/value/logging/ringBufferSize", "match": 1100 },
+      { "pointer": "/created/value/streaming/stallMaxRecoveries", "match": 5 },
+      { "pointer": "/created/value/markers/clusterMinPx", "match": 14 },
+      { "pointer": "/created/value/thumbnails/preloadWindowSec", "match": 122 },
+      { "pointer": "/created/value/ui/controls/autoHideMs", "match": 3200 },
+      { "pointer": "/created/value/streaming/stallWatchdogMs", "match": 2100 },
+      {
+        "pointer": "/c9/value",
+        "match": { "applied": ["/streaming/stallWatchdogMs"], "deferred": [], "rejected": [] }
+      },
+      { "pointer": "/after/value/streaming/stallWatchdogMs", "match": 2200 }
+    ],
+    "requests": [
+      { "method": "GET", "url": "https://config.example.com/v1/base.json", "count": 1 },
+      {
+        "method": "GET",
+        "urlPattern": "^https://config\\.example\\.com/v1/player/[a-z]+/4\\.2\\.0\\.json$",
+        "count": 1
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "Pairs (lower → higher layer): offlineTimeoutSec 60 (L1) → 61 (L2 platform defaults, harness.platformDefaults); ringBufferSize 1000 (L2) → 1100 (L4 extends); stallMaxRecoveries 4 (L4) → 5 (L5 main); clusterMinPx 13 (L5) → 14 (L6 remote); preloadWindowSec 121 (L6) → 122 (L7 override app-4, appVersion 4.2.0 ≥ 4.0); autoHideMs 3100 (L7) → 3200 (L8 configOverrides); stallWatchdogMs 2100 (L8) → 2200 (L9 configure, x-apply hot → applied).",
+    "The remote document is unsigned (remote.signature.required false), so it may change these unlocked keys (§S4.2 locks). Layer 3 is checked in config.layering.profile-preset.001."
+  ]
+}

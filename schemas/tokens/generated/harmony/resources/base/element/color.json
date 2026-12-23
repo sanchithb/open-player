@@ -1,0 +1,312 @@
+{
+  "color": [
+    {
+      "name": "op_color_primary",
+      "value": "#3D7EFF"
+    },
+    {
+      "name": "op_color_on_primary",
+      "value": "#000000"
+    },
+    {
+      "name": "op_color_surface",
+      "value": "#000000"
+    },
+    {
+      "name": "op_color_on_surface",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_color_on_surface_muted",
+      "value": "#B3FFFFFF"
+    },
+    {
+      "name": "op_color_progress_track",
+      "value": "#33FFFFFF"
+    },
+    {
+      "name": "op_color_progress_seekable",
+      "value": "#4DFFFFFF"
+    },
+    {
+      "name": "op_color_progress_buffered",
+      "value": "#66FFFFFF"
+    },
+    {
+      "name": "op_color_progress_played",
+      "value": "$color:op_color_primary"
+    },
+    {
+      "name": "op_color_progress_thumb",
+      "value": "$color:op_color_progress_played"
+    },
+    {
+      "name": "op_color_progress_ad",
+      "value": "#FFC107"
+    },
+    {
+      "name": "op_color_progress_heatmap",
+      "value": "#40FFFFFF"
+    },
+    {
+      "name": "op_color_live",
+      "value": "#E53935"
+    },
+    {
+      "name": "op_color_focus",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_color_error",
+      "value": "#FF5252"
+    },
+    {
+      "name": "op_color_scrim",
+      "value": "#000000"
+    },
+    {
+      "name": "op_color_badge_background",
+      "value": "#26FFFFFF"
+    },
+    {
+      "name": "op_color_badge_text",
+      "value": "$color:op_color_on_surface"
+    },
+    {
+      "name": "op_color_badge_border",
+      "value": "#00FFFFFF"
+    },
+    {
+      "name": "op_color_marker_default",
+      "value": "$color:op_color_on_surface"
+    },
+    {
+      "name": "op_theme_dark_color_primary",
+      "value": "#3D7EFF"
+    },
+    {
+      "name": "op_theme_light_color_primary",
+      "value": "#2563EB"
+    },
+    {
+      "name": "op_theme_high_contrast_color_primary",
+      "value": "#FFD600"
+    },
+    {
+      "name": "op_theme_dark_color_on_primary",
+      "value": "#000000"
+    },
+    {
+      "name": "op_theme_light_color_on_primary",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_theme_high_contrast_color_on_primary",
+      "value": "#000000"
+    },
+    {
+      "name": "op_theme_dark_color_surface",
+      "value": "#000000"
+    },
+    {
+      "name": "op_theme_light_color_surface",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_theme_high_contrast_color_surface",
+      "value": "#000000"
+    },
+    {
+      "name": "op_theme_dark_color_on_surface",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_on_surface",
+      "value": "#1F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_on_surface",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_theme_dark_color_on_surface_muted",
+      "value": "#B3FFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_on_surface_muted",
+      "value": "#B31F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_on_surface_muted",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_theme_dark_color_progress_track",
+      "value": "#33FFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_progress_track",
+      "value": "#331F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_progress_track",
+      "value": "#66FFFFFF"
+    },
+    {
+      "name": "op_theme_dark_color_progress_seekable",
+      "value": "#4DFFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_progress_seekable",
+      "value": "#4D1F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_progress_seekable",
+      "value": "#8CFFFFFF"
+    },
+    {
+      "name": "op_theme_dark_color_progress_buffered",
+      "value": "#66FFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_progress_buffered",
+      "value": "#661F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_progress_buffered",
+      "value": "#B3FFFFFF"
+    },
+    {
+      "name": "op_theme_dark_color_progress_played",
+      "value": "$color:op_theme_dark_color_primary"
+    },
+    {
+      "name": "op_theme_light_color_progress_played",
+      "value": "$color:op_theme_light_color_primary"
+    },
+    {
+      "name": "op_theme_high_contrast_color_progress_played",
+      "value": "$color:op_theme_high_contrast_color_primary"
+    },
+    {
+      "name": "op_theme_dark_color_progress_thumb",
+      "value": "$color:op_theme_dark_color_progress_played"
+    },
+    {
+      "name": "op_theme_light_color_progress_thumb",
+      "value": "$color:op_theme_light_color_progress_played"
+    },
+    {
+      "name": "op_theme_high_contrast_color_progress_thumb",
+      "value": "$color:op_theme_high_contrast_color_progress_played"
+    },
+    {
+      "name": "op_theme_dark_color_progress_ad",
+      "value": "#FFC107"
+    },
+    {
+      "name": "op_theme_light_color_progress_ad",
+      "value": "#B45309"
+    },
+    {
+      "name": "op_theme_high_contrast_color_progress_ad",
+      "value": "#00E5FF"
+    },
+    {
+      "name": "op_theme_dark_color_progress_heatmap",
+      "value": "#40FFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_progress_heatmap",
+      "value": "#401F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_progress_heatmap",
+      "value": "#66FFFFFF"
+    },
+    {
+      "name": "op_theme_dark_color_live",
+      "value": "#E53935"
+    },
+    {
+      "name": "op_theme_light_color_live",
+      "value": "#D32F2F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_live",
+      "value": "#FF5252"
+    },
+    {
+      "name": "op_theme_dark_color_focus",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_focus",
+      "value": "#1F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_focus",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_theme_dark_color_error",
+      "value": "#FF5252"
+    },
+    {
+      "name": "op_theme_light_color_error",
+      "value": "#C62828"
+    },
+    {
+      "name": "op_theme_high_contrast_color_error",
+      "value": "#FF6E6E"
+    },
+    {
+      "name": "op_theme_dark_color_badge_background",
+      "value": "#26FFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_badge_background",
+      "value": "#1F1F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_badge_background",
+      "value": "#000000"
+    },
+    {
+      "name": "op_theme_dark_color_badge_text",
+      "value": "$color:op_theme_dark_color_on_surface"
+    },
+    {
+      "name": "op_theme_light_color_badge_text",
+      "value": "$color:op_theme_light_color_on_surface"
+    },
+    {
+      "name": "op_theme_high_contrast_color_badge_text",
+      "value": "$color:op_theme_high_contrast_color_on_surface"
+    },
+    {
+      "name": "op_theme_dark_color_badge_border",
+      "value": "#00FFFFFF"
+    },
+    {
+      "name": "op_theme_light_color_badge_border",
+      "value": "#001F1F1F"
+    },
+    {
+      "name": "op_theme_high_contrast_color_badge_border",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "op_theme_dark_color_marker_default",
+      "value": "$color:op_theme_dark_color_on_surface"
+    },
+    {
+      "name": "op_theme_light_color_marker_default",
+      "value": "$color:op_theme_light_color_on_surface"
+    },
+    {
+      "name": "op_theme_high_contrast_color_marker_default",
+      "value": "$color:op_theme_high_contrast_color_on_surface"
+    }
+  ]
+}

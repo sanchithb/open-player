@@ -1,0 +1,76 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.token-provider.001",
+  "title": "${token:<name>} awaits the host's token provider; the token is encoded in the URL and verbatim in headers",
+  "spec": ["S4.5", "S6.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "netMock", "virtualClock", "stateCapture", "tokenProviders"],
+  "clock": "virtual",
+  "harness": {
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "engine": "scripted",
+    "tokenProviders": { "drm": { "value": "tok/en 1", "delayMs": 20 } }
+  },
+  "host": { "userId": "user-42", "subscriberId": "SUB-9001", "attributes": { "campaign": "Diwali Sale/2026 & more" } },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": { "url": null },
+    "drm": {
+      "preferred": { "default": ["widevine"] },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv?t=${token:drm}",
+          "headers": { "Authorization": "Bearer ${token:drm}" }
+        }
+      }
+    }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": { "method": "POST", "urlPattern": "^https://license\\.example\\.com/" },
+          "respond": { "status": 200, "bodyBase64": "AQID" }
+        },
+        { "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }
+      ]
+    },
+    { "call": "load", "await": false, "saveAs": "load1" },
+    {
+      "emit": { "type": "drm", "kind": "challenge", "keySystem": "widevine", "challengeBase64": "Q0hBTExFTkdFLTE=" },
+      "comment": "during loading the CDM asks for a license: the player builds the request from drm.keySystems.widevine (§S6.4)"
+    },
+    { "advanceMs": 19 },
+    {
+      "assert": { "requests": [{ "urlPattern": "^https://license\\.example\\.com/", "absent": true }] },
+      "comment": "the provider has not answered yet"
+    },
+    { "advanceMs": 1 },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        { "type": "tracks", "video": [{ "id": "v1080", "width": 1920, "height": 1080 }], "audio": [], "text": [] }
+      ]
+    },
+    { "waitFor": { "call": "load1" } }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "count": 1,
+        "url": "https://license.example.com/wv?t=tok%2Fen%201",
+        "headers": { "Authorization": "Bearer tok/en 1" }
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S4.5: ${token:drm} awaits CreateOptions.tokenProviders.drm (harness.tokenProviders: value \"tok/en 1\" after 20 virtual ms); the request is built only when the token arrives, so nothing is sent at 19 ms.",
+    "One provider call serves every occurrence in the request (G0 decision); URL: tok%2Fen%201, header: Bearer tok/en 1."
+  ]
+}

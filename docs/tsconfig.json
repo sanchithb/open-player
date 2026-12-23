@@ -1,0 +1,10 @@
+{
+  // Editor support only: Docusaurus does not type-check. A `tsc` run additionally needs @types/react.
+  "extends": "@docusaurus/tsconfig",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "noEmit": true,
+    "strict": true
+  },
+  "include": ["docusaurus.config.ts", "sidebars.ts", "src"]
+}

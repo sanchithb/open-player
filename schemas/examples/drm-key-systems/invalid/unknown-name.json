@@ -1,0 +1,207 @@
+{
+  "updated": "2026-12-22",
+  "registry": {
+    "name": "DASH-IF Content Protection Identifiers",
+    "url": "https://dashif.org/identifiers/content_protection/",
+    "checkedAt": "2026-12-22",
+    "note": "The page has no last-updated date; its footer reads \"Copyright DASH Industry Forum 2012-2024\". Every UUID below was compared character by character with the page on the date given."
+  },
+  "keySystems": [
+    {
+      "name": "verimatrix",
+      "displayName": "Google Widevine",
+      "vendor": "Google",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
+          "description": "Widevine PSSH and ContentProtection system ID; also the HLS KEYFORMAT for Widevine.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Widevine Content Protection",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "eme": [
+          {
+            "value": "com.widevine.alpha",
+            "status": "current",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "androidMediaDrm": [
+          {
+            "value": "edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
+            "status": "current",
+            "note": "MediaDrm.isCryptoSchemeSupported(uuid, mime, securityLevel) on API 29+, else isCryptoSchemeSupported(uuid) (§S6.3).",
+            "pinnedIn": "ANDROID-2",
+            "source": "plan.md §S6.1; Media3 C.WIDEVINE_UUID"
+          }
+        ],
+        "ocdm": [
+          {
+            "value": "com.widevine.alpha",
+            "status": "current",
+            "note": "Available when the STB vendor installed the Widevine CDM in the Thunder OCDM plugin.",
+            "pinnedIn": "LINUX-2",
+            "source": "plan.md §S6.1, §S18.1"
+          }
+        ],
+        "roku": [
+          {
+            "value": "Widevine",
+            "status": "current",
+            "note": "Value of drmParams.keySystem on the content node.",
+            "pinnedIn": "ROKU-2",
+            "source": "Roku content meta-data documentation (drmParams)"
+          }
+        ]
+      },
+      "hlsKeyFormats": [
+        {
+          "value": "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
+          "uriForm": "data: URI carrying the base64 Widevine PSSH box"
+        }
+      ],
+      "securityLevels": [
+        {
+          "api": "eme",
+          "value": "HW_SECURE_ALL",
+          "level": "hardware"
+        },
+        {
+          "api": "eme",
+          "value": "HW_SECURE_DECODE",
+          "level": "hardware"
+        },
+        {
+          "api": "eme",
+          "value": "HW_SECURE_CRYPTO",
+          "level": "hardware-crypto"
+        },
+        {
+          "api": "eme",
+          "value": "SW_SECURE_DECODE",
+          "level": "software"
+        },
+        {
+          "api": "eme",
+          "value": "SW_SECURE_CRYPTO",
+          "level": "software"
+        },
+        {
+          "api": "eme",
+          "value": "",
+          "level": "unknown"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "L1",
+          "level": "hardware"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "L2",
+          "level": "hardware-crypto"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "L3",
+          "level": "software"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_HW_SECURE_ALL",
+          "level": "hardware"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_HW_SECURE_DECODE",
+          "level": "hardware"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_HW_SECURE_CRYPTO",
+          "level": "hardware-crypto"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_SW_SECURE_DECODE",
+          "level": "software"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_SW_SECURE_CRYPTO",
+          "level": "software"
+        }
+      ],
+      "availability": "Chrome, Edge and Firefox (software L3 on desktop); Android MediaDrm (L1/L3); Android TV, Google TV, Fire OS; Chromecast; Tizen and webOS (EME; Tizen AVPlay too); Roku; RDK/Thunder STBs through OpenCDM (CDM licensed to the device maker); Electron only via castLabs ECS (VMP-signed, no Linux VMP).",
+      "tracks": [
+        "WEB",
+        "TIZEN",
+        "WEBOS",
+        "TVWEB",
+        "ANDROID",
+        "ANDROIDTV",
+        "LINUX",
+        "ROKU",
+        "XPF"
+      ],
+      "notes": [
+        "Candidates are every (video, audio) robustness pair of drm.keySystems.widevine.robustness, video-major, strongest first (§S6.3).",
+        "L1 needs a secure surface (Android SurfaceView, never TextureView) (§S6.9).",
+        "Android 7.0 (API 24) supports only the cenc scheme; cbcs from API 25 (§S6.2).",
+        "Tizen AVPlay DRM type names are pinned in TIZEN-2 and added to this file then."
+      ]
+    }
+  ],
+  "protectionMethods": [
+    {
+      "name": "hls-aes-128",
+      "displayName": "HLS AES-128 and SAMPLE-AES with the identity key format",
+      "hlsMethods": [
+        "AES-128",
+        "SAMPLE-AES"
+      ],
+      "hlsKeyFormats": [
+        "identity"
+      ],
+      "keyDelivery": "The 16-byte key is fetched from the EXT-X-KEY URI through the license pipeline as request type key (§S6.4), so token providers, headers, filters and retries apply.",
+      "securityLevel": "software",
+      "relatedSystemIds": [
+        {
+          "uuid": "urn:uuid:3ea8778f-7742-4bf9-b18b-e834b2acbd47",
+          "description": "Registry ID for Clear Key AES-128; not used by OpenPlayer 1.0 signalling, which reads EXT-X-KEY.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key AES-128",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        },
+        {
+          "uuid": "urn:uuid:be58615b-19c4-4684-88b3-c8c57e99e957",
+          "description": "Registry ID for Clear Key SAMPLE-AES; not used by OpenPlayer 1.0 signalling, which reads EXT-X-KEY.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key SAMPLE-AES",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "availability": "Every HLS engine.",
+      "tracks": [
+        "all HLS-capable tracks"
+      ],
+      "notes": [
+        "Not a key system: it is not configured in drm.keySystems and never appears in drm.preferred; it is tracked separately from ClearKey in vectors and capability reports because signalling and key exchange differ (RFC 8216 section 4.3.2.4 versus the W3C Clear Key protocol) (§S6.1).",
+        "An EXT-X-KEY without KEYFORMAT means identity (RFC 8216)."
+      ]
+    }
+  ]
+}

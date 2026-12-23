@@ -1,0 +1,49 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "cn-nrta-iptv",
+  "version": "2026.1",
+  "title": "China — NRTA IPTV provisions (in force 27 Nov 2026) and IPTV terminal standards",
+  "binds": ["dpo", "stb"],
+  "platforms": ["linux", "rdk", "androidtv", "harmony"],
+  "preset": { "liveTv": { "bootToLive": true }, "ads": { "rules": { "noBootPreroll": true } } },
+  "locks": ["/ads/rules/noBootPreroll"],
+  "guards": [
+    {
+      "id": "no-boot-ads",
+      "target": "config",
+      "message": "No advertising at boot (NRTA IPTV provisions)",
+      "rule": { "eq": [{ "ptr": "/ads/rules/noBootPreroll" }, true] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/cn-nrta-iptv/*"],
+  "evidence": ["conformance-report", "screenshots", "config-dump"],
+  "notes": [
+    "Boot straight to full-screen live: the preset sets liveTv.bootToLive true. It is neither locked nor guarded because the user may choose the boot mode; the host applies the user's choice with configure().",
+    "One-key switch to live (remote key mapping), clear fee labels (badges from EPG metadata) and a short boot time (first frame ≤ 1.5 s after app start, a performance budget) are implementation and host duties.",
+    "ChinaDRM (GY/T 277-2019; SM2/SM3/SM4; sm4c/sm4s schemes) runs through the chinadrm plugin with a certified vendor CDM; whether ChinaDRM is mandated for UHD/IPTV is re-checked in G4.1.",
+    "Only licensed integrated-control platforms may operate; data stays in China (PIPL): in-country BE deployment and sinks restricted to Chinese endpoints."
+  ]
+}

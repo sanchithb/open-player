@@ -1,0 +1,50 @@
+name: Bug report
+description: An OpenPlayer package behaves differently from the specification, crashes or fails.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Remove tokens, licence-server credentials and personal data from everything you paste.
+        Security problems: do not use this form — see SECURITY.md.
+  - type: dropdown
+    id: track
+    attributes:
+      label: Platform track
+      options: [WEB, TIZEN, WEBOS, TVWEB, ANDROID, ANDROIDTV, APPLE, LINUX, WINDOWS, ROKU, HARMONY, XPF, Backend, op-cli or tools, Spec or schemas]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package and version (or commit)
+      placeholder: "@openplayer/web 1.2.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device, OS and runtime
+      placeholder: "Samsung UA55DU8000, Tizen 8.0; or Chrome 141 on Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Cite the spec section (e.g. §S7.8) if you know it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: A minimal configuration (redacted), the source type (DASH/HLS, DRM) and the steps. A failing conformance vector is the best reproduction.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error code, support code and logs
+      description: The error code and support code (OP-xxxx-xxxx) shown, and the log ring buffer if available (§S11).
+      render: text

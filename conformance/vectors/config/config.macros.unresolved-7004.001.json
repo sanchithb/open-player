@@ -1,0 +1,37 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.unresolved-7004.001",
+  "title": "An unresolved macro without fallback raises 7004 and the request is not sent (remote config: warning, bundled configuration kept)",
+  "spec": ["S4.5"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["netMock", "virtualClock"],
+  "clock": "virtual",
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "host": {},
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": { "url": "https://config.example.com/v1/x?campaign=${host.campaign}", "signature": { "required": false } }
+  },
+  "steps": [
+    {
+      "mock": [{ "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }]
+    },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "requests": [{ "urlPattern": "^https://config\\.example\\.com/", "absent": true }],
+    "results": [{ "pointer": "/cfg/value/remote/url", "match": "https://config.example.com/v1/x?campaign=${host.campaign}" }],
+    "events": {
+      "mode": "exact",
+      "types": ["warning"],
+      "items": [{ "type": "warning", "match": { "code": 7004, "name": "CONFIG_MACRO_UNRESOLVED", "severity": "warning" } }]
+    },
+    "errors": [7004]
+  },
+  "notes": [
+    "§S4.5: an unresolved macro without a fallback raises 7004 CONFIG_MACRO_UNRESOLVED and the request is not sent.",
+    "7004 is a warning here because the remote configuration is not needed to start playback (catalogue escalation; remote.onFailure cached-then-bundled continues with the bundled layers)."
+  ]
+}

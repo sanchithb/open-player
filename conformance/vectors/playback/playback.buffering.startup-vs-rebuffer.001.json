@@ -1,0 +1,54 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.buffering.startup-vs-rebuffer.001",
+  "title": "Waiting before the first frame is startup; waiting while playing becomes rebuffering",
+  "spec": ["S3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "call": "play", "await": false, "saveAs": "play1", "comment": "play intent during loading (rule 13)" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ],
+      "comment": "ready → buffering (cause startup)"
+    },
+    { "emit": { "type": "waiting" }, "comment": "waiting while isStarting: still startup (rule 1)" },
+    { "advanceMs": 1000 },
+    { "assert": { "state": { "state": "buffering", "isStarting": true } } },
+    { "emit": { "type": "firstframe" }, "comment": "t = 1000" },
+    { "waitFor": { "call": "play1" } },
+    { "emit": { "type": "waiting" } },
+    { "advanceMs": 200, "comment": "waiting and no position advance for 200 ms → buffering (rebuffer)" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["buffering", "bufferingend"],
+      "items": [
+        { "type": "buffering", "match": { "cause": "startup" } },
+        { "type": "bufferingend", "match": { "cause": "startup", "durationMs": 1000 } },
+        { "type": "buffering", "match": { "cause": "rebuffer" } }
+      ]
+    },
+    "state": { "state": "buffering", "isStarting": false },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 1: waiting while isStarting counts toward startup, never rebuffering; the startup buffering interval ends with the first frame after 1000 ms.",
+    "After the first frame the debounce of rule 2 applies: waiting at t = 1000 with the last advance at t = 1000 enters buffering (cause rebuffer) at t = 1200."
+  ]
+}

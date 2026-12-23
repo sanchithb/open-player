@@ -1,0 +1,1 @@
+{ "id": "osd-blink", "kind": "osd", "content": { "text": "Hello" }, "style": { "blink": { "periodMs": 1000, "duty": 1 } } }

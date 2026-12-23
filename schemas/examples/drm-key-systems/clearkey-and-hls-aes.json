@@ -1,0 +1,154 @@
+{
+  "updated": "2026-12-22",
+  "registry": {
+    "name": "DASH-IF Content Protection Identifiers",
+    "url": "https://dashif.org/identifiers/content_protection/",
+    "checkedAt": "2026-12-22",
+    "note": "The page has no last-updated date; its footer reads \"Copyright DASH Industry Forum 2012-2024\". Every UUID below was compared character by character with the page on the date given."
+  },
+  "keySystems": [
+    {
+      "name": "clearkey",
+      "displayName": "W3C Clear Key",
+      "vendor": "W3C / DASH-IF",
+      "delivery": "built-in",
+      "systemIds": [
+        {
+          "uuid": "urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e",
+          "description": "DASH-IF Clear Key system ID for ContentProtection elements.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key DASH-IF",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        },
+        {
+          "uuid": "urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b",
+          "description": "W3C Common PSSH box system ID: the initialization data of EME \"cenc\" init data, used by Clear Key.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "W3C Common PSSH box",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22",
+            "note": "The registry describes it as the SystemID for the Common PSSH box format; it is not specific to Clear Key."
+          }
+        }
+      ],
+      "keySystemStrings": {
+        "eme": [
+          {
+            "value": "org.w3.clearkey",
+            "status": "current",
+            "pinnedIn": "WEB-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "androidMediaDrm": [
+          {
+            "value": "e2719d58-a985-b3c9-781a-b030af78d30e",
+            "status": "current",
+            "note": "Media3 FrameworkMediaDrm opens ClearKey through the common PSSH UUID 1077efec-c0b2-4d02-ace3-3c1e52e2fb4b on API levels below 27.",
+            "pinnedIn": "ANDROID-2",
+            "source": "plan.md §S6.1; Media3 C.CLEARKEY_UUID"
+          }
+        ],
+        "harmonyDrmKit": [
+          {
+            "value": "com.clearplay.drm",
+            "status": "current",
+            "note": "HarmonyOS reference ClearKey plugin.",
+            "pinnedIn": "HARMONY-2",
+            "source": "plan.md §S6.1"
+          }
+        ],
+        "ocdm": [
+          {
+            "value": "org.w3.clearkey",
+            "status": "current",
+            "note": "WPE/WebKitGTK through Thunder.",
+            "pinnedIn": "LINUX-2",
+            "source": "plan.md §S6.1"
+          }
+        ]
+      },
+      "hlsKeyFormats": [],
+      "securityLevels": [
+        {
+          "api": "eme",
+          "value": "",
+          "level": "software"
+        },
+        {
+          "api": "androidMediaDrm",
+          "value": "SECURITY_LEVEL_SW_SECURE_CRYPTO",
+          "level": "software"
+        },
+        {
+          "api": "harmonyDrmKit",
+          "value": "CONTENT_PROTECTION_LEVEL_SW_CRYPTO",
+          "level": "software"
+        },
+        {
+          "api": "ocdm",
+          "value": "",
+          "level": "software"
+        }
+      ],
+      "availability": "Chrome, Edge, Firefox; Android; WPE/WebKitGTK via Thunder; HarmonyOS reference plugin; Safari through software decryption (WebCrypto) in the OpenPlayer MSE engine; Apple native only in the APPLE-8 sample-buffer engine (DASH).",
+      "tracks": [
+        "all"
+      ],
+      "notes": [
+        "License exchange: {\"kids\":[…],\"type\":\"temporary\"} → JWK Set with kty oct, base64url without padding (§S6.4).",
+        "Inline keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9).",
+        "ClearKey on Android uses DASH cenc (§S6.2)."
+      ]
+    }
+  ],
+  "protectionMethods": [
+    {
+      "name": "hls-aes-128",
+      "displayName": "HLS AES-128 and SAMPLE-AES with the identity key format",
+      "hlsMethods": [
+        "AES-128",
+        "SAMPLE-AES"
+      ],
+      "hlsKeyFormats": [
+        "identity"
+      ],
+      "keyDelivery": "The 16-byte key is fetched from the EXT-X-KEY URI through the license pipeline as request type key (§S6.4), so token providers, headers, filters and retries apply.",
+      "securityLevel": "software",
+      "relatedSystemIds": [
+        {
+          "uuid": "urn:uuid:3ea8778f-7742-4bf9-b18b-e834b2acbd47",
+          "description": "Registry ID for Clear Key AES-128; not used by OpenPlayer 1.0 signalling, which reads EXT-X-KEY.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key AES-128",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        },
+        {
+          "uuid": "urn:uuid:be58615b-19c4-4684-88b3-c8c57e99e957",
+          "description": "Registry ID for Clear Key SAMPLE-AES; not used by OpenPlayer 1.0 signalling, which reads EXT-X-KEY.",
+          "verification": {
+            "status": "confirmed",
+            "registryName": "Clear Key SAMPLE-AES",
+            "source": "https://dashif.org/identifiers/content_protection/",
+            "checkedAt": "2026-12-22"
+          }
+        }
+      ],
+      "availability": "Every HLS engine.",
+      "tracks": [
+        "all HLS-capable tracks"
+      ],
+      "notes": [
+        "Not a key system: it is not configured in drm.keySystems and never appears in drm.preferred; it is tracked separately from ClearKey in vectors and capability reports because signalling and key exchange differ (RFC 8216 section 4.3.2.4 versus the W3C Clear Key protocol) (§S6.1).",
+        "An EXT-X-KEY without KEYFORMAT means identity (RFC 8216)."
+      ]
+    }
+  ]
+}

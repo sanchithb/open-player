@@ -1,0 +1,46 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.locks.always-locked.001",
+  "title": "/compliance/profiles, /compliance/strict and /security/lockedKeys are always locked (layers 8, 9 and an unsigned remote layer)",
+  "spec": ["S4.2", "S4.3", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["netMock", "stateCapture"],
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": { "url": "https://config.example.com/v1/remote.json", "signature": { "required": false } }
+  },
+  "configOverrides": { "compliance": { "strict": false } },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": { "url": "https://config.example.com/v1/remote.json" },
+          "respond": { "json": { "compliance": { "profiles": ["us-vppa"] }, "markers": { "clusterMinPx": 20 } } }
+        }
+      ]
+    },
+    { "configure": { "compliance": { "profiles": ["in-dpdp"] }, "security": { "lockedKeys": [] } }, "saveAs": "c1" },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "results": [
+      { "pointer": "/cfg/value/compliance", "match": { "profiles": [], "strict": true } },
+      { "pointer": "/cfg/value/markers/clusterMinPx", "match": 20 },
+      {
+        "pointer": "/c1/value/rejected",
+        "match": [
+          { "pointer": "/compliance/profiles", "code": 7006, "reason": "locked:/compliance/profiles" },
+          { "pointer": "/security/lockedKeys", "code": 7006, "reason": "locked:/security/lockedKeys" }
+        ]
+      }
+    ],
+    "errors": [7006, 7006, 7006, 7006]
+  },
+  "notes": [
+    "§S4.2: the three pointers are always locked. Layer 6 is unsigned (remote.signature.required false), so its /compliance/profiles member is dropped (7006) while its unlocked clusterMinPx applies; configOverrides /compliance/strict (7006); configure /compliance/profiles and /security/lockedKeys (7006 each).",
+    "compliance.strict keeps the schema default true (layer 1; schemas/config.schema.json ConfigCompliance.strict) although configOverrides asks for false."
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.guards.non-strict-warning.001",
+  "title": "Without compliance.strict a guard failure at create() is a warning (7001) and the configuration is applied",
+  "spec": ["S4.2", "S18.0"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["profileInjection", "stateCapture"],
+  "harness": {
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "profiles": [{ "$ref": "profiles/test-guards.json" }]
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "compliance": { "profiles": ["test-guards"], "strict": false },
+    "overlays": { "fingerprint": { "schedule": { "intervalSec": 590, "jitterSec": 20 } } }
+  },
+  "steps": [{ "call": "config.get", "saveAs": "cfg" }],
+  "expect": {
+    "results": [{ "pointer": "/cfg/value/overlays/fingerprint/schedule", "match": { "intervalSec": 590, "jitterSec": 20 } }],
+    "events": {
+      "mode": "exact",
+      "types": ["warning"],
+      "items": [
+        {
+          "type": "warning",
+          "match": { "code": 7001, "name": "CONFIG_INVALID", "severity": "recoverable", "message": { "$regex": "fp-max-gap" } }
+        }
+      ]
+    },
+    "state": { "state": "idle" },
+    "errors": [7001]
+  },
+  "notes": [
+    "§S4.2: with strict false guard failures are warnings and the configuration is applied. The 7001 occurrence is recoverable (catalogue severities of 7001: fatal or recoverable; G0 decision for non-strict guard warnings)."
+  ]
+}

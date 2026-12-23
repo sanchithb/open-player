@@ -1,0 +1,62 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.stall.watchdog-recovered.001",
+  "title": "Rule 3 stall watchdog: no progress for stallWatchdogMs without waiting → buffering and recovery ladder; progress recovers",
+  "spec": ["S3", "S10.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 2000, "stallMaxRecoveries": 3 } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "call": "play", "await": false, "saveAs": "play1" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ]
+    },
+    {
+      "emit": { "type": "firstframe" },
+      "comment": "t = 0: startup ends, the player is playing (the stall watchdog is armed from here)"
+    },
+    { "waitFor": { "call": "play1" } },
+    { "advanceMs": 1999 },
+    { "assert": { "state": { "state": "playing" } } },
+    { "advanceMs": 1, "comment": "t = 2000: watchdog fires, step 1" },
+    { "assert": { "state": { "state": "buffering" } } },
+    { "advanceMs": 2000, "comment": "t = 4000: still no progress, step 2" },
+    { "emit": { "type": "timeupdate", "position": 0.1 }, "comment": "the position advances: recovered" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["buffering", "stall:recovery", "stall:recovered", "bufferingend"],
+      "items": [
+        { "type": "buffering", "match": { "cause": "startup" } },
+        { "type": "bufferingend", "match": { "cause": "startup", "durationMs": 0 } },
+        { "type": "buffering", "match": { "cause": "rebuffer" } },
+        { "type": "stall:recovery", "match": { "step": "gap-jump", "attempt": 1 } },
+        { "type": "stall:recovery", "match": { "step": "nudge", "attempt": 2 } },
+        { "type": "stall:recovered", "match": { "step": "nudge", "attempts": 2 } },
+        { "type": "bufferingend", "match": { "cause": "rebuffer", "durationMs": 2000 } }
+      ]
+    },
+    "state": { "state": "playing" },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 3 with streaming.stallWatchdogMs 2000: playing since t = 0 without a position advance and without an engine waiting event → at t = 2000 the player synthesises buffering (cause rebuffer) and runs step (a) gap-jump; every further 2000 ms without progress runs the next step: (b) nudge at t = 4000.",
+    "Ladder steps are reported as stall:recovery {step, attempt}; the advance at t = 4000 reports stall:recovered {step, attempts} and returns to playing (bufferingend.durationMs = 4000 − 2000).",
+    "Step names and events are G0 decisions (conformance/README.md, Spec decisions)."
+  ]
+}

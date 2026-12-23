@@ -1,0 +1,49 @@
+# op-cli tasks (go-task v3). Included from the root Taskfile; every task runs in this folder.
+version: "3"
+
+vars:
+  VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+  COMMIT:
+    sh: git rev-parse HEAD 2>/dev/null || echo unknown
+  EXE: '{{if eq OS "windows"}}.exe{{end}}'
+
+tasks:
+  generate:
+    desc: Copy schemas/**/*.schema.json into the embedded folder (run after any schema change)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go generate ./internal/schemas
+
+  build:
+    desc: Build bin/op-cli (VERSION=1.2.3 task build sets the version)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}" -o bin/op-cli{{.EXE}} ./cmd/op-cli
+
+  test:
+    desc: Run the Go tests (includes the embedded-schema staleness check)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go test ./...
+
+  lint:
+    desc: gofmt and go vet
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - cmd: test -z "$(gofmt -l .)" || (gofmt -l . && echo "run gofmt -w ." && exit 1)
+        platforms: [linux, darwin]
+      - go vet ./...
+
+  icons:lint:
+    desc: Lint the default icon set (sanitising rules and renderable subset)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go run ./cmd/op-cli icons lint --strict ../../schemas/icons/default
+
+  icons:build:
+    desc: Build platform icon assets of the default set into OUT (default bin/icons)
+    dir: "{{.TASKFILE_DIR}}"
+    vars:
+      OUT: '{{.OUT | default "bin/icons"}}'
+    cmds:
+      - go run ./cmd/op-cli icons build --src ../../schemas/icons/default --manifest ../../schemas/icons/icons.json --out {{.OUT}}

@@ -1,0 +1,5 @@
+{ "v": 1, "id": "cmd-01JFQAH8J0K2M4N6P8Q0R2S4T6", "seq": 1251, "issuer": "sms.example.com", "type": "player.reload",
+  "issuedAt": "2026-12-18T12:10:00.000Z", "expiresAt": "2026-12-18T12:15:00.000Z",
+  "target": { "groups": ["cdn:edge-blr-2"] },
+  "payload": { "reason": "cdn-switch" },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..R-O5RnWwup0p16cKsYEUcplV608KL9gU_GRCVe68zUq4ybu_Z0_YhCQatW3t2anLYWQJk1H2frbzF_bjWunYCg" }

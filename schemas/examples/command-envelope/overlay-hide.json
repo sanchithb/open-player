@@ -1,0 +1,5 @@
+{ "v": 1, "id": "cmd-01JFQ9B7C9D1E3F5G7H9J1K3M5", "seq": 1236, "issuer": "sms.example.com", "type": "overlay.hide",
+  "issuedAt": "2026-12-18T10:45:00.000Z", "expiresAt": "2026-12-18T12:00:00.000Z",
+  "target": { "groups": ["lco:LCO-4411"] },
+  "payload": { "id": "fp-emm-20261218-1000" },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..ycxis0KpfuhJCVZBm4674_Y4nG9n6RkBhuSneDqBreBZlFykUzGQ95J30dWPr8p8nMg4qNYMoZbNZDlpmroVCg" }

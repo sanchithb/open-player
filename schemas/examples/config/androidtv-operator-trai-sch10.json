@@ -1,0 +1,49 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "app": { "id": "in.example.iptv.atv", "name": "Example IPTV", "version": "3.1.0", "tenantId": "example-iptv" },
+  "identity": { "deviceId": { "source": "mac", "persist": true }, "hash": "server" },
+  "remote": { "url": "https://config.example-iptv.in/v1/player/${device.platform}/${app.version}.json", "signature": { "required": true }, "onFailure": "cached-then-bundled" },
+  "security": {
+    "trustedKeys": [{ "id": "root-2026", "kid": "root-2026", "alg": "ES256", "crv": "P-256",
+                      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU", "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0" }],
+    "keysetUrl": "https://config.example-iptv.in/v1/keyset.jws",
+    "lockedKeys": ["/commands/requireSignature"],
+    "screenCapture": "block", "onCapture": "blackout",
+    "allowedHosts": ["*.example-iptv.in"]
+  },
+  "playback": { "engine": { "androidtv": "media3" } },
+  "drm": {
+    "keySystems": { "widevine": { "licenseUrl": "https://license.example-iptv.in/widevine", "headers": { "Authorization": "Bearer ${token:drm}" },
+                                  "robustness": { "video": ["HW_SECURE_ALL"], "audio": ["SW_SECURE_CRYPTO"] } } },
+    "preferred": { "default": ["widevine"] },
+    "sessionPool": { "reuseAcrossChannels": false },
+    "concurrency": { "heartbeatUrl": "https://license.example-iptv.in/v1/heartbeat", "intervalSec": 60 }
+  },
+  "overlays": {
+    "host": { "scope": "system" },
+    "fingerprint": { "enabled": true, "template": "${subscriber.id} ${device.idShort}", "minChars": 8,
+                     "schedule": { "intervalSec": 540, "durationSec": 10, "jitterSec": 60, "initialDelaySec": 30 },
+                     "covert": { "enabled": true, "method": "vendor" },
+                     "tamperPolicy": { "action": "blackout", "graceMs": 2000 } },
+    "protectedRegions": [{ "anchor": "video", "x": 0.86, "y": 0.04, "w": 0.1, "h": 0.08 }]
+  },
+  "commands": {
+    "enabled": true,
+    "transports": [{ "type": "mqtt", "url": "mqtts://mqtt.example-iptv.in:8883", "headers": { "Authorization": "Bearer ${token:cmd}" } },
+                   { "type": "poll", "url": "https://cmd.example-iptv.in/v1/poll", "headers": { "Authorization": "Bearer ${token:cmd}" }, "intervalSec": 120 },
+                   { "type": "push" }],
+    "ackUrl": "https://cmd.example-iptv.in/v1/acks",
+    "allowedTypes": ["overlay.*", "message.*", "emergency.alert", "player.stop", "player.tune", "device.block", "device.unblock", "config.refresh", "logs.upload", "markers.*", "ping"]
+  },
+  "analytics": {
+    "sinks": [{ "id": "compliance", "type": "http", "purpose": "compliance", "url": "https://compliance.example-iptv.in/v1/proofs",
+                "critical": true, "headers": { "Authorization": "Bearer ${token:compliance}" } },
+              { "id": "qoe", "type": "http", "url": "https://collector.example-iptv.in/v1/events", "headers": { "Authorization": "Bearer ${token:analytics}" } }]
+  },
+  "liveTv": { "channelsUrl": "https://meta.example-iptv.in/v1/lineup", "epgUrl": "https://meta.example-iptv.in/v1/epg/${time.date}",
+              "headers": { "Authorization": "Bearer ${token:api}" },
+              "multicast": { "enabled": true, "igmpVersion": 3 } },
+  "plugins": [{ "id": "watermark", "name": "client-watermark", "options": { "vendor": "example-vendor" } }],
+  "compliance": { "profiles": ["in-trai-sch10"], "strict": true }
+}

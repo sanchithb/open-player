@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/log-batch/v1.json",
+  "title": "LogBatch",
+  "description": "Batch of the remote log sink (§S11): POSTed to logging.remote.url as application/json with gzip when the platform can compress, records at or above logging.remote.level, small persistent queue of 500 records, retries as for analytics (§S10.7 rule 3). The NDJSON form sends one LogRecord per line instead, each with its context member. Remote logs are diagnostics data: sent only with diagnostics consent (§S17.1).",
+  "x-spec": "S11",
+  "type": "object",
+  "properties": {
+    "schema": { "type": "string", "minLength": 1, "pattern": "^openplayer\\.logs/1\\.(0|[1-9][0-9]*)$", "description": "Log format version openplayer.logs/1.<minor>; this schema describes 1.0." },
+    "batch_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7", "description": "Identifies the batch; kept on re-sends." },
+    "sent_at": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Device wall-clock time of this transmission attempt." },
+    "dropped_records": { "type": "integer", "minimum": 0, "default": 0, "description": "Records dropped by overflow of the 500-record queue since the previous batch (§S11)." },
+    "context": { "$ref": "https://openplayer.dev/schemas/log-record/v1.json#/$defs/LogContext", "description": "Device, app and package." },
+    "records": {
+      "type": "array",
+      "items": { "$ref": "https://openplayer.dev/schemas/log-record/v1.json", "description": "A record without its context member." },
+      "minItems": 1,
+      "description": "Records in seq order."
+    }
+  },
+  "required": ["schema", "batch_id", "sent_at", "context", "records"],
+  "additionalProperties": false
+}

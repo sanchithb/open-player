@@ -1,0 +1,98 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "in-it-rules-2021",
+  "version": "2026.1",
+  "title": "India — Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules 2021, Code of Ethics for online curated content",
+  "binds": ["publisher"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": {
+    "parental": { "ratingSystem": "in-itr-2021", "ratingCards": true, "ageVerification": "host" },
+    "overlays": { "ratingCard": { "enabled": true } }
+  },
+  "locks": ["/parental/ratingSystem", "/parental/ratingCards", "/parental/ageVerification", "/overlays/ratingCard/enabled"],
+  "guards": [
+    {
+      "id": "rating-system",
+      "target": "config",
+      "message": "Ratings use the IT Rules 2021 classification U, U/A 7+, U/A 13+, U/A 16+, A (rating system in-itr-2021)",
+      "rule": { "eq": [{ "ptr": "/parental/ratingSystem" }, "in-itr-2021"] }
+    },
+    {
+      "id": "rating-cards",
+      "target": "config",
+      "message": "Rating, content descriptors and viewer advisory are shown at the beginning of every programme (rating card)",
+      "rule": {
+        "and": [
+          { "eq": [{ "ptr": "/parental/ratingCards" }, true] },
+          { "eq": [{ "ptr": "/overlays/ratingCard/enabled" }, true] }
+        ]
+      }
+    },
+    {
+      "id": "age-verification",
+      "target": "config",
+      "message": "Reliable age verification for A-rated content is done by the host",
+      "rule": { "eq": [{ "ptr": "/parental/ageVerification" }, "host"] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/in-it-rules-2021/*"],
+  "evidence": ["screenshots", "config-dump", "conformance-report"],
+  "notes": [
+    "The host supplies Source.rating with system in-itr-2021, value U, UA7, UA13, UA16 or A, content descriptors and the viewer advisory; the rating card shows them at programme start.",
+    "Access control: a parental PIN for U/A 13+ and above is offered (parental.enabled with maxAllowedRating UA7, switched on per user by the host); kids profiles are a host feature.",
+    "MIB advisories (2024; 19 Feb 2025): ratings also appear on trailers, teasers and autoplay previews; hosts pass Source.rating to preview players too.",
+    "Sub-clause lettering and the status of court stays are re-checked in G4.1."
+  ]
+}

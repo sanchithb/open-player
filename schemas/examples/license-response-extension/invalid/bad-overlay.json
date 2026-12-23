@@ -1,0 +1,11 @@
+{
+  "overlays": [
+    {
+      "id": "o1",
+      "kind": "ticker",
+      "content": {
+        "text": "News"
+      }
+    }
+  ]
+}

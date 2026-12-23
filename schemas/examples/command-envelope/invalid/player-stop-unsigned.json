@@ -1,0 +1,1 @@
+{ "v": 1, "id": "cmd-bad", "seq": 1, "issuer": "sms.example.com", "issuedAt": "2026-12-18T10:00:00.000Z", "expiresAt": "2026-12-18T11:00:00.000Z", "target": { "all": true }, "type": "player.stop", "payload": { "reason": "test" } }

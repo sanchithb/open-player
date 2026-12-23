@@ -1,0 +1,68 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.layout.random-hop.001",
+  "title": "random-hop: re-placement every hopIntervalMs; the new centre is at least 25 % of R's diagonal from the previous one (≤ 16 retries)",
+  "spec": ["S7.8"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["seededRandom", "fixedTextMetrics", "overlayRects", "virtualClock"],
+  "seed": 42,
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-hop",
+          "kind": "fingerprint",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 20000 },
+          "content": { "text": "HOP-ABCDEFGH" },
+          "layout": { "anchor": "video", "mode": "random-hop", "hopIntervalMs": 5000, "safeArea": "graphics" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    {
+      "assert": { "rects": { "items": [{ "id": "fp-hop", "x": 0.555966, "y": 0.158305, "w": 0.1341, "h": 0.0464 }] } }
+    },
+    { "advanceMs": 5000 },
+    {
+      "assert": { "rects": { "items": [{ "id": "fp-hop", "x": 0.135552, "y": 0.745632, "w": 0.1341, "h": 0.0464 }] } }
+    },
+    { "advanceMs": 5000 },
+    {
+      "assert": { "rects": { "items": [{ "id": "fp-hop", "x": 0.110587, "y": 0.072493, "w": 0.1341, "h": 0.0464 }] } }
+    },
+    { "advanceMs": 5000 }
+  ],
+  "expect": {
+    "rects": { "items": [{ "id": "fp-hop", "x": 0.724518, "y": 0.327407, "w": 0.1341, "h": 0.0464 }] },
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown", "overlay:moved"],
+      "items": ["overlay:shown", "overlay:moved", "overlay:moved", "overlay:moved"]
+    },
+    "errors": []
+  },
+  "notes": [
+    "Box with fixed text metrics (§S19.2) at R.h = 1080 before the shrink: font 3.2 % × 1080 = 34.56 px; 12 code points × 0.6 × 34.56 = 248.832 px; line 1.2 × 34.56 = 41.472 px; padding 0.4 % × 1080 = 4.32 px on each side → box 257.472 × 50.112 px.",
+    "R = shrink(view 1920 × 1080, graphics 0.90) = (96, 54, 1728, 972); random x = 96 + rand()·(1728 − 257.472) = 96 + rand()·1470.528, y = 54 + rand()·(972 − 50.112) = 54 + rand()·921.888.",
+    "25 % of R's diagonal = 0.25 × √(1728² + 972²) = 495.654 px.",
+    "start: (1067.4539, 170.9692)",
+    "hop 1: (260.2608, 805.2828), centre distance 1026.60 px, retries 0",
+    "hop 2: (212.3270, 78.2919), centre distance 728.57 px, retries 0",
+    "hop 3: (1391.0750, 353.6000), centre distance 1210.47 px, retries 1",
+    "Draws consumed: 10 (2 per place(); a hop whose centre is too close re-runs place()).",
+    "overlay:moved {id, instance, rect} reports each re-placement (G0 event name)."
+  ]
+}

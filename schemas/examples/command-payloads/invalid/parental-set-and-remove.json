@@ -1,0 +1,6 @@
+{
+  "parental.update": {
+    "maxAllowedRating": "UA13",
+    "removeLimit": true
+  }
+}

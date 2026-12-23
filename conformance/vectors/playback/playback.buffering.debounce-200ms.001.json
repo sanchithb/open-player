@@ -1,0 +1,71 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.buffering.debounce-200ms.001",
+  "title": "Rule 2 debounce: buffering only after waiting with no position advance for 200 ms; leaving it on the next advance",
+  "spec": ["S3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "virtualClock", "stateCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "$ref": "configs/base.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false, "saveAs": "load1" },
+    { "call": "play", "await": false, "saveAs": "play1" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        }
+      ]
+    },
+    {
+      "emit": { "type": "firstframe" },
+      "comment": "t = 0: startup ends, the player is playing (the stall watchdog is armed from here)"
+    },
+    { "waitFor": { "call": "play1" } },
+    { "advanceMs": 500 },
+    { "emit": { "type": "timeupdate", "position": 0.5 }, "comment": "last position advance at t = 500" },
+    { "advanceMs": 50 },
+    { "emit": { "type": "waiting" }, "comment": "t = 550: only 50 ms without advance" },
+    { "advanceMs": 149 },
+    { "assert": { "state": { "state": "playing" } }, "comment": "t = 699: 199 ms since the last advance" },
+    { "advanceMs": 1 },
+    {
+      "assert": {
+        "state": { "state": "buffering" },
+        "events": { "mode": "subsequence", "items": [{ "type": "buffering", "match": { "cause": "rebuffer" } }] }
+      },
+      "comment": "t = 700: 200 ms reached"
+    },
+    { "advanceMs": 300 },
+    {
+      "emit": { "type": "timeupdate", "position": 0.75 },
+      "comment": "t = 1000: the position advances, buffering ends"
+    }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "buffering", "match": { "cause": "rebuffer" } },
+        { "type": "bufferingend", "match": { "durationMs": 300, "cause": "rebuffer" } },
+        { "type": "statechange", "match": { "from": "buffering", "to": "playing" } },
+        "playing"
+      ]
+    },
+    "state": { "state": "playing", "position": 0.75 },
+    "errors": []
+  },
+  "notes": [
+    "§S3 rule 2: enter buffering only when the engine reports waiting and the position has not advanced for ≥ 200 ms; leave it when the position advances.",
+    "Timeline (virtual ms): first frame 0, advance to 0.5 s at 500, waiting at 550, threshold 500 + 200 = 700, advance at 1000 → bufferingend.durationMs = 1000 − 700 = 300.",
+    "The stall watchdog (rule 3) is re-armed by the advance at 500 (deadline 2500) and never fires."
+  ]
+}

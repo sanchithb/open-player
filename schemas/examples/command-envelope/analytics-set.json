@@ -1,0 +1,5 @@
+{ "v": 1, "id": "cmd-01JFQAVJW0X2Y4Z6A8B0C2D4E6", "seq": 1290, "issuer": "sms.example.com", "type": "analytics.set",
+  "issuedAt": "2026-12-18T16:00:00.000Z", "expiresAt": "2026-12-18T17:00:00.000Z",
+  "target": { "platforms": ["webos"] },
+  "payload": { "sampling": { "sessions": 0.25, "events": { "abr_decision": 0.05, "volume_change": 0.5 } }, "durationMin": 1440 },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..JbA0AeLh2QM1ztd92rg9A3YvMxBTMKoCodQZeEqBiDdKYYRZByJgDEAlpIZvorvflbCBBh0e2pJB3tmLNk-TBw" }

@@ -1,0 +1,54 @@
+{
+  "schema": "openplayer.crash/1.0",
+  "report_id": "0193d6f1-1b2c-7d3e-af40-5162738495a6",
+  "kind": "exception",
+  "ts": "2026-12-18T10:05:00.000Z",
+  "detected_at": "2026-12-18T10:05:00.001Z",
+  "platform": "web",
+  "device": { "id": "3f2b8c1e-9d4a-4e7b-b6c5-1a2d3e4f5a6b", "platform": "web", "os": "windows", "os_version": "10.0", "model": null, "manufacturer": null, "class": "high", "screen_w": 2560, "screen_h": 1440, "hdr": [], "network": "wifi" },
+  "app_id": "com.example.web",
+  "versions": {
+    "sdk": { "package": "@openplayer/web", "version": "1.2.0", "spec": "1.0" },
+    "app_version": "4.2.0",
+    "os": "windows",
+    "os_version": "10.0",
+    "runtime": "Chrome 131.0.6778.85",
+    "engines": [
+      { "id": "openplayer-mse", "capabilities": ["managedStreaming", "customAbr", "networkHooks", "requestTimings", "inbandEvents", "scte35"] }
+    ],
+    "plugins": []
+  },
+  "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+  "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+  "player_state": "seeking",
+  "position_s": 1294.5,
+  "exception": { "type": "TypeError", "message": "Cannot read properties of null (reading 'appendBuffer')" },
+  "frames": [
+    { "function": "SourceBufferQueue.flush", "module": "/assets/openplayer/engine-mse.js", "file": "src/source-buffer-queue.ts", "line": 88, "column": 17, "address": null, "in_openplayer": true }
+  ],
+  "logs": [
+    {
+      "ts": "2026-12-18T09:59:57.400Z",
+      "mono_ms": 809745,
+      "level": "info",
+      "cat": "drm",
+      "msg": "License request sent",
+      "data": { "key_system": "widevine", "message_type": "license-request", "challenge_bytes": 2311, "challenge_sha256": "2dd00bd77e0222ced882665481a9c1d9f907309d16e05ed007a1ea63928477a9" },
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "seq": 4101,
+      "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+    },
+    {
+      "ts": "2026-12-18T09:59:57.720Z",
+      "mono_ms": 810065,
+      "level": "info",
+      "cat": "drm",
+      "msg": "License applied",
+      "data": { "key_system": "widevine", "latency_ms": 318, "license_bytes": 1734, "license_sha256": "cc1d3b0234846714b0aeda6cc34b057b4305bb83dd447fb88f816efeb59a4e96" },
+      "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+      "seq": 4102,
+      "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+    },
+    { "ts": "2026-12-18T09:59:59.180Z", "mono_ms": 811525, "level": "info", "cat": "engine", "msg": "First frame", "data": { "startup_ms": 1380 }, "session_id": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71", "seq": 4103, "player_id": "0193d69f-1a2b-7c3d-8e4f-5a6b7c8d9e0f" }
+  ]
+}

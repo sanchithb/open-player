@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/command-ws-message/v1.json",
+  "title": "CommandWsMessage",
+  "description": "Message of the WebSocket command transport (§S12.1): wss URL from commands.transports[], subprotocol openplayer.cmd.v1, one UTF-8 JSON object per text frame, discriminated by type. Client → server: auth (first message, within 5 s of opening), ack, ping (every 30 s). Server → client: command, acked, pong, error. After an error the server closes the connection; the client reconnects with backoff 1 s → 60 s ± 20 % (no earlier than retryAfterSec) and authenticates again with its last processed cursor.",
+  "x-spec": "S12.1",
+  "x-since": "1.0",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/CommandWsAuth"
+    },
+    {
+      "$ref": "#/$defs/CommandWsAck"
+    },
+    {
+      "$ref": "#/$defs/CommandWsPing"
+    },
+    {
+      "$ref": "#/$defs/CommandWsCommand"
+    },
+    {
+      "$ref": "#/$defs/CommandWsAcked"
+    },
+    {
+      "$ref": "#/$defs/CommandWsPong"
+    },
+    {
+      "$ref": "#/$defs/CommandWsError"
+    }
+  ],
+  "$defs": {
+    "CommandWsAuth": {
+      "title": "CommandWsAuth",
+      "description": "Client → server: first message after the connection opens (§S12.1); without it within 5 s the server sends error auth-timeout. Web clients authenticate with token because browsers cannot set WebSocket headers; native clients may send an Authorization header instead and omit token.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Message type (§S12.1).",
+          "const": "auth"
+        },
+        "token": {
+          "description": "Credential from the token provider named by the transport (e.g. ${token:cmd}); omitted when the connection carried an Authorization header (§S12.1).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "deviceId": {
+          "description": "Security device ID (§S16.4); the server checks it against the credential.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cursor": {
+          "description": "Last processed delivery cursor of this endpoint; the server replays every command after it. Null or absent on first contact (§S12.1).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "required": [
+        "type",
+        "deviceId"
+      ],
+      "additionalProperties": false
+    },
+    "CommandWsAck": {
+      "title": "CommandWsAck",
+      "description": "Client → server: acknowledgement batch (§S12.4); the client keeps it queued until the server answers acked with the same batchId.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Message type (§S12.1).",
+          "const": "ack"
+        },
+        "batchId": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7",
+          "description": "Identifier of this batch, echoed by acked; a resent batch keeps its batchId so the server can de-duplicate (§S12.1)."
+        },
+        "acks": {
+          "description": "Acknowledgements (§S12.4).",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/command-ack-batch/v1.json#/$defs/CommandAck"
+          },
+          "minItems": 1,
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "type",
+        "batchId",
+        "acks"
+      ],
+      "additionalProperties": false
+    },
+    "CommandWsPing": {
+      "title": "CommandWsPing",
+      "description": "Client → server: keep-alive sent every 30 s (§S12.1); without a pong within 10 s the client treats the connection as down and reconnects.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Message type (§S12.1).",
+          "const": "ping"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "CommandWsCommand": {
+      "title": "CommandWsCommand",
+      "description": "Server → client: one command (§S12.2). The client verifies the envelope, then persists cursor as the last processed cursor of this endpoint; an envelope that fails validation is rejected (6107, acked rejected when parseable) and its cursor still advances.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Message type (§S12.1).",
+          "const": "command"
+        },
+        "cursor": {
+          "description": "Opaque delivery cursor of this message (§S12.1); unrelated to seq.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "envelope": {
+          "$ref": "https://openplayer.dev/schemas/command-envelope/v1.json",
+          "description": "The command envelope (§S12.1)."
+        }
+      },
+      "required": [
+        "type",
+        "cursor",
+        "envelope"
+      ],
+      "additionalProperties": false
+    },
+    "CommandWsAcked": {
+      "title": "CommandWsAcked",
+      "description": "Server → client: the server stored the ack batch with this batchId; the client removes it from its queue (§S12.4).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Message type (§S12.1).",
+          "const": "acked"
+        },
+        "batchId": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7",
+          "description": "batchId of the acknowledged ack message (§S12.1)."
+        }
+      },
+      "required": [
+        "type",
+        "batchId"
+      ],
+      "additionalProperties": false
+    },
+    "CommandWsPong": {
+      "title": "CommandWsPong",
+      "description": "Server → client: answer to ping (§S12.1).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Message type (§S12.1).",
+          "const": "pong"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "CommandWsError": {
+      "title": "CommandWsError",
+      "description": "Server → client: the server refuses the connection or a message and then closes the connection (§S12.1).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Message type (§S12.1).",
+          "const": "error"
+        },
+        "code": {
+          "$ref": "#/$defs/CommandWsErrorCode",
+          "description": "What went wrong (§S12.1)."
+        },
+        "message": {
+          "description": "Developer-facing explanation in English (§S12.1).",
+          "type": "string"
+        },
+        "retryAfterSec": {
+          "description": "Do not reconnect before this many seconds (§S12.1).",
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "s"
+        }
+      },
+      "required": [
+        "type",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "CommandWsErrorCode": {
+      "title": "CommandWsErrorCode",
+      "description": "Error code of the WebSocket command transport (§S12.1).",
+      "type": "string",
+      "enum": [
+        "auth-timeout",
+        "auth-failed",
+        "cursor-unknown",
+        "message-invalid",
+        "rate-limited",
+        "server-error"
+      ],
+      "x-enum-descriptions": {
+        "auth-timeout": "No auth message within 5 s of opening.",
+        "auth-failed": "Credential invalid or expired, or deviceId does not match it; the client refreshes its token provider once before reconnecting.",
+        "cursor-unknown": "The cursor is unknown or no longer retained; the client deletes its stored cursor and reconnects without one, and the server replays every retained command (the per-issuer ledger absorbs duplicates, §S12.2 step 5).",
+        "message-invalid": "A client message failed this schema.",
+        "rate-limited": "Too many connections or messages; reconnect after retryAfterSec.",
+        "server-error": "Internal server failure; reconnect with backoff."
+      }
+    }
+  }
+}

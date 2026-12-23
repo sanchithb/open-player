@@ -1,0 +1,569 @@
+{
+  "$schema": "https://openplayer.dev/schemas/streams-catalogue/v1.json",
+  "specVersion": "1.0",
+  "streams": [
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "segment-template-number",
+        "subtitles"
+      ],
+      "hdr": [],
+      "id": "dash-clear-vod-bbb",
+      "title": "Big Buck Bunny: DASH SegmentTemplate $Number$, H.264 ladder 240p–1080p (Baseline to High), AAC-LC stereo, WebVTT, clear",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.42c01e",
+          "avc1.4d401f",
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": [
+          "wvtt"
+        ]
+      },
+      "durationSec": 596.46,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "vod-dash-cmaf-clear"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "segment-timeline",
+        "subtitles"
+      ],
+      "hdr": [],
+      "id": "dash-timeline-vod-sintel",
+      "title": "Sintel: DASH SegmentTemplate $Time$ with SegmentTimeline, H.264, AAC, IMSC1 text",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": [
+          "stpp.ttml.im1t"
+        ]
+      },
+      "durationSec": 888,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright Blender Foundation | durian.blender.org"
+      },
+      "generator": "vod-dash-timeline"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "multi-period",
+        "segment-base",
+        "segment-list"
+      ],
+      "hdr": [],
+      "id": "dash-multiperiod-vod-tos",
+      "title": "Tears of Steel: DASH multi-period with SegmentBase and SegmentList periods",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 734,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(CC) Blender Foundation | mango.blender.org"
+      },
+      "generator": "vod-dash-multiperiod"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "discontinuities",
+        "i-frame-playlist",
+        "captions-cea608"
+      ],
+      "hdr": [],
+      "id": "hls-ts-vod-bbb",
+      "title": "Big Buck Bunny: HLS MPEG-TS segments, discontinuity, I-frame playlist, CEA-608 captions",
+      "format": "hls",
+      "container": "ts",
+      "codecs": {
+        "video": [
+          "avc1.42c01e",
+          "avc1.4d401f",
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": [
+          "cea-608"
+        ]
+      },
+      "durationSec": 596.46,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "vod-hls-ts"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "byte-ranges",
+        "multi-audio",
+        "audio-description",
+        "subtitles"
+      ],
+      "hdr": [],
+      "id": "hls-fmp4-vod-sintel",
+      "title": "Sintel: HLS fMP4 with byte ranges, multiple audio languages and audio description",
+      "format": "hls",
+      "container": "fmp4",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2",
+          "ec-3"
+        ],
+        "text": [
+          "wvtt"
+        ]
+      },
+      "durationSec": 888,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright Blender Foundation | durian.blender.org"
+      },
+      "generator": "vod-hls-fmp4"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "low-latency",
+        "live-loop"
+      ],
+      "hdr": [],
+      "id": "ll-dash-live-bbb",
+      "title": "Big Buck Bunny looped as a live LL-DASH presentation (chunked CMAF, 2 s segments, 0.5 s chunks)",
+      "format": "ll-dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": null,
+      "live": true,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "live-ll-dash"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "low-latency",
+        "live-loop",
+        "program-date-time"
+      ],
+      "hdr": [],
+      "id": "ll-hls-live-bbb",
+      "title": "Big Buck Bunny looped as a live LL-HLS presentation (partial segments, preload hints, blocking reload)",
+      "format": "ll-hls",
+      "container": "fmp4",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": null,
+      "live": true,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "live-ll-hls"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [
+        {
+          "system": "clearkey",
+          "scheme": "cenc",
+          "licenseUrl": null
+        }
+      ],
+      "features": [
+        "multi-key",
+        "clear-lead"
+      ],
+      "hdr": [],
+      "id": "dash-clearkey-cenc-vod-sintel",
+      "title": "Sintel: DASH, ClearKey cenc, two keys (audio and video), clear lead 10 s",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 888,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright Blender Foundation | durian.blender.org"
+      },
+      "generator": "vod-dash-cenc-clearkey"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [
+        {
+          "system": "clearkey",
+          "scheme": "cbcs",
+          "licenseUrl": null
+        }
+      ],
+      "features": [
+        "key-rotation"
+      ],
+      "hdr": [],
+      "id": "dash-clearkey-cbcs-vod-tos",
+      "title": "Tears of Steel: DASH, ClearKey cbcs, key rotation every 5 minutes",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 734,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(CC) Blender Foundation | mango.blender.org"
+      },
+      "generator": "vod-dash-cbcs-clearkey"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [
+        {
+          "system": "widevine",
+          "scheme": "cenc",
+          "licenseUrl": null
+        },
+        {
+          "system": "playready",
+          "scheme": "cenc",
+          "licenseUrl": null
+        }
+      ],
+      "features": [],
+      "hdr": [],
+      "id": "dash-widevine-playready-cenc-vod-bbb",
+      "title": "Big Buck Bunny: DASH cenc with Widevine and PlayReady PSSH (lab license services, §S6.12)",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.42c01e",
+          "avc1.4d401f",
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 596.46,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "vod-dash-cenc-multidrm"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [
+        {
+          "system": "fairplay",
+          "scheme": "cbcs",
+          "licenseUrl": null
+        }
+      ],
+      "features": [],
+      "hdr": [],
+      "id": "hls-fairplay-cbcs-vod-bbb",
+      "title": "Big Buck Bunny: HLS fMP4 cbcs with FairPlay (lab license service, §S6.12)",
+      "format": "hls",
+      "container": "fmp4",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 596.46,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "vod-hls-cbcs-fairplay"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "4k"
+      ],
+      "hdr": [
+        "hdr10"
+      ],
+      "id": "dash-hevc-hdr10-vod-tos",
+      "title": "Tears of Steel: DASH HEVC Main10 HDR10 2160p ladder with an SDR H.264 fallback",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "hvc1.2.4.L153.B0",
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2",
+          "ec-3"
+        ],
+        "text": []
+      },
+      "durationSec": 734,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(CC) Blender Foundation | mango.blender.org"
+      },
+      "generator": "vod-dash-hevc-hdr10"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "overlay-events-dash",
+        "markers"
+      ],
+      "hdr": [],
+      "id": "dash-overlay-events-vod-bbb",
+      "title": "Big Buck Bunny: DASH with in-band overlay events (emsg v1, scheme https://openplayer.dev/scheme/overlay/v1) and an MPD EventStream with markers",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 596.46,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "vod-dash-overlay-inband"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "overlay-events-hls",
+        "overlay-events-id3",
+        "program-date-time"
+      ],
+      "hdr": [],
+      "id": "hls-overlay-daterange-vod-bbb",
+      "title": "Big Buck Bunny: HLS with EXT-X-DATERANGE overlay events (CLASS dev.openplayer.overlay) and ID3 TXXX overlays",
+      "format": "hls",
+      "container": "fmp4",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 596.46,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "vod-hls-overlay-inband"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "scte35",
+        "interstitials"
+      ],
+      "hdr": [],
+      "id": "hls-scte35-interstitials-vod-sintel",
+      "title": "Sintel: HLS with SCTE-35 DATERANGE cues and HLS interstitials (pre-roll and one mid-roll)",
+      "format": "hls",
+      "container": "fmp4",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 888,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright Blender Foundation | durian.blender.org"
+      },
+      "generator": "vod-hls-interstitials"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "thumbnails-dash-tiles",
+        "thumbnails-sprite",
+        "thumbnails-bif",
+        "thumbnails-vtt"
+      ],
+      "hdr": [],
+      "id": "dash-thumbnails-vod-bbb",
+      "title": "Big Buck Bunny: DASH with thumbnail tiles (image AdaptationSet) plus sprite, BIF and WebVTT sidecars",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": []
+      },
+      "durationSec": 596.46,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "vod-dash-thumbnails"
+    },
+    {
+      "status": "planned",
+      "url": null,
+      "drm": [],
+      "features": [
+        "overlay-events-ts",
+        "live-loop"
+      ],
+      "hdr": [],
+      "id": "mpegts-udp-multicast-bbb",
+      "title": "Big Buck Bunny looped as an MPEG-TS multicast channel with OPOV private sections (lab network only)",
+      "format": "mpegts-udp",
+      "container": "ts",
+      "codecs": {
+        "video": [
+          "avc1.640028"
+        ],
+        "audio": [
+          "mp4a.40.2"
+        ],
+        "text": [
+          "dvb-subtitles"
+        ]
+      },
+      "durationSec": null,
+      "live": true,
+      "licence": {
+        "name": "CC-BY-3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/",
+        "attribution": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org"
+      },
+      "generator": "multicast-ts-opov"
+    }
+  ]
+}

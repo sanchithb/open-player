@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "interval": 5,
+  "sprites": [
+    { "url": "sprites/tos-2012-000.webp", "cols": 8, "rows": 8, "width": 2048, "height": 1152, "start": 0 },
+    { "url": "sprites/tos-2012-001.webp", "cols": 8, "rows": 8, "width": 2048, "height": 1152, "start": 320 },
+    { "url": "sprites/tos-2012-002.webp", "cols": 8, "rows": 8, "width": 2048, "height": 1152, "start": 640 }
+  ]
+}

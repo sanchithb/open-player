@@ -1,0 +1,1 @@
+{ "id": "osd-bad-layer", "kind": "osd", "content": { "text": "Hello" }, "behavior": { "layer": "fingerprint" } }

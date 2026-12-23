@@ -1,0 +1,17 @@
+# buf module for the analytics protobuf format (schemas/analytics/v1/events.proto, plan.md §S10.2).
+#   cd schemas/analytics && buf lint && buf build
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+  except:
+    # plan.md fixes the file path schemas/analytics/v1/events.proto while the package is
+    # openplayer.analytics.v1, so the directory cannot mirror the package.
+    - PACKAGE_DIRECTORY_MATCH
+breaking:
+  use:
+    # Wire and JSON compatibility. Reserved number blocks may be narrowed when a minor version
+    # adds a field (see the header of events.proto); numbers and names are never reused.
+    - WIRE_JSON

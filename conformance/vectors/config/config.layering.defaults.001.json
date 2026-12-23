@@ -1,0 +1,38 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.layering.defaults.001",
+  "title": "Layer 1: values a minimal configuration gets from the schema defaults stated in the spec",
+  "spec": ["S4.2", "S3", "S4.3", "S7.4", "S7.6", "S7.7", "S10.4", "S10.6", "S11", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["stateCapture"],
+  "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "config": { "version": 1 },
+  "steps": [{ "call": "config.get", "saveAs": "cfg" }],
+  "expect": {
+    "results": [
+      { "pointer": "/cfg/value/playback/autoplay", "match": false },
+      { "pointer": "/cfg/value/playback/offlineTimeoutSec", "match": 60 },
+      { "pointer": "/cfg/value/streaming/stallWatchdogMs", "match": 2000 },
+      { "pointer": "/cfg/value/streaming/stallMaxRecoveries", "match": 3 },
+      {
+        "pointer": "/cfg/value/remote",
+        "match": { "url": null, "refreshIntervalSec": 900, "timeoutMs": 3000, "onFailure": "cached-then-bundled" }
+      },
+      { "pointer": "/cfg/value/overlays/host/scope", "match": "app" },
+      { "pointer": "/cfg/value/overlays/fingerprint/minChars", "match": 8 },
+      { "pointer": "/cfg/value/overlays/fingerprint/schedule/initialDelaySec", "match": 0 },
+      { "pointer": "/cfg/value/overlays/seizureSafety/maxFlashHz", "match": 2 },
+      { "pointer": "/cfg/value/analytics/session", "match": { "pauseTimeoutSec": 1800, "maxHours": 12 } },
+      { "pointer": "/cfg/value/logging/ringBufferSize", "match": 2000 },
+      { "pointer": "/cfg/value/compliance", "match": { "profiles": [], "strict": { "$type": "boolean" } } },
+      { "pointer": "/cfg/value/version", "match": 1 }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S4.2 layer 1 = the default values of schemas/config.schema.json; every expected value is stated as a default in the spec text: autoplay off (§S3 rule 9), offlineTimeoutSec 60 (§S13.3 1001), stallWatchdogMs 2000 and stallMaxRecoveries 3 (§S3 rule 3), remote timeoutMs 3000, refreshIntervalSec 900, onFailure cached-then-bundled (§S4.3), host scope app (§S7.6), minChars 8 (§S7.4 rule 2), initialDelaySec 0 (§S7.7 rule 11), maxFlashHz 2 (§S7.4 rule 6), pauseTimeoutSec 1800 (§S10.4), maxHours 12 (§S10.6), ringBufferSize 2000 (§S11).",
+    "Platform defaults (layer 2) of a package must not change these keys for the vector to apply; the reference agent has none."
+  ]
+}

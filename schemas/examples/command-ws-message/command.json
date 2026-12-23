@@ -1,0 +1,39 @@
+{
+  "type": "command",
+  "cursor": "c2.MTczNDUxNjQ1NTE1MDo4OA",
+  "envelope": {
+    "v": 1,
+    "id": "cmd-01JFQASGT8V0W2X4Y6Z8A0B2C4",
+    "seq": 3101,
+    "issuer": "live-markers.example.com",
+    "type": "markers.add",
+    "issuedAt": "2026-12-18T14:45:15.000Z",
+    "expiresAt": "2026-12-18T14:50:15.000Z",
+    "target": {
+      "all": true,
+      "channels": [
+        "ch-101"
+      ]
+    },
+    "payload": {
+      "channelId": "ch-101",
+      "markers": [
+        {
+          "id": "goal-1",
+          "type": "goal",
+          "utc": "2026-12-18T14:45:12.000Z",
+          "label": "GOAL! 45'",
+          "icon": "builtin:football",
+          "color": "#00E676",
+          "data": {
+            "team": "ARG",
+            "score": "1-0"
+          },
+          "spoiler": true,
+          "priority": 10
+        }
+      ]
+    },
+    "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..XTwUKWDcNZlr3ZeMFqyNahUzGVZyYeMn-pN9endjKcSl42WzNapq3G5DalM683h5idq_2EhIjyqtUm-OKI_GDQ"
+  }
+}

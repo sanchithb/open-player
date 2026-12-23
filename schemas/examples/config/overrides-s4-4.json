@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "version": 1,
+  "app": { "id": "com.example.tv", "name": "Example TV", "version": "4.2.0", "tenantId": "example-in" },
+  "experiments": { "abr-v2": { "unit": "session", "variants": { "control": 50, "treatment": 50 } } },
+  "overrides": [
+    { "id": "legacy-tizen",
+      "when": { "platform": ["tizen"], "osVersion": { "lt": "5.0" }, "deviceClass": ["low"],
+                "model": { "regex": "^UE..MU" }, "country": ["IN"], "appVersion": { "gte": "4.0.0" },
+                "percent": 25, "experiment": "abr-v2:treatment" },
+      "set": { "streaming": { "abr": { "maxHeight": 1080 } }, "ui": { "theme": { "tokens": { "motion.duration.normal": 0 } } } } }
+  ]
+}

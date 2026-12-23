@@ -1,0 +1,2668 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/harness-protocol/v1.json",
+  "title": "HarnessProtocol",
+  "description": "One JSON-RPC 2.0 message of the conformance harness protocol (§S19.2). The runner hosts a WebSocket server at ws(s)://<runner>:7700/agent; the conformance agent connects to it as a client. Over that socket the runner is the JSON-RPC client: it sends requests (method + params + id) and the agent answers each with exactly one response (result or error, same id). The agent sends two notifications to the runner: event (player events) and call.settled (completion of a player.call sent with await false). Messages are UTF-8 JSON text frames, one message per frame, no batches. An agent MUST send every notification caused by a request before the response to that request, so the runner sees events in the order they happened. Per-method params and results are the HarnessXxxParams and HarnessXxxResult definitions; unknown methods are answered with error -32601.",
+  "x-spec": "S19.2",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0",
+      "description": "JSON-RPC version (JSON-RPC 2.0 §4)."
+    },
+    "id": {
+      "description": "Request identifier, echoed by the response; absent in notifications. The runner uses positive integers, increasing per connection.",
+      "type": [
+        "integer",
+        "string",
+        "null"
+      ]
+    },
+    "method": {
+      "$ref": "#/$defs/HarnessMethod",
+      "description": "Method of a request or notification; absent in responses."
+    },
+    "params": {
+      "description": "Parameters: the HarnessXxxParams object of the method (an empty object when it takes none)."
+    },
+    "result": {
+      "description": "Result of a successful request: the HarnessXxxResult object of the method."
+    },
+    "error": {
+      "$ref": "#/$defs/HarnessError",
+      "description": "Error of a failed request; never present together with result."
+    }
+  },
+  "required": [
+    "jsonrpc"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "agent.hello"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessHelloParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "player.create"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessPlayerCreateParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "player.call"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessPlayerCallParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "events.subscribe"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessEventsSubscribeParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "enum": [
+              "capture.analytics",
+              "capture.logs",
+              "capture.acks",
+              "capture.requests"
+            ]
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessCaptureParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "screenshot"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessScreenshotParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "clock.advance"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessClockAdvanceParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "input.key"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessInputKeyParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "net.profile"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessNetProfileParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "engine.emit"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessEngineEmitParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "view.resize"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessViewResizeParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "net.mock"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessNetMockParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "errors.map"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessErrorsMapParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "event"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessEventParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "const": "call.settled"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/HarnessCallSettledParams"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "error"
+        ]
+      },
+      "then": {
+        "type": "object",
+        "not": {
+          "required": [
+            "result"
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "HarnessMethod": {
+      "title": "HarnessMethod",
+      "description": "Methods of the harness protocol (§S19.2). Requests go from the runner to the agent; event and call.settled are notifications from the agent to the runner.",
+      "type": "string",
+      "enum": [
+        "agent.hello",
+        "player.create",
+        "player.destroy",
+        "player.call",
+        "events.subscribe",
+        "capture.analytics",
+        "capture.logs",
+        "capture.acks",
+        "capture.requests",
+        "capture.state",
+        "screenshot",
+        "overlay.rects",
+        "clock.advance",
+        "input.key",
+        "net.profile",
+        "net.mock",
+        "engine.emit",
+        "view.resize",
+        "errors.map",
+        "reset",
+        "event",
+        "call.settled"
+      ],
+      "x-enum-descriptions": {
+        "agent.hello": "Registration: the runner's first request on a new connection; the result identifies the agent and its capabilities.",
+        "player.create": "Creates the player with config layers, host context and harness hooks (CreateOptions of §S2.1 plus harness).",
+        "player.destroy": "Destroys the player (Player.destroy()) and releases the harness hooks; succeeds when no player exists.",
+        "player.call": "Calls any public API method (§S2.1), e.g. load, play, seek, config.configure, overlays.show.",
+        "events.subscribe": "Selects the player event types forwarded as event notifications.",
+        "capture.analytics": "Returns the analytics records captured by the in-process capture sink.",
+        "capture.logs": "Returns the log records (§S11) captured since the last clear.",
+        "capture.acks": "Returns the command acknowledgements (§S12.4) captured since the last clear.",
+        "capture.requests": "Returns the HTTP requests the player issued through the agent's network service.",
+        "capture.state": "Snapshot of the state machine (§S3).",
+        "screenshot": "PNG of the video region or of the whole screen (§S19.4).",
+        "overlay.rects": "Rectangles of the visible overlays, normalised as in §S7.8.",
+        "clock.advance": "Moves the virtual clock (§S19.2).",
+        "input.key": "Injects a remote/keyboard key.",
+        "net.profile": "Applies a network trace in the agent (§S19.5).",
+        "net.mock": "Adds canned HTTP responses.",
+        "engine.emit": "Injects normalised engine events into the scripted engine (§S5).",
+        "view.resize": "Resizes the player view.",
+        "errors.map": "Runs the platform error-mapping table (§S13.2).",
+        "reset": "Clears storage, caches, queues, persisted commands, captures and mocks; destroys any player.",
+        "event": "Notification: one player event.",
+        "call.settled": "Notification: a player.call sent with await false has settled."
+      }
+    },
+    "HarnessError": {
+      "title": "HarnessError",
+      "description": "JSON-RPC error object (JSON-RPC 2.0 §5.1). Codes: -32700 parse error, -32600 invalid request, -32601 method not found (also for capability-gated methods the agent does not implement), -32602 invalid params, -32603 internal agent error; -32000 player error (the API call or create() rejected: data is the OpenPlayerErrorObject), -32001 no player (call player.create first), -32002 player exists (player.create while a player exists), -32003 capability missing (data {capability}), -32004 unknown API method (player.call method not part of the public API; data {method}), -32005 not supported (a valid request this agent cannot perform, e.g. a screenshot without a capture path), -32006 agent timeout (an operation inside the agent exceeded its limit).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "description": "Error code (see the description of HarnessError)."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Short English description."
+        },
+        "data": {
+          "description": "For -32000 an OpenPlayerErrorObject (https://openplayer.dev/schemas/error-object/v1.json); for -32003 {capability}; for -32004 {method}; otherwise free-form details."
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCapability": {
+      "title": "HarnessCapability",
+      "description": "Capability name (§S19.1, §S19.2). Harness capabilities: scriptedEngine (engine.emit with harness.engine scripted), virtualClock (clock virtual and clock.advance), seededRandom (harness.seed drives the reference test generator, §S1), fixedTextMetrics, netMock (net.mock and capture.requests), screenshot, overlayRects, inputKeys, viewResize, netProfile, analyticsCapture, logCapture, ackCapture, stateCapture, tokenProviders (harness.tokenProviders), platformDefaults (harness.platformDefaults replaces layer 2), profileInjection (harness.profiles), errorMapping:<source> (errors.map for one source of platform-mappings.json, e.g. errorMapping:media3). Product capabilities use the engine flags of §S5 (managedStreaming, inbandEvents …), keySystem:<name> (§S6.1) and overlayScope:<scope> (§S7.6).",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*(:[a-z0-9][a-z0-9.-]*)?$",
+      "maxLength": 64
+    },
+    "HarnessRunnerInfo": {
+      "title": "HarnessRunnerInfo",
+      "description": "Identity of the runner, sent with agent.hello.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Runner package, e.g. @openplayer/conformance-runner."
+        },
+        "version": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SemVer",
+          "description": "Runner version."
+        },
+        "specVersion": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion",
+          "description": "Spec version the runner's vectors target (§S20)."
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "specVersion"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessHelloParams": {
+      "title": "HarnessHelloParams",
+      "description": "Parameters of agent.hello.",
+      "type": "object",
+      "properties": {
+        "runner": {
+          "$ref": "#/$defs/HarnessRunnerInfo",
+          "description": "The runner that connected."
+        }
+      },
+      "required": [
+        "runner"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessHelloResult": {
+      "title": "HarnessHelloResult",
+      "description": "Result of agent.hello: who the agent is (§S19.2). Product agents report the package they embed; reference agents (kind reference, e.g. the Node stub agent backed by @openplayer/core) report their own package and the platform whose behaviour they emulate. The runner selects the capability matrix conformance/capabilities/*.json whose platform equals platform and whose package equals package; when none matches, the matrix of the platform without a package member; without any, missing capabilities are failures and the report says that no matrix was found.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "product: the agent embeds a shipping OpenPlayer package; reference: a test agent built on the reference core modules (never a release gate for a package).",
+          "type": "string",
+          "enum": [
+            "product",
+            "reference"
+          ],
+          "default": "product"
+        },
+        "package": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Package coordinate, e.g. @openplayer/web, dev.openplayer:openplayer-android, @openplayer/conformance-agent-stub."
+        },
+        "version": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SemVer",
+          "description": "Package version."
+        },
+        "specVersion": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion",
+          "description": "Spec version the package implements (§S20)."
+        },
+        "platform": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId",
+          "description": "device.platform of the agent (§S1)."
+        },
+        "family": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformFamily",
+          "description": "Implementation family (§S1)."
+        },
+        "formFactor": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/FormFactor",
+          "description": "Form factor of the device (§S1)."
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Device model (${device.model}); node-stub for the Node reference agent."
+        },
+        "osVersion": {
+          "type": "string",
+          "description": "OS or runtime version."
+        },
+        "engines": {
+          "description": "Engine adapters the agent can use, the default first (§S5); scripted is listed when harness.engine scripted is supported.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "uniqueItems": true
+        },
+        "capabilities": {
+          "description": "Capabilities the agent has; vectors whose requires lists one that is missing are not run (§S19.1 verdicts).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessCapability"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "package",
+        "version",
+        "specVersion",
+        "platform",
+        "model",
+        "capabilities"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessView": {
+      "title": "HarnessView",
+      "description": "Size of the player view in logical pixels and how the video is scaled into it (§S7.8 videoContentRect).",
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "px",
+          "description": "View width."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "px",
+          "description": "View height."
+        },
+        "scaling": {
+          "description": "Video scaling mode used for videoContentRect (§S7.8). The spec has no configuration key for it (platforms take it from the view: object-fit, AVLayerVideoGravity, Media3 resize mode), so the harness sets it.",
+          "type": "string",
+          "enum": [
+            "contain",
+            "cover",
+            "fill"
+          ],
+          "default": "contain"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessTokenProvider": {
+      "title": "HarnessTokenProvider",
+      "description": "Canned behaviour of a host token provider (CreateOptions.tokenProviders, §S2.1) registered by the agent for ${token:<name>} (§S4.5). Exactly one of value and error.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Token the provider resolves with."
+        },
+        "error": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The provider rejects with an Error carrying this message (7009)."
+        },
+        "delayMs": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "x-unit": "ms",
+          "description": "Delay before the provider settles, measured on the harness clock (virtual or real); 5000 or more triggers the 5 s timeout (7009)."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "HarnessOptions": {
+      "title": "HarnessOptions",
+      "description": "Test hooks of player.create (§S19.2). They never exist in production builds. An agent that receives a hook it does not support answers -32003 with the capability name.",
+      "type": "object",
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Seed of the reference test generator (§S1): rand() is that generator instead of the CSPRNG. Capability seededRandom."
+        },
+        "clock": {
+          "description": "virtual: timers of the overlay scheduler, state machine, analytics and command channel run on a clock that moves only by clock.advance (capability virtualClock); real: the platform clock.",
+          "type": "string",
+          "enum": [
+            "virtual",
+            "real"
+          ],
+          "default": "real"
+        },
+        "now": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "Wall-clock time at the start of the virtual clock."
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "device.id to use instead of the platform identity (§S16.4); drives ${device.id}, ${device.idShort} and stable buckets."
+        },
+        "view": {
+          "$ref": "#/$defs/HarnessView",
+          "description": "Player view size and scaling."
+        },
+        "fixedTextMetrics": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fixed text metrics of §S19.2: every code point advances 0.6 × the font size, a line is 1.2 × the font size, no kerning or shaping."
+        },
+        "engine": {
+          "type": "string",
+          "enum": [
+            "scripted"
+          ],
+          "description": "scripted: the engine adapter emits only what engine.emit injects and records the commands it receives (capability scriptedEngine)."
+        },
+        "platformDefaults": {
+          "description": "Replaces the package's platform defaults (precedence layer 2, §S4.2) with this document (capability platformDefaults). Absent: the package's own platform defaults apply.",
+          "type": "object",
+          "x-codegen": "json"
+        },
+        "tokenProviders": {
+          "description": "Token providers to register, by provider name (capability tokenProviders).",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/HarnessTokenProvider"
+          }
+        },
+        "profiles": {
+          "description": "Additional compliance profiles the agent loads next to schemas/profiles/*.json (capability profileInjection). Test profiles use ids starting with test- so they never shadow a real profile.",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/compliance-profile/v1.json"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "HarnessPlayerCreateParams": {
+      "title": "HarnessPlayerCreateParams",
+      "description": "Parameters of player.create: the CreateOptions of §S2.1 (config is the main document, precedence layer 5) plus the harness hooks.",
+      "type": "object",
+      "properties": {
+        "config": {
+          "type": "object",
+          "x-codegen": "json",
+          "description": "Main configuration document (§S4.2 layer 5), already resolved by the runner (vector $ref merged)."
+        },
+        "configOverrides": {
+          "type": "object",
+          "x-codegen": "json",
+          "description": "CreateOptions.configOverrides (§S4.2 layer 8)."
+        },
+        "host": {
+          "$ref": "https://openplayer.dev/schemas/host-context/v1.json",
+          "description": "CreateOptions.host (§S2.1)."
+        },
+        "harness": {
+          "$ref": "#/$defs/HarnessOptions",
+          "description": "Test hooks."
+        }
+      },
+      "required": [
+        "config"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessPlayerCreateResult": {
+      "title": "HarnessPlayerCreateResult",
+      "description": "Result of player.create. When create() rejects (e.g. 7001 under compliance.strict) the agent answers error -32000 with the OpenPlayerErrorObject as data instead.",
+      "type": "object",
+      "properties": {
+        "playerId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Player.id (§S2.1)."
+        },
+        "state": {
+          "$ref": "#/$defs/HarnessPlayerState",
+          "description": "State after create() (idle)."
+        }
+      },
+      "required": [
+        "playerId",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessPlayerState": {
+      "title": "HarnessPlayerState",
+      "description": "Playback states of §S3.",
+      "type": "string",
+      "enum": [
+        "idle",
+        "loading",
+        "ready",
+        "playing",
+        "paused",
+        "buffering",
+        "seeking",
+        "ended",
+        "stopped",
+        "error",
+        "destroyed"
+      ]
+    },
+    "HarnessPlayerCallParams": {
+      "title": "HarnessPlayerCallParams",
+      "description": "Parameters of player.call. method names a Player method (load, play, pause, togglePlay, seek, seekBy, unload, destroy, getPosition, getDuration, isLive …) or a sub-API method as <api>.<method> (config.get, config.configure, config.getLocks, config.refresh, overlays.show, overlays.hide, overlays.list, overlays.setAppScreen …), with the arguments of §S2.1 as JSON. With await true (default) the agent answers when the returned promise settles; with await false it answers at once with status pending and later sends call.settled with the same callId.",
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)?$",
+          "description": "API method."
+        },
+        "args": {
+          "type": "array",
+          "description": "Positional arguments as JSON.",
+          "default": []
+        },
+        "await": {
+          "type": "boolean",
+          "default": true,
+          "description": "Wait for the call to settle before answering."
+        },
+        "callId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Identifier echoed by call.settled; required with await false."
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessPlayerCallResult": {
+      "title": "HarnessPlayerCallResult",
+      "description": "Result of player.call. A rejected call is answered with error -32000 whose data is the OpenPlayerErrorObject (await true) or reported by call.settled (await false); a synchronous method that throws is answered with -32000 as well.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "fulfilled",
+            "pending"
+          ],
+          "description": "fulfilled: value holds the result; pending: await was false and call.settled follows."
+        },
+        "value": {
+          "description": "Return value as JSON (null for undefined)."
+        },
+        "callId": {
+          "type": "string",
+          "description": "Echo of params.callId."
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCallSettledParams": {
+      "title": "HarnessCallSettledParams",
+      "description": "Notification call.settled: a player.call sent with await false has settled.",
+      "type": "object",
+      "properties": {
+        "callId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "params.callId of the call."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "fulfilled",
+            "rejected"
+          ],
+          "description": "How the call settled."
+        },
+        "value": {
+          "description": "Return value (fulfilled)."
+        },
+        "error": {
+          "$ref": "https://openplayer.dev/schemas/error-object/v1.json",
+          "description": "The error (rejected)."
+        }
+      },
+      "required": [
+        "callId",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEventsSubscribeParams": {
+      "title": "HarnessEventsSubscribeParams",
+      "description": "Parameters of events.subscribe: event types of §S2.2 to forward; [\"*\"] forwards every type. A new subscription replaces the previous one; the subscription survives player.destroy/player.create until reset.",
+      "type": "object",
+      "properties": {
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Event types, or [\"*\"]."
+        }
+      },
+      "required": [
+        "types"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEventParams": {
+      "title": "HarnessEventParams",
+      "description": "Notification event: one player event (§S2.2) in emission order.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Event type, e.g. statechange, overlay:shown."
+        },
+        "data": {
+          "type": "object",
+          "x-codegen": "json",
+          "description": "Event payload as JSON (§S2.2 payload highlights; exact members per event in conformance/README.md)."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Counter per agent connection, starting at 1."
+        },
+        "mono": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Monotonic clock of the harness (virtual or real) when the event was emitted."
+        },
+        "wall": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "Wall-clock time of the harness clock when the event was emitted."
+        }
+      },
+      "required": [
+        "type",
+        "data",
+        "seq",
+        "mono",
+        "wall"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCaptureParams": {
+      "title": "HarnessCaptureParams",
+      "description": "Parameters of capture.analytics, capture.logs, capture.acks and capture.requests.",
+      "type": "object",
+      "properties": {
+        "clear": {
+          "type": "boolean",
+          "default": false,
+          "description": "Clear the capture after returning it."
+        }
+      },
+      "additionalProperties": false
+    },
+    "HarnessAnalyticsRecord": {
+      "title": "HarnessAnalyticsRecord",
+      "description": "One analytics event captured by the in-process capture sink: the AnalyticsEvent of the batch format (§S10.2) plus the sink and purpose it was routed to. The agent points every configured sink at the capture sink; events produced while no sink of their purpose exists are captured under the sink id \"capture\".",
+      "type": "object",
+      "properties": {
+        "sink": {
+          "type": "string",
+          "minLength": 1,
+          "description": "analytics.sinks[].id, or capture."
+        },
+        "purpose": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/DataPurpose",
+          "description": "Purpose of the sink (§S10.7)."
+        },
+        "event": {
+          "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent",
+          "description": "The event as it would be sent."
+        }
+      },
+      "required": [
+        "sink",
+        "purpose",
+        "event"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCaptureAnalyticsResult": {
+      "title": "HarnessCaptureAnalyticsResult",
+      "description": "Result of capture.analytics, in capture order.",
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessAnalyticsRecord"
+          },
+          "description": "Captured events."
+        }
+      },
+      "required": [
+        "records"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessLogRecord": {
+      "title": "HarnessLogRecord",
+      "description": "Log record of §S11.",
+      "type": "object",
+      "properties": {
+        "ts": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "Wall-clock time."
+        },
+        "mono_ms": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Monotonic time."
+        },
+        "level": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LogLevel",
+          "description": "Severity."
+        },
+        "cat": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Category (§S11)."
+        },
+        "msg": {
+          "type": "string",
+          "description": "Message."
+        },
+        "data": {
+          "type": "object",
+          "x-codegen": "json",
+          "description": "Structured details."
+        },
+        "session_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Analytics session."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Counter per player."
+        }
+      },
+      "required": [
+        "ts",
+        "mono_ms",
+        "level",
+        "cat",
+        "msg",
+        "seq"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCaptureLogsResult": {
+      "title": "HarnessCaptureLogsResult",
+      "description": "Result of capture.logs.",
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessLogRecord"
+          },
+          "description": "Log records in order."
+        }
+      },
+      "required": [
+        "records"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCaptureAcksResult": {
+      "title": "HarnessCaptureAcksResult",
+      "description": "Result of capture.acks: acknowledgements of §S12.4 in the order they were queued.",
+      "type": "object",
+      "properties": {
+        "acks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-codegen": "json"
+          },
+          "description": "Ack objects {cmdId, issuer, seq, deviceId, status, reason, ts, details}."
+        }
+      },
+      "required": [
+        "acks"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCapturedRequest": {
+      "title": "HarnessCapturedRequest",
+      "description": "One HTTP request the player issued through the agent's network service, after macro expansion and request filters. Requests that were never sent (7004, 7009) are not captured.",
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "description": "HTTP method in upper case."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Request URL exactly as sent."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Request headers as sent; names in the case the player used."
+        },
+        "body": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Body as UTF-8 text when it is valid UTF-8, else null."
+        },
+        "bodyBase64": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Body as base64 (always set when there is a body)."
+        },
+        "purpose": {
+          "type": "string",
+          "description": "What the request was for: config, license, certificate, manifest, segment, analytics …"
+        },
+        "mono": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Harness monotonic time when it was sent."
+        },
+        "status": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "HTTP status of the response; null for a network error."
+        }
+      },
+      "required": [
+        "method",
+        "url",
+        "headers",
+        "mono"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCaptureRequestsResult": {
+      "title": "HarnessCaptureRequestsResult",
+      "description": "Result of capture.requests, in the order the requests were sent.",
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessCapturedRequest"
+          },
+          "description": "Captured requests."
+        }
+      },
+      "required": [
+        "requests"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessCaptureStateResult": {
+      "title": "HarnessCaptureStateResult",
+      "description": "Result of capture.state (§S3). Without a player: state idle, generation 0, position 0.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/HarnessPlayerState",
+          "description": "Current state."
+        },
+        "context": {
+          "type": "string",
+          "enum": [
+            "content",
+            "ad"
+          ],
+          "description": "Whether an ad is playing."
+        },
+        "isStarting": {
+          "type": "boolean",
+          "description": "True from the play intent until the first frame."
+        },
+        "position": {
+          "type": "number",
+          "x-unit": "s",
+          "description": "Last known position on the presentation timeline."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation number of the current load() (§S3 rule 14); 0 before the first load()."
+        }
+      },
+      "required": [
+        "state",
+        "context",
+        "isStarting",
+        "position",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessScreenshotParams": {
+      "title": "HarnessScreenshotParams",
+      "description": "Parameters of screenshot (§S19.4).",
+      "type": "object",
+      "properties": {
+        "region": {
+          "type": "string",
+          "enum": [
+            "video",
+            "screen"
+          ],
+          "default": "video",
+          "description": "video: the player view; screen: the whole screen of the device or app."
+        }
+      },
+      "additionalProperties": false
+    },
+    "HarnessScreenshotResult": {
+      "title": "HarnessScreenshotResult",
+      "description": "Result of screenshot: a PNG.",
+      "type": "object",
+      "properties": {
+        "png": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "contentMediaType": "image/png",
+          "description": "PNG file, base64."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Image width in pixels."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Image height in pixels."
+        }
+      },
+      "required": [
+        "png",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessOverlayRect": {
+      "title": "HarnessOverlayRect",
+      "description": "Rectangle of one visible overlay instance, normalised to its anchor box before the safe-area shrink (§S7.8 \"Reported rectangles\").",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Overlay id; schedule.fingerprint for the local fingerprint schedule."
+        },
+        "instance": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Instance number (§S7.7 rule 4)."
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Overlay kind (§S7.1)."
+        },
+        "layer": {
+          "type": "string",
+          "enum": [
+            "fingerprint",
+            "emergency",
+            "forced",
+            "osd",
+            "ticker",
+            "rating",
+            "sprite"
+          ],
+          "description": "Layer (§S7.6)."
+        },
+        "x": {
+          "type": "number",
+          "description": "Left edge, fraction of the anchor box width."
+        },
+        "y": {
+          "type": "number",
+          "description": "Top edge, fraction of the anchor box height."
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Width, fraction of the anchor box width."
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Height, fraction of the anchor box height."
+        },
+        "anchor": {
+          "type": "string",
+          "enum": [
+            "video",
+            "screen"
+          ],
+          "description": "Anchor box."
+        }
+      },
+      "required": [
+        "id",
+        "instance",
+        "kind",
+        "layer",
+        "x",
+        "y",
+        "w",
+        "h",
+        "anchor"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessOverlayRectsResult": {
+      "title": "HarnessOverlayRectsResult",
+      "description": "Result of overlay.rects: visible instances in layer order (top first), then by id in code-point order, then by instance.",
+      "type": "object",
+      "properties": {
+        "rects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessOverlayRect"
+          },
+          "description": "Rectangles."
+        }
+      },
+      "required": [
+        "rects"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessClockAdvanceParams": {
+      "title": "HarnessClockAdvanceParams",
+      "description": "Parameters of clock.advance (§S19.2): fires every timer due in the span in time order (ties in scheduling order) and answers after the resulting events have been emitted. Only with harness.clock virtual.",
+      "type": "object",
+      "properties": {
+        "ms": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Span to advance."
+        }
+      },
+      "required": [
+        "ms"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessClockAdvanceResult": {
+      "title": "HarnessClockAdvanceResult",
+      "description": "Result of clock.advance.",
+      "type": "object",
+      "properties": {
+        "mono": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Virtual monotonic time after the advance."
+        },
+        "wall": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "Virtual wall-clock time after the advance."
+        }
+      },
+      "required": [
+        "mono",
+        "wall"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessKey": {
+      "title": "HarnessKey",
+      "description": "Remote/keyboard key names for input.key (kebab-case, §S1).",
+      "type": "string",
+      "enum": [
+        "up",
+        "down",
+        "left",
+        "right",
+        "ok",
+        "back",
+        "home",
+        "menu",
+        "info",
+        "guide",
+        "exit",
+        "play",
+        "pause",
+        "play-pause",
+        "stop",
+        "rewind",
+        "fast-forward",
+        "previous",
+        "next",
+        "channel-up",
+        "channel-down",
+        "volume-up",
+        "volume-down",
+        "mute",
+        "red",
+        "green",
+        "yellow",
+        "blue",
+        "subtitle",
+        "audio-track",
+        "digit-0",
+        "digit-1",
+        "digit-2",
+        "digit-3",
+        "digit-4",
+        "digit-5",
+        "digit-6",
+        "digit-7",
+        "digit-8",
+        "digit-9"
+      ]
+    },
+    "HarnessInputKeyParams": {
+      "title": "HarnessInputKeyParams",
+      "description": "Parameters of input.key.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/HarnessKey",
+          "description": "Key to press (key down then key up)."
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessNetProfileParams": {
+      "title": "HarnessNetProfileParams",
+      "description": "Parameters of net.profile (§S19.5).",
+      "type": "object",
+      "properties": {
+        "trace": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trace:[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Trace id, e.g. trace:const-10mbps; null removes shaping."
+        }
+      },
+      "required": [
+        "trace"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessViewResizeParams": {
+      "title": "HarnessViewResizeParams",
+      "description": "Parameters of view.resize: the new view size (layout is recomputed, §S7.8).",
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "px",
+          "description": "New width."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "px",
+          "description": "New height."
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessNetMockMatch": {
+      "title": "HarnessNetMockMatch",
+      "description": "Which requests a route answers. Exactly one of url and urlPattern.",
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "pattern": "^[A-Z]+$",
+          "description": "HTTP method; any when absent."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact URL as sent (after macro expansion)."
+        },
+        "urlPattern": {
+          "type": "string",
+          "format": "regex",
+          "minLength": 1,
+          "description": "ECMAScript regular expression tested against the URL with search semantics (anchor with ^ and $)."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "urlPattern"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "HarnessNetMockResponse": {
+      "title": "HarnessNetMockResponse",
+      "description": "Canned response. At most one of body, json and bodyBase64; networkError true answers with a network failure instead of a response.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "default": 200,
+          "description": "HTTP status."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Response headers."
+        },
+        "body": {
+          "type": "string",
+          "description": "Body as UTF-8 text."
+        },
+        "json": {
+          "description": "Body as JSON (serialised compactly; Content-Type application/json unless headers say otherwise)."
+        },
+        "bodyBase64": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Binary body."
+        },
+        "delayMs": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "x-unit": "ms",
+          "description": "Delay on the harness clock before the response arrives."
+        },
+        "networkError": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fail the request with a network error (status 0)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "HarnessNetMockRoute": {
+      "title": "HarnessNetMockRoute",
+      "description": "One canned route. Routes are matched in registration order across every net.mock call; the first route that matches and has uses left answers. A request no route answers fails with a network error.",
+      "type": "object",
+      "properties": {
+        "match": {
+          "$ref": "#/$defs/HarnessNetMockMatch",
+          "description": "Request selector."
+        },
+        "respond": {
+          "$ref": "#/$defs/HarnessNetMockResponse",
+          "description": "Response."
+        },
+        "times": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of requests the route answers; unlimited when absent."
+        }
+      },
+      "required": [
+        "match",
+        "respond"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessNetMockParams": {
+      "title": "HarnessNetMockParams",
+      "description": "Parameters of net.mock: routes appended to the agent's mock table (capability netMock).",
+      "type": "object",
+      "properties": {
+        "routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessNetMockRoute"
+          },
+          "description": "Routes to add."
+        },
+        "replace": {
+          "type": "boolean",
+          "default": false,
+          "description": "Clear the table before adding."
+        }
+      },
+      "required": [
+        "routes"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineEmitParams": {
+      "title": "HarnessEngineEmitParams",
+      "description": "Parameters of engine.emit: normalised engine events (§S5) injected in order into the scripted engine (capability scriptedEngine). Each event carries the generation of the current load() unless it names another one.",
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessEngineEvent"
+          },
+          "minItems": 1,
+          "description": "Events in order."
+        }
+      },
+      "required": [
+        "events"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineEmitResult": {
+      "title": "HarnessEngineEmitResult",
+      "description": "Result of engine.emit.",
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Events that reached the player."
+        },
+        "discarded": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Events discarded because of their generation or because no source is active (§S3 rule 14)."
+        }
+      },
+      "required": [
+        "accepted",
+        "discarded"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessErrorsMapParams": {
+      "title": "HarnessErrorsMapParams",
+      "description": "Parameters of errors.map (§S19.2): exactly the inputs of the evaluation in schemas/errors/README.md.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Source id of platform-mappings.json (web-mediaerror, web-mse-eme, media3, avfoundation, winrt, gstreamer, tizen-avplay, roku, harmony)."
+        },
+        "platformCode": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*:[^\\s].*$",
+          "description": "Namespaced native code, e.g. media3:2004."
+        },
+        "httpStatus": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "HTTP status of the failed request."
+        },
+        "context": {
+          "title": "HarnessErrorsMapContext",
+          "description": "Circumstances of the native error; unknown members are omitted, never guessed.",
+          "type": "object",
+          "properties": {
+            "requestType": {
+              "type": "string",
+              "enum": [
+                "manifest",
+                "init",
+                "segment",
+                "license",
+                "certificate",
+                "key",
+                "provisioning",
+                "thumbnail",
+                "other"
+              ],
+              "description": "Type of the failed request."
+            },
+            "fatal": {
+              "type": "boolean",
+              "description": "The platform reported the error as fatal."
+            },
+            "online": {
+              "type": "boolean",
+              "description": "The OS reported connectivity."
+            },
+            "codecSupported": {
+              "type": "boolean",
+              "description": "Every codec of the content is reported decodable."
+            },
+            "reasonHeader": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$",
+              "description": "Value of X-OpenPlayer-Reason (lower case)."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "source",
+        "platformCode"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessErrorsMapResult": {
+      "title": "HarnessErrorsMapResult",
+      "description": "Result of errors.map. error is null when the mapping yields no error (a row with code null).",
+      "type": "object",
+      "properties": {
+        "error": {
+          "oneOf": [
+            {
+              "$ref": "https://openplayer.dev/schemas/error-object/v1.json"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mapped error object (§S13.1) or null."
+        },
+        "via": {
+          "type": "string",
+          "enum": [
+            "common",
+            "row",
+            "fallback"
+          ],
+          "description": "Which step of the evaluation decided (diagnostics)."
+        },
+        "rule": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "id of the common rule or row that matched; null for the fallback."
+        }
+      },
+      "required": [
+        "error",
+        "via",
+        "rule"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEmptyResult": {
+      "title": "HarnessEmptyResult",
+      "description": "Result of methods that return nothing (player.destroy, events.subscribe, input.key, net.profile, net.mock, view.resize, reset).",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "HarnessVideoTrack": {
+      "title": "HarnessVideoTrack",
+      "description": "Video variant/track in engine events (§S5 manifestloaded variants, tracks video, variantchange from/to).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Track id."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "px",
+          "description": "Natural width."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "px",
+          "description": "Natural height."
+        },
+        "bitrateKbps": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "kbps",
+          "description": "Bitrate."
+        },
+        "codecs": {
+          "type": "string",
+          "description": "RFC 6381 codecs string."
+        },
+        "frameRate": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Frames per second."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessMediaTrack": {
+      "title": "HarnessMediaTrack",
+      "description": "Audio or text track in engine events (§S5).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Track id."
+        },
+        "language": {
+          "type": "string",
+          "description": "BCP-47 language."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Track kind (main, description, captions, subtitles, forced …)."
+        },
+        "codecs": {
+          "type": "string",
+          "description": "Codecs string."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineEvent": {
+      "title": "HarnessEngineEvent",
+      "description": "Normalised engine event of §S5, tagged by type. generation (optional on every event) is the generation number of the load() that produced it (§S3 rule 14); absent means the current one.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/HarnessEngineManifestLoaded"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineTracks"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineVariantChange"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineFirstFrame"
+        },
+        {
+          "$ref": "#/$defs/HarnessEnginePlaying"
+        },
+        {
+          "$ref": "#/$defs/HarnessEnginePaused"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineWaiting"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineEnded"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineRateChange"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineVolumeChange"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineSeeking"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineSeeked"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineTimeUpdate"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineRequest"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineMetadata"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineCues"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineDrm"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineBandwidth"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineLatency"
+        },
+        {
+          "$ref": "#/$defs/HarnessEngineError"
+        }
+      ]
+    },
+    "HarnessEngineManifestLoaded": {
+      "title": "HarnessEngineManifestLoaded",
+      "description": "manifestloaded (§S5): the manifest was parsed.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "manifestloaded",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "url": {
+          "type": "string",
+          "description": "Manifest URL."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "dash",
+            "hls",
+            "mss",
+            "progressive",
+            "mpegts-udp",
+            "rtp",
+            "rtsp",
+            "whep",
+            "local"
+          ],
+          "description": "Manifest format."
+        },
+        "isLive": {
+          "type": "boolean",
+          "default": false,
+          "description": "Live presentation."
+        },
+        "durationSec": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "x-unit": "s",
+          "description": "Duration; null for live."
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessVideoTrack"
+          },
+          "description": "Video variants."
+        },
+        "audio": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessMediaTrack"
+          },
+          "description": "Audio tracks."
+        },
+        "text": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessMediaTrack"
+          },
+          "description": "Text tracks."
+        },
+        "protection": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-codegen": "json"
+          },
+          "description": "Content-protection signals (§S6.2)."
+        },
+        "timing": {
+          "title": "HarnessEngineManifestTiming",
+          "description": "Request and parse time.",
+          "type": "object",
+          "properties": {
+            "requestMs": {
+              "type": "number",
+              "minimum": 0,
+              "x-unit": "ms",
+              "description": "Request time."
+            },
+            "parseMs": {
+              "type": "number",
+              "minimum": 0,
+              "x-unit": "ms",
+              "description": "Parse time."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineTracks": {
+      "title": "HarnessEngineTracks",
+      "description": "tracks (§S5): the track lists were published.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "tracks",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "video": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessVideoTrack"
+          },
+          "default": [],
+          "description": "Video tracks."
+        },
+        "audio": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessMediaTrack"
+          },
+          "default": [],
+          "description": "Audio tracks."
+        },
+        "text": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessMediaTrack"
+          },
+          "default": [],
+          "description": "Text tracks."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineVariantChange": {
+      "title": "HarnessEngineVariantChange",
+      "description": "variantchange (§S5): the rendered video variant changed. The natural size used by videoContentRect (§S7.8) is to.width × to.height once the first frame has been shown.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "variantchange",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "from": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/HarnessVideoTrack"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Previous variant; null at startup."
+        },
+        "to": {
+          "$ref": "#/$defs/HarnessVideoTrack",
+          "description": "New variant."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "abr",
+            "manual",
+            "constraint",
+            "drm",
+            "startup"
+          ],
+          "description": "Why it changed."
+        }
+      },
+      "required": [
+        "type",
+        "to",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineFirstFrame": {
+      "title": "HarnessEngineFirstFrame",
+      "description": "firstframe (§S5): the first frame of this generation was rendered.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "firstframe",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "monoTs": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Monotonic time of the frame; the harness clock when absent."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEnginePlaying": {
+      "title": "HarnessEnginePlaying",
+      "description": "playing (§S5): playback is progressing; no payload.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "playing",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEnginePaused": {
+      "title": "HarnessEnginePaused",
+      "description": "paused (§S5): the engine paused; no payload.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "paused",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineWaiting": {
+      "title": "HarnessEngineWaiting",
+      "description": "waiting (§S5): the engine is waiting for data; no payload.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "waiting",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineEnded": {
+      "title": "HarnessEngineEnded",
+      "description": "ended (§S5): the engine reached the end; no payload.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ended",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineRateChange": {
+      "title": "HarnessEngineRateChange",
+      "description": "ratechange (§S5): the playback rate changed; no payload.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ratechange",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineVolumeChange": {
+      "title": "HarnessEngineVolumeChange",
+      "description": "volumechange (§S5): volume or mute changed; no payload.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "volumechange",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineSeeking": {
+      "title": "HarnessEngineSeeking",
+      "description": "seeking (§S5).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "seeking",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "to": {
+          "type": "number",
+          "x-unit": "s",
+          "description": "Seek target."
+        }
+      },
+      "required": [
+        "type",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineSeeked": {
+      "title": "HarnessEngineSeeked",
+      "description": "seeked (§S5): a frame at the target can be shown.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "seeked",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "position": {
+          "type": "number",
+          "x-unit": "s",
+          "description": "Position reached."
+        }
+      },
+      "required": [
+        "type",
+        "position"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineTimeUpdate": {
+      "title": "HarnessEngineTimeUpdate",
+      "description": "timeupdate (§S5).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "timeupdate",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "position": {
+          "type": "number",
+          "x-unit": "s",
+          "description": "Current position."
+        }
+      },
+      "required": [
+        "type",
+        "position"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineRequest": {
+      "title": "HarnessEngineRequest",
+      "description": "request (§S5): one completed network request of the engine.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "request",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "requestType": {
+          "type": "string",
+          "enum": [
+            "manifest",
+            "init",
+            "segment",
+            "license",
+            "certificate",
+            "key",
+            "thumbnail",
+            "other"
+          ],
+          "description": "The §S5 request type (named requestType because type is the event tag)."
+        },
+        "url": {
+          "type": "string",
+          "description": "URL."
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "HTTP status; 0 for a network error."
+        },
+        "startTs": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Monotonic start."
+        },
+        "ttfbMs": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Time to first byte."
+        },
+        "durationMs": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "ms",
+          "description": "Duration."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "x-unit": "bytes",
+          "description": "Bytes received."
+        },
+        "fromCache": {
+          "type": "boolean",
+          "description": "Served from a cache."
+        },
+        "cdnHost": {
+          "type": "string",
+          "description": "Host that served it."
+        },
+        "cmsd": {
+          "type": "object",
+          "x-codegen": "json",
+          "description": "Parsed CMSD headers (§S10.13)."
+        }
+      },
+      "required": [
+        "type",
+        "requestType",
+        "url",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineMetadata": {
+      "title": "HarnessEngineMetadata",
+      "description": "metadata (§S5): an in-band or manifest event on the presentation timeline.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "metadata",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "emsg",
+            "eventstream",
+            "daterange",
+            "id3",
+            "scte35",
+            "tsprivate",
+            "interstitial"
+          ],
+          "description": "Carriage."
+        },
+        "scheme": {
+          "type": "string",
+          "description": "Scheme URI or class."
+        },
+        "value": {
+          "type": "string",
+          "description": "Scheme value."
+        },
+        "id": {
+          "type": "string",
+          "description": "Event id."
+        },
+        "startTime": {
+          "type": "number",
+          "x-unit": "s",
+          "description": "Start on the presentation timeline."
+        },
+        "endTime": {
+          "type": "number",
+          "x-unit": "s",
+          "description": "End."
+        },
+        "utc": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "Wall-clock start when derivable."
+        },
+        "payload": {
+          "description": "Payload (JSON, or base64 text for binary)."
+        }
+      },
+      "required": [
+        "type",
+        "source",
+        "scheme",
+        "startTime"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineCues": {
+      "title": "HarnessEngineCues",
+      "description": "cues (§S5).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "cues",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "trackId": {
+          "type": "string",
+          "description": "Text track."
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-codegen": "json"
+          },
+          "description": "Cues."
+        }
+      },
+      "required": [
+        "type",
+        "trackId",
+        "cues"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineDrm": {
+      "title": "HarnessEngineDrm",
+      "description": "drm (§S5): a CDM message or status. kind challenge makes the player build and send a license request for keySystem (§S6.4) with the challenge bytes.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "drm",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "challenge",
+            "keystatus",
+            "expiration",
+            "error"
+          ],
+          "description": "Message kind."
+        },
+        "keySystem": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/KeySystemName",
+          "description": "Key system (config name)."
+        },
+        "challengeBase64": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "CDM license request message (kind challenge)."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "CDM session."
+        },
+        "kid": {
+          "type": "string",
+          "description": "Key ID (keystatus)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Key status (keystatus)."
+        }
+      },
+      "required": [
+        "type",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineBandwidth": {
+      "title": "HarnessEngineBandwidth",
+      "description": "bandwidth (§S5).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "bandwidth",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "estimateKbps": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "kbps",
+          "description": "Estimate."
+        }
+      },
+      "required": [
+        "type",
+        "estimateKbps"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineLatency": {
+      "title": "HarnessEngineLatency",
+      "description": "latency (§S5, live).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "latency",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "latencySec": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "s",
+          "description": "Live latency."
+        }
+      },
+      "required": [
+        "type",
+        "latencySec"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessEngineError": {
+      "title": "HarnessEngineError",
+      "description": "error (§S5): code is already the OpenPlayer code (§S13.3); platformCode is the namespaced native code.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "error",
+          "description": "Event type."
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generation (§S3 rule 14)."
+        },
+        "code": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode",
+          "description": "OpenPlayer code."
+        },
+        "platformCode": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*:[^\\s].*$",
+          "description": "Native code."
+        },
+        "message": {
+          "type": "string",
+          "description": "Developer message."
+        },
+        "httpStatus": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "HTTP status when relevant."
+        },
+        "fatal": {
+          "type": "boolean",
+          "description": "Fatal (state error) or recoverable (warning only, §S3 rule 7)."
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "fatal"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

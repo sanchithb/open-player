@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openplayer.dev/schemas/analytics-event-catalogue/v1.json",
+  "specVersion": "1.0",
+  "schema": "openplayer.analytics/1.0",
+  "groups": [
+    { "id": "play-pause", "title": "Play/pause" },
+    { "id": "overlays-commands", "title": "Overlays/commands (compliance)" }
+  ],
+  "events": [
+    { "name": "pause", "group": "play-pause", "classes": ["analytics"], "consentByClass": { "analytics": "analytics" }, "critical": false, "sampleable": false, "dataType": "pause", "spec": ["S10.3", "S10.4"], "since": "1.0", "description": "Playback paused (§S10.4 Pause log); the position is in the envelope." }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.macros.token-failure-7009.001",
+  "title": "A token provider that rejects raises 7009 TOKEN_PROVIDER_FAILED and the request is not sent (fatal for a license)",
+  "spec": ["S4.5", "S6.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "netMock", "virtualClock", "stateCapture", "tokenProviders"],
+  "clock": "virtual",
+  "harness": {
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "engine": "scripted",
+    "tokenProviders": { "drm": { "error": "session expired" } }
+  },
+  "host": { "userId": "user-42", "subscriberId": "SUB-9001", "attributes": { "campaign": "Diwali Sale/2026 & more" } },
+  "config": {
+    "$ref": "configs/base.json",
+    "remote": { "url": null },
+    "drm": {
+      "preferred": { "default": ["widevine"] },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv",
+          "headers": { "Authorization": "Bearer ${token:drm|anonymous}" }
+        }
+      }
+    }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": { "method": "POST", "urlPattern": "^https://license\\.example\\.com/" },
+          "respond": { "status": 200, "bodyBase64": "AQID" }
+        },
+        { "match": { "method": "GET", "urlPattern": "^https://config\\.example\\.com/" }, "respond": { "json": {} } }
+      ]
+    },
+    { "call": "load", "await": false, "saveAs": "load1" },
+    {
+      "emit": { "type": "drm", "kind": "challenge", "keySystem": "widevine", "challengeBase64": "Q0hBTExFTkdFLTE=" },
+      "comment": "during loading the CDM asks for a license: the player builds the request from drm.keySystems.widevine (§S6.4)"
+    }
+  ],
+  "expect": {
+    "requests": [{ "urlPattern": "^https://license\\.example\\.com/", "absent": true }],
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        {
+          "type": "error",
+          "match": { "code": 7009, "name": "TOKEN_PROVIDER_FAILED", "severity": "fatal", "category": "security" }
+        }
+      ]
+    },
+    "results": [{ "pointer": "/load1/error/code", "match": 7009 }],
+    "state": { "state": "error" },
+    "errors": [7009]
+  },
+  "notes": [
+    "§S13.3 7009: fatal for the request that needed it when the host token provider rejected or timed out (5 s). The fallback of ${token:drm|anonymous} is not used for a failure (it applies to a missing or empty value; G0 decision)."
+  ]
+}

@@ -1,0 +1,1140 @@
+{
+  "$schema": "https://openplayer.dev/schemas/icon-manifest/v1.json",
+  "set": "default",
+  "license": "Apache-2.0",
+  "attribution": "Material Symbols by Google LLC, Apache License 2.0 (see schemas/icons/NOTICE); original artwork by OpenPlayer contributors, Apache License 2.0.",
+  "icons": {
+    "icon.play": {
+      "file": "icon-play.svg",
+      "description": "Play (control play, §S14.2).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "8fd1c8c28f97cd14c498663dde752bbae9d46568a5b25725f0847d04ddc09997",
+      "source": {
+        "kind": "material-symbols",
+        "name": "play_arrow",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.pause": {
+      "file": "icon-pause.svg",
+      "description": "Pause (control play while playing).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "e86bdf583c0be2e6584f713f5e14b46fe2ab2a3214646694c6ff0d8ae1f71b0e",
+      "source": {
+        "kind": "material-symbols",
+        "name": "pause",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.replay": {
+      "file": "icon-replay.svg",
+      "description": "Replay from the start after the end of playback.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "5bc98f3c2616ecc6c3787b6df0bf2a7e7a6a69c48706016a6454d1e8fc4ef929",
+      "source": {
+        "kind": "material-symbols",
+        "name": "replay",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.rewind": {
+      "file": "icon-rewind.svg",
+      "description": "Skip back by ui.controls.skipSeconds.back (control rewind). Number-free, because the skip amount is configurable.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "b0f739ea5a0c0628a50260dd485812403f48d560dcc90ede418c143e1c3d89c6",
+      "source": {
+        "kind": "material-symbols",
+        "name": "fast_rewind",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.forward": {
+      "file": "icon-forward.svg",
+      "description": "Skip forward by ui.controls.skipSeconds.forward (control forward). Number-free, because the skip amount is configurable.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "3c843174dfd37267ed5ee229577d7e8035d9808de6a98f8e3295e2b8b0af7a2c",
+      "source": {
+        "kind": "material-symbols",
+        "name": "fast_forward",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.previous": {
+      "file": "icon-previous.svg",
+      "description": "Previous item or chapter (control previous).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "1ef099536d71ecaea4510cbf7c328355d2ea359cccbef05a07bc1d39d4ddbc7d",
+      "source": {
+        "kind": "material-symbols",
+        "name": "skip_previous",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.next": {
+      "file": "icon-next.svg",
+      "description": "Next item (control next).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "2357c96ae98cce68f419abdc89f8440796987d6788d514336ec69226a9b1d3de",
+      "source": {
+        "kind": "material-symbols",
+        "name": "skip_next",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.volume.high": {
+      "file": "icon-volume-high.svg",
+      "description": "Volume above half (control volume).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "9d6643104f0a8fca3815dafab3f888c6d0d1b167f2c8825fcf775baca2fdd07c",
+      "source": {
+        "kind": "material-symbols",
+        "name": "volume_up",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.volume.low": {
+      "file": "icon-volume-low.svg",
+      "description": "Volume at or below half (control volume).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "68b0b5c979718ea5338538da46fbd95002a60d0db63221ec7a351e99f9062ca9",
+      "source": {
+        "kind": "material-symbols",
+        "name": "volume_down",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.volume.muted": {
+      "file": "icon-volume-muted.svg",
+      "description": "Muted (control volume).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "bba85f1079fd68b24e6a66feff123fae0dc823ee264320a3528e242317ff185f",
+      "source": {
+        "kind": "material-symbols",
+        "name": "volume_off",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.captions.on": {
+      "file": "icon-captions-on.svg",
+      "description": "Captions on (control captions, §S15.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "0fe8de0c4a76cda1a5f9009f2c487d761a20dda61e68bcb7deb4df1210dd3153",
+      "source": {
+        "kind": "material-symbols",
+        "name": "closed_caption",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.captions.off": {
+      "file": "icon-captions-off.svg",
+      "description": "Captions off (control captions).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "905073d4cbdb3da092f51f1b3564886fc97cfbc63e17bbb73fb9ad54fe8900dd",
+      "source": {
+        "kind": "material-symbols",
+        "name": "closed_caption_disabled",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.audioDescription": {
+      "file": "icon-audio-description.svg",
+      "description": "Audio description (control audioDescription, §S15.4).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "e63c0872fe98a9e39d656b2d5c291fcda8c9457e80cce3b8f3c0ae60ef580fb6",
+      "source": {
+        "kind": "material-symbols",
+        "name": "audio_description",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.signLanguage": {
+      "file": "icon-sign-language.svg",
+      "description": "Sign-language window (control signLanguage, §S15.5).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "5aa9a3b3ace1b13ed7ce0a534d6784a0b6ce1b2dd0e46b6d096cc6fe189a75d3",
+      "source": {
+        "kind": "material-symbols",
+        "name": "sign_language",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.audio": {
+      "file": "icon-audio.svg",
+      "description": "Audio track and language menu (control audio).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "b3acc9c361a2782a21663b2730a456dffb5ede4a208297b73fc0209270ae8b8f",
+      "source": {
+        "kind": "material-symbols",
+        "name": "record_voice_over",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.quality": {
+      "file": "icon-quality.svg",
+      "description": "Video quality menu (control quality).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "a4f3612069e54915df4ed8bca5b2d30f53303e30e0fda44d8a74a0ed0cc833a6",
+      "source": {
+        "kind": "material-symbols",
+        "name": "high_quality",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.speed": {
+      "file": "icon-speed.svg",
+      "description": "Playback speed menu (control speed).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "7681b0137df19b7ca76ee18d547c36425ad12ffe44cdb87b8052a6ce93307b99",
+      "source": {
+        "kind": "material-symbols",
+        "name": "speed",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.settings": {
+      "file": "icon-settings.svg",
+      "description": "Settings (control settings, §S14.6).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "5e6ab767fd6c90f97674a749f507a3c5f6849e108750a769a06d77df096a099f",
+      "source": {
+        "kind": "material-symbols",
+        "name": "settings",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.chapters": {
+      "file": "icon-chapters.svg",
+      "description": "Chapter list (control chapters).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "ae2fc276bb2532465f760d7956d1020aa60597b5dceab6ee42d492671327bb2e",
+      "source": {
+        "kind": "material-symbols",
+        "name": "list",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.pip.enter": {
+      "file": "icon-pip-enter.svg",
+      "description": "Enter picture-in-picture (control pip).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "8f7ecdb07d9163755cd2c50e92f786d18935797f5c45af1da6109ed4523caa72",
+      "source": {
+        "kind": "material-symbols",
+        "name": "pip",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.pip.exit": {
+      "file": "icon-pip-exit.svg",
+      "description": "Leave picture-in-picture (control pip).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "f9f587e810738e1a5bb5fa5e2e56c914e03a57a9ba166c249b8574b7ffed1511",
+      "source": {
+        "kind": "material-symbols",
+        "name": "pip_exit",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.cast": {
+      "file": "icon-cast.svg",
+      "description": "Cast to a receiver (control cast).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "05c461e7af9ef8b1971714b3a7e8ec5b288b6ac6c442b0381b06219a4dfbddfc",
+      "source": {
+        "kind": "material-symbols",
+        "name": "cast",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.cast.connected": {
+      "file": "icon-cast-connected.svg",
+      "description": "Casting to a receiver (control cast).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "1f55bd8cb46e2d0152e63dd2104766b8d83751d6c89364a748ce9bed9a638606",
+      "source": {
+        "kind": "material-symbols",
+        "name": "cast_connected",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.airplay": {
+      "file": "icon-airplay.svg",
+      "description": "AirPlay route picker (control airplay; Apple platforms and Safari).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "9649437a7288239aabcb8f324a8e399b0f347d91a25c8cc35a310d8f900aa70e",
+      "source": {
+        "kind": "original",
+        "author": "OpenPlayer contributors",
+        "license": "Apache-2.0",
+        "note": "Material Symbols' airplay glyph imitates Apple's AirPlay icon (a trademark); a generic screen with a triangle is drawn instead. Apple platforms show the system AVRoutePickerView glyph."
+      }
+    },
+    "icon.fullscreen.enter": {
+      "file": "icon-fullscreen-enter.svg",
+      "description": "Enter full screen (control fullscreen).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "bea80392374ee8637adf84dbe6b9babf990512de6d2fb0e8b85cd56fb27ac4a9",
+      "source": {
+        "kind": "material-symbols",
+        "name": "fullscreen",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.fullscreen.exit": {
+      "file": "icon-fullscreen-exit.svg",
+      "description": "Leave full screen (control fullscreen).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "a8f3afe09957f7de3c08fb0fe604fdef136a5c07ff5afcb327738be35bfc13bd",
+      "source": {
+        "kind": "material-symbols",
+        "name": "fullscreen_exit",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.live": {
+      "file": "icon-live.svg",
+      "description": "Dot of the LIVE / GO LIVE badge (control live, §S14.4); tinted color.live at the live edge, else color.onSurfaceMuted.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "fe6135decdc880df9960ab1892fb65a59d395987249efffe072fbe4325cf0df5",
+      "source": {
+        "kind": "material-symbols",
+        "name": "fiber_manual_record",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.lock": {
+      "file": "icon-lock.svg",
+      "description": "Touch lock (control lock, mobile).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "b67f68c13fb38473aba4d68498c3fbdfe431653a7082ebce05e92ac868a73b64",
+      "source": {
+        "kind": "material-symbols",
+        "name": "lock",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.close": {
+      "file": "icon-close.svg",
+      "description": "Close (control close, dialogs, menus).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "d88c325b4459ccde7e44ae1043595acdc44ad7710c4089531c58a1cbc1a1670f",
+      "source": {
+        "kind": "material-symbols",
+        "name": "close",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.back": {
+      "file": "icon-back.svg",
+      "description": "Back navigation in menus and screens.",
+      "multicolor": false,
+      "rtlMirror": true,
+      "sha256": "c07285cd3b5503635a80dc95f53d112759007a3e59d61d827c23a10889f844a9",
+      "source": {
+        "kind": "material-symbols",
+        "name": "arrow_back",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.check": {
+      "file": "icon-check.svg",
+      "description": "Selected menu item.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "474d3792934bcd04134bb05e5c4ebec752c894e487adb7983d8859c3d9cf0552",
+      "source": {
+        "kind": "material-symbols",
+        "name": "check",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.chevron": {
+      "file": "icon-chevron.svg",
+      "description": "Submenu indicator, pointing in the reading direction.",
+      "multicolor": false,
+      "rtlMirror": true,
+      "sha256": "1fbc733491fd8d381e25f7adfb7ae0c40a4086708f171a73d11422d320217475",
+      "source": {
+        "kind": "material-symbols",
+        "name": "chevron_right",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.spinner": {
+      "file": "icon-spinner.svg",
+      "description": "Loading spinner (§S14.6); the UI rotates it (no rotation under reduced motion, §S15.9).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "fb3213b31218f8e31b42339634dea393403e325bd39196e8141703949aca7511",
+      "source": {
+        "kind": "material-symbols",
+        "name": "progress_activity",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.error": {
+      "file": "icon-error.svg",
+      "description": "Error screen and error messages (§S13.5).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "711a8f7504cd32f1d3af2d064e60256a2f8a0225829cdd88b4fa802a143580ac",
+      "source": {
+        "kind": "material-symbols",
+        "name": "error",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.info": {
+      "file": "icon-info.svg",
+      "description": "Information (control info, channel banner).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "4e81a59cfc9d5917f3cf62896c303e3efa3270b2031a15e267567bf35940f0ea",
+      "source": {
+        "kind": "material-symbols",
+        "name": "info",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.ad.info": {
+      "file": "icon-ad-info.svg",
+      "description": "Ad information button (§S9.6).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "967af9b64eb0ba2b3d22c86de38361c375dd3e22afeca4d3d06e8d06b3ee94ec",
+      "source": {
+        "kind": "material-symbols",
+        "name": "info_i",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.ad.skip": {
+      "file": "icon-ad-skip.svg",
+      "description": "Skip ad (§S9.6).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "2357c96ae98cce68f419abdc89f8440796987d6788d514336ec69226a9b1d3de",
+      "source": {
+        "kind": "material-symbols",
+        "name": "skip_next",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.keyMoments": {
+      "file": "icon-key-moments.svg",
+      "description": "Key moments row (control keyMoments, §S8.3). Proposed addition to §S14.3.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "2a6b584bcef21c962993f6545b749f6ba066b8a457396b4050ce0c99f70790bd",
+      "source": {
+        "kind": "material-symbols",
+        "name": "bookmarks",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.aspect": {
+      "file": "icon-aspect.svg",
+      "description": "Aspect: fit, fill, zoom (control aspect). Proposed addition to §S14.3.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "e375826390f83f1db68e0d28349f72b94a46a3ad1fecb07d24fb32265447b5b0",
+      "source": {
+        "kind": "material-symbols",
+        "name": "aspect_ratio",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.channel.up": {
+      "file": "icon-channel-up.svg",
+      "description": "Channel up (control channelUp). Proposed addition to §S14.3.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "ff3cc3fccc7b8e593763b3465b8960f5d3c60e0a5790f64b40e523255b60c51e",
+      "source": {
+        "kind": "material-symbols",
+        "name": "keyboard_arrow_up",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.channel.down": {
+      "file": "icon-channel-down.svg",
+      "description": "Channel down (control channelDown). Proposed addition to §S14.3.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "94ec4098859bfb3090786be58194e0a74ed316dd26ba2b595b396d154da6ba37",
+      "source": {
+        "kind": "material-symbols",
+        "name": "keyboard_arrow_down",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.epg": {
+      "file": "icon-epg.svg",
+      "description": "Programme guide (control epg). Proposed addition to §S14.3.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "ee2077ba70e4f317fa40c2bd9dd3c49695b55055e4d8d267eea232275b7d757a",
+      "source": {
+        "kind": "material-symbols",
+        "name": "tv_guide",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.startOver": {
+      "file": "icon-start-over.svg",
+      "description": "Start over from the programme start (control startOver). Proposed addition to §S14.3.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "a52cf24dc065313726d91559a85b5eeac03b09c6ca3764b1b0feb8248e6adab0",
+      "source": {
+        "kind": "material-symbols",
+        "name": "restart_alt",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.stats": {
+      "file": "icon-stats.svg",
+      "description": "Playback statistics overlay (control stats, §S11). Proposed addition to §S14.3.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "f614c5f8dc7fac853070d0db83755e409834be48bb0427a7b5257094b1ad163c",
+      "source": {
+        "kind": "material-symbols",
+        "name": "monitoring",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "icon.report": {
+      "file": "icon-report.svg",
+      "description": "Report a problem (control report). Proposed addition to §S14.3.",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "92409c9aa646fbf94ee85117ce6b634ac8dc560db1617f964b20f82480d1b1f7",
+      "source": {
+        "kind": "material-symbols",
+        "name": "feedback",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.football": {
+      "file": "marker-football.svg",
+      "description": "Built-in marker icon football (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "56cff8aeb347b4f5d6b4ca5dc38cb068396ed49d364abdf277ceffdd75eefb17",
+      "source": {
+        "kind": "material-symbols",
+        "name": "sports_soccer",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.cricket": {
+      "file": "marker-cricket.svg",
+      "description": "Built-in marker icon cricket (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "59b4d15297e6daf519387a2d8fba9c3b475724b130aace84965ca169129e8fd7",
+      "source": {
+        "kind": "material-symbols",
+        "name": "sports_cricket",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.basketball": {
+      "file": "marker-basketball.svg",
+      "description": "Built-in marker icon basketball (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "454ab9e80bea32021e80d85771f0fe712186a37d295d28edd9d37256ab6c4b4e",
+      "source": {
+        "kind": "material-symbols",
+        "name": "sports_basketball",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.tennis": {
+      "file": "marker-tennis.svg",
+      "description": "Built-in marker icon tennis (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "21e56bc42695779145c7f388d9a8c4b089d1e502955df1c1ed1159c7d6210de5",
+      "source": {
+        "kind": "material-symbols",
+        "name": "sports_tennis",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.hockey": {
+      "file": "marker-hockey.svg",
+      "description": "Built-in marker icon hockey (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "10469f334ff2b1d60c7faae732db5d0e8bacb0805ae6ded11d1f60ca3bb312d7",
+      "source": {
+        "kind": "material-symbols",
+        "name": "sports_hockey",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.goal-net": {
+      "file": "marker-goal-net.svg",
+      "description": "Built-in marker icon goal-net (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "f731787106eaacbd5b2c9ce12883ba36180ba2bc179772766824ff045ba05903",
+      "source": {
+        "kind": "original",
+        "author": "OpenPlayer contributors",
+        "license": "Apache-2.0",
+        "note": "Material Symbols has no goal-net glyph."
+      }
+    },
+    "marker.card-yellow": {
+      "file": "marker-card-yellow.svg",
+      "description": "Built-in marker icon card-yellow (§S8.1).",
+      "multicolor": true,
+      "rtlMirror": false,
+      "sha256": "d9f8ea67855ce9bf6bab0b6df52be2db566fa78d746ccb53cf78cfb7c87e1221",
+      "source": {
+        "kind": "original",
+        "author": "OpenPlayer contributors",
+        "license": "Apache-2.0",
+        "note": "Material Symbols has no referee-card glyph; the colour is the meaning, so the icon is multicolour."
+      }
+    },
+    "marker.card-red": {
+      "file": "marker-card-red.svg",
+      "description": "Built-in marker icon card-red (§S8.1).",
+      "multicolor": true,
+      "rtlMirror": false,
+      "sha256": "8f2e3184d3e3dbc24cca710be8c8501b802cd5f815c99255574564d023957a09",
+      "source": {
+        "kind": "original",
+        "author": "OpenPlayer contributors",
+        "license": "Apache-2.0",
+        "note": "Material Symbols has no referee-card glyph; the colour is the meaning, so the icon is multicolour."
+      }
+    },
+    "marker.trophy": {
+      "file": "marker-trophy.svg",
+      "description": "Built-in marker icon trophy (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "80c9b61631a36650b778ff06d49f13081ceade87911a6d8a62120aa3b1a18878",
+      "source": {
+        "kind": "material-symbols",
+        "name": "trophy",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.star": {
+      "file": "marker-star.svg",
+      "description": "Built-in marker icon star (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "4f2e0a5a2508354dc5a89bc968388852975217f3affdab7bbffa98bccb7790f7",
+      "source": {
+        "kind": "material-symbols",
+        "name": "star",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.flag": {
+      "file": "marker-flag.svg",
+      "description": "Built-in marker icon flag (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "422c54637e1b03bfec04828dfd68df040080d0dbd40459400db77e86ab0634ec",
+      "source": {
+        "kind": "material-symbols",
+        "name": "flag",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.clock": {
+      "file": "marker-clock.svg",
+      "description": "Built-in marker icon clock (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "26ad5abfbe891fb96e92cdcf93e6fd44803765e5c1918bc9bdbaffc468c4735c",
+      "source": {
+        "kind": "material-symbols",
+        "name": "schedule",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.chapter": {
+      "file": "marker-chapter.svg",
+      "description": "Built-in marker icon chapter (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "364a09656ebe0d913fdb67a2883c104f4c590466b11aca67171bf98b6027b236",
+      "source": {
+        "kind": "material-symbols",
+        "name": "bookmark",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.ad": {
+      "file": "marker-ad.svg",
+      "description": "Built-in marker icon ad (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "53488c6b8febc2091458dc9359fb755024335d407a2b8fe7bc22b1671e4726c3",
+      "source": {
+        "kind": "material-symbols",
+        "name": "ad",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.info": {
+      "file": "marker-info.svg",
+      "description": "Built-in marker icon info (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "4e81a59cfc9d5917f3cf62896c303e3efa3270b2031a15e267567bf35940f0ea",
+      "source": {
+        "kind": "material-symbols",
+        "name": "info",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.warning": {
+      "file": "marker-warning.svg",
+      "description": "Built-in marker icon warning (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "594cd0aca2067ce08ba7d412504d4a00a6201006d947813a33b6ee0c99f87b17",
+      "source": {
+        "kind": "material-symbols",
+        "name": "warning",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.live": {
+      "file": "marker-live.svg",
+      "description": "Built-in marker icon live (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "51d734b00ec5b67d044cfe1becbd38f891b6e2a6d8a99e875acd51f204860024",
+      "source": {
+        "kind": "material-symbols",
+        "name": "sensors",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.replay": {
+      "file": "marker-replay.svg",
+      "description": "Built-in marker icon replay (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "5bc98f3c2616ecc6c3787b6df0bf2a7e7a6a69c48706016a6454d1e8fc4ef929",
+      "source": {
+        "kind": "material-symbols",
+        "name": "replay",
+        "style": "outlined",
+        "fill": 0,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    },
+    "marker.highlight": {
+      "file": "marker-highlight.svg",
+      "description": "Built-in marker icon highlight (§S8.1).",
+      "multicolor": false,
+      "rtlMirror": false,
+      "sha256": "f00e0d2380302fc86b1f427b91002984694bf602321dd0006c2265e752858c20",
+      "source": {
+        "kind": "material-symbols",
+        "name": "whatshot",
+        "style": "outlined",
+        "fill": 1,
+        "weight": 400,
+        "grade": 0,
+        "opticalSize": 48,
+        "package": "@material-symbols/svg-400",
+        "version": "0.51.0"
+      }
+    }
+  }
+}

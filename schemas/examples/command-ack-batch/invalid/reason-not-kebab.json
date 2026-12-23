@@ -1,0 +1,1 @@
+{ "acks": [{ "cmdId": "c1", "issuer": "sms.example.com", "seq": 1, "deviceId": "d1", "status": "failed", "reason": "Handler threw", "ts": "2026-12-18T10:00:00.000Z" }] }

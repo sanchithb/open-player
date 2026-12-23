@@ -1,0 +1,5 @@
+{ "id": "tizen-2017-recreate-mediakeys", "platform": "tizen",
+  "match": { "osVersion": { "lt": "4.0" }, "model": { "regex": "^(UE|QE)..M" } },
+  "flags": { "drm.compat.recreateMediaKeysOnLoad": true },
+  "reason": "MediaKeys cannot be re-attached after a source change on 2017 models",
+  "evidence": "conformance/vectors/drm/mediakeys-reuse.json", "added": "2027-03-01", "reviewBy": "2027-09-01" }

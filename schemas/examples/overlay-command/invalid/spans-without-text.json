@@ -1,0 +1,1 @@
+{ "id": "osd-bad-spans", "kind": "osd", "content": { "image": { "url": "https://cdn.example.com/a.png" }, "spans": [{ "text": "Hi" }] } }

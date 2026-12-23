@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/platform-error-mappings/v1.json",
+  "title": "PlatformErrorMappings",
+  "description": "Normative platform error mapping (§S13.2) as data: how a native error (source + namespaced platformCode + context) becomes an OpenPlayer code. Its instance schemas/errors/platform-mappings.json holds every example row of §S13.2 (normative: true), the rows that decide the alternatives the table leaves open, and rules derived from §S13.3. The conformance harness method errors.map (§S19.2) and the error-mapping vectors evaluate exactly this file with the algorithm in schemas/errors/README.md; each platform's P1 extends it into its complete table.",
+  "x-spec": "S13.2",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string", "const": "https://openplayer.dev/schemas/platform-error-mappings/v1.json", "description": "Identifies the schema of this data file (schemas/README.md rule 11)." },
+    "specVersion": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion", "description": "Spec version the mappings describe (§S20)." },
+    "sources": { "type": "array", "items": { "$ref": "#/$defs/PlatformErrorMappingSource" }, "minItems": 1, "description": "Every error source, once (§S13.2 rows)." },
+    "common": { "type": "array", "items": { "$ref": "#/$defs/PlatformErrorCommonRule" }, "description": "Rules from §S13.3 that apply to every source; evaluated in order before the rows of the source." },
+    "rows": { "type": "array", "items": { "$ref": "#/$defs/PlatformErrorMappingRow" }, "minItems": 1, "description": "Mapping rows; for one source they are evaluated in array order and the first match wins." }
+  },
+  "required": ["$schema", "specVersion", "sources", "common", "rows"],
+  "additionalProperties": false,
+  "$defs": {
+    "PlatformErrorSourceId": {
+      "title": "PlatformErrorSourceId",
+      "description": "Error source of §S13.2; also the <source> of the harness capability errorMapping:<source> (§S19.2).",
+      "type": "string",
+      "enum": ["web-mediaerror", "web-mse-eme", "media3", "avfoundation", "winrt", "gstreamer", "tizen-avplay", "roku", "harmony"],
+      "x-enum-descriptions": {
+        "web-mediaerror": "HTMLMediaElement.error (MediaError.code) on web and TV web runtimes.",
+        "web-mse-eme": "Exceptions of Media Source Extensions and Encrypted Media Extensions calls.",
+        "media3": "AndroidX Media3 PlaybackException.errorCode.",
+        "avfoundation": "AVPlayerItem.error, AVPlayerItem errorLog() events and AVContentKeyRequest failures.",
+        "winrt": "MediaPlayerFailedEventArgs.Error and ExtendedErrorCode, PlayReady service requests.",
+        "gstreamer": "GST_MESSAGE_ERROR GError domain and code.",
+        "tizen-avplay": "Samsung AVPlay onerror values and DRM events.",
+        "roku": "Roku Video errorCode, errorMsg and errorInfo.",
+        "harmony": "HarmonyOS AVPlayer error callback BusinessError.code (Media Kit, DRM Kit)."
+      }
+    },
+    "PlatformErrorRequestType": { "title": "PlatformErrorRequestType", "description": "Kind of request a native error relates to: the request types of the engine request event (§S5) plus provisioning for provisioning and individualisation exchanges (§S6.4).", "type": "string", "enum": ["manifest", "init", "segment", "license", "certificate", "key", "provisioning", "thumbnail", "other"] },
+    "PlatformErrorHttpStatusRange": {
+      "title": "PlatformErrorHttpStatusRange",
+      "description": "Inclusive range of HTTP status codes.",
+      "type": "object",
+      "properties": {
+        "min": { "type": "integer", "minimum": 100, "maximum": 599, "description": "Lowest status in the range." },
+        "max": { "type": "integer", "minimum": 100, "maximum": 599, "description": "Highest status in the range." }
+      },
+      "required": ["min", "max"],
+      "additionalProperties": false
+    },
+    "PlatformErrorMappingConditions": {
+      "title": "PlatformErrorMappingConditions",
+      "description": "Conditions on the context of the native error; every member present must hold (AND). A member whose context value is unknown does not hold, so the row is skipped (schemas/errors/README.md).",
+      "type": "object",
+      "properties": {
+        "httpStatus": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 }, "minItems": 1, "uniqueItems": true, "description": "Holds when the HTTP status of the failed request is one of these values." },
+        "httpStatusRange": { "$ref": "#/$defs/PlatformErrorHttpStatusRange", "description": "Holds when the HTTP status of the failed request lies in this inclusive range." },
+        "requestType": { "type": "array", "items": { "$ref": "#/$defs/PlatformErrorRequestType" }, "minItems": 1, "uniqueItems": true, "description": "Holds when the failed request is of one of these types (§S5 request event)." },
+        "fatal": { "type": "boolean", "description": "Holds when the platform reported the error as fatal (true) or non-fatal (false): the fatal member of the engine error event (§S5)." },
+        "online": { "type": "boolean", "description": "Holds when the OS reported connectivity (true) or no connectivity (false) when the error occurred (§S13.3 1001)." },
+        "codecSupported": { "type": "boolean", "description": "Holds when every codec of the content (manifest CODECS or container) is (true) or is not (false) reported decodable by the platform probe (MediaSource.isTypeSupported, canPlayType, MediaCodecList, …)." },
+        "reasonHeader": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "Holds when the response carried the header X-OpenPlayer-Reason with this value, compared case-insensitively (§S13.3 1008)." }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "PlatformErrorMappingSource": {
+      "title": "PlatformErrorMappingSource",
+      "description": "One error source (§S13.2).",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/PlatformErrorSourceId", "description": "Source identifier." },
+        "title": { "type": "string", "minLength": 1, "description": "The source as named in §S13.2." },
+        "namespaces": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }, "minItems": 1, "uniqueItems": true, "description": "platformCode namespaces this source produces (§S13.1); every row of the source uses one of them." },
+        "codeFormat": { "type": "string", "minLength": 1, "description": "Exact format of the part after the namespace, so every platform writes the same platformCode." },
+        "platforms": {
+          "type": "array",
+          "items": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Platforms where the source occurs (§S1)."
+        },
+        "fallbackCode": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Code used when no common rule and no row matches (G0 decision: 3003, the generic pipeline failure). Platform P1 tables should make it unreachable." },
+        "spec": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^S[0-9]{1,2}(\\.[0-9]{1,2})?$" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Spec sections for the source."
+        },
+        "notes": { "type": "string", "minLength": 1, "description": "Clarifications." }
+      },
+      "required": ["id", "title", "namespaces", "codeFormat", "platforms", "fallbackCode", "spec"],
+      "additionalProperties": false
+    },
+    "PlatformErrorCommonRule": {
+      "title": "PlatformErrorCommonRule",
+      "description": "Rule that applies to every source and every platformCode when its conditions hold (§S13.3).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Unique rule identifier, used by vectors and reports." },
+        "conditions": { "$ref": "#/$defs/PlatformErrorMappingConditions", "description": "Conditions that select the rule; at least one." },
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Resulting OpenPlayer code." },
+        "normative": { "type": "boolean", "description": "True when the rule restates the specification; vectors are generated only from normative rules and rows." },
+        "spec": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^S[0-9]{1,2}(\\.[0-9]{1,2})?$" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Spec sections the rule restates."
+        },
+        "notes": { "type": "string", "minLength": 1, "description": "Clarifications." }
+      },
+      "required": ["id", "conditions", "code", "normative", "spec"],
+      "additionalProperties": false
+    },
+    "PlatformErrorMappingRow": {
+      "title": "PlatformErrorMappingRow",
+      "description": "One mapping row: a platformCode (exact, or a prefix ending in *), optional conditions, and the resulting code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Unique row identifier, used by vectors and reports." },
+        "source": { "$ref": "#/$defs/PlatformErrorSourceId", "description": "Source the row belongs to." },
+        "platformCode": { "type": "string", "pattern": "^([a-z][a-z0-9-]*:[^\\s*]*\\*?|\\*)$", "description": "Namespaced platform code (§S13.1). A value ending in * matches every platformCode that starts with the text before it; * alone matches every code of the source." },
+        "platformName": { "type": "string", "minLength": 1, "description": "Symbolic name of the native code, for readers (e.g. IO_BAD_HTTP_STATUS)." },
+        "conditions": { "$ref": "#/$defs/PlatformErrorMappingConditions", "description": "Extra conditions; absent means the row matches on platformCode alone." },
+        "code": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" },
+            { "type": "null" }
+          ],
+          "description": "Resulting OpenPlayer code; null means the native error is ignored and no error is raised."
+        },
+        "normative": { "type": "boolean", "description": "True for rows that restate a §S13.2 example, including the condition that decides between the alternatives it lists; false for rows derived from other sections or added for completeness (their notes say why). Vectors are generated only from normative rows." },
+        "spec": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^S[0-9]{1,2}(\\.[0-9]{1,2})?$" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Spec sections the row is based on."
+        },
+        "notes": { "type": "string", "minLength": 1, "description": "Why the row exists or how its condition is obtained on the platform." }
+      },
+      "required": ["id", "source", "platformCode", "code", "normative", "spec"],
+      "additionalProperties": false
+    }
+  }
+}

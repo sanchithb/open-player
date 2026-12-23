@@ -1,0 +1,17 @@
+{
+  "code": 1002,
+  "name": "HTTP_ERROR",
+  "category": "network",
+  "severity": "recoverable",
+  "message": "License request failed with HTTP 503 after 3 attempts",
+  "httpStatus": 503,
+  "url": "https://license.example.com/widevine?ct=[redacted]",
+  "retryable": true,
+  "attempts": 3,
+  "sessionId": "0193d6a0-5e2b-7c41-9a3e-2f6b8d0c4e71",
+  "position": 1234.5,
+  "ts": "2026-12-18T10:00:04.210Z",
+  "supportCode": "OP-1002-2KJG",
+  "userMessageKey": "error.network",
+  "user_message_key": "error.network"
+}

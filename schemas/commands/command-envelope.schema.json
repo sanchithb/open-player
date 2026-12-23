@@ -1,0 +1,633 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/command-envelope/v1.json",
+  "title": "CommandEnvelope",
+  "description": "Envelope of an out-of-band (EMM-class) command delivered over the command channel (§S12.2): WebSocket, SSE, MQTT, poll or push-triggered poll (§S12.1). Clients verify it in the order of §S12.2 (schemas/commands/README.md): schema (6107), signature (6101), key authorisation (6101), time (6102), per-issuer ordering (6103/6102), target, allowedTypes (6104), dispatch. The payload is validated against the payload type of its command type (command-payloads); vendor types x-<vendor>.<name> carry any object.",
+  "x-spec": [
+    "S12.2",
+    "S12.3"
+  ],
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "v": {
+      "description": "Envelope format version; 1 in this specification. Any other value is rejected with 6107 COMMAND_INVALID (§S12.2 step 1).",
+      "const": 1
+    },
+    "id": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+      "description": "Command identifier chosen by the issuer, unique per issuer (§S12.2); reported as cmdId in acks."
+    },
+    "seq": {
+      "description": "Issuer sequence number, unique per issuer and normally increasing; clients accept it once inside a window of 1024 below the highest accepted value (§S12.2 step 5). Not the delivery cursor (§S12.1).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "issuer": {
+      "description": "Issuing system, normally its DNS name (sms.example.com): matched exactly against op.issuers of the signing key (§S16.2) and the key of the client ordering ledger (§S12.2 step 5).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,253}$"
+    },
+    "type": {
+      "$ref": "#/$defs/CommandType",
+      "description": "Command type from the catalogue (§S12.3) or a vendor type."
+    },
+    "issuedAt": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+      "description": "Issue time; must not be later than now + commands.maxClockSkewSec (§S12.2 step 4)."
+    },
+    "notBefore": {
+      "description": "The command is held until this time (acked received at once) and then verified again from step 4 (§S12.2 step 4); null: run at once.",
+      "anyOf": [
+        {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "expiresAt": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+      "description": "The command is rejected with 6102 COMMAND_EXPIRED when expiresAt ≤ now (§S12.2 step 4); it bounds acceptance only, not the life of an overlay it creates (timing.expiresAt)."
+    },
+    "target": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Target",
+      "description": "Devices the command is for, matched on receipt (§S12.2 step 6); a non-matching device acks rejected with reason not-targeted and drops it silently. channels and contents are matched against what is playing at receipt, so put waiting conditions in the payload (e.g. the overlay command target)."
+    },
+    "payload": {
+      "description": "Type-specific payload (§S12.3), validated against command-payloads for built-in types; free-form object for vendor types.",
+      "type": "object",
+      "x-codegen": "json"
+    },
+    "ack": {
+      "$ref": "#/$defs/CommandAckRequest",
+      "description": "Acknowledgements the issuer wants (§S12.4); absent: none besides the negative statuses."
+    },
+    "sig": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/JwsCompact",
+      "description": "JWS compact serialisation with detached, unencoded payload (RFC 7797; protected header {alg: EdDSA | ES256, kid, b64: false, crit: [b64]}) over JCS(RFC 8785) of the envelope without sig (§S12.2 step 2). Required when commands.requireSignature is true and always for player.*, device.* and config.*."
+    }
+  },
+  "required": [
+    "v",
+    "id",
+    "seq",
+    "issuer",
+    "type",
+    "issuedAt",
+    "expiresAt",
+    "target",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "description": "player.*, device.* and config.* always require a signature, whatever the configuration says (§S12.2).",
+      "if": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^(player|device|config)\\."
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "sig"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "overlay.show"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/overlay-command/v1.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "overlay.update"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/OverlayUpdatePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "overlay.hide"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/OverlayHidePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "overlay.clear"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/OverlayClearPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "message.mail"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/MessageMailPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "message.forced"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/MessageForcedPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "emergency.alert"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/EmergencyAlertPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "player.stop"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/PlayerStopPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "player.reload"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/PlayerReloadPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "player.tune"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/PlayerTunePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "device.block"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/DeviceBlockPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "device.unblock"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/DeviceUnblockPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "config.refresh"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/ConfigRefreshPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "config.patch"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/ConfigPatchPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "logs.upload"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/LogsUploadPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "diagnostics.set"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/DiagnosticsSetPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "markers.add"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/MarkersAddPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "markers.update"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/MarkersUpdatePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "markers.remove"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/MarkersRemovePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "markers.clear"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/MarkersClearPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "analytics.flush"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/AnalyticsFlushPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "analytics.set"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/AnalyticsSetPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "ads.break"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/AdsBreakPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "parental.update"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/ParentalUpdatePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "ping"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://openplayer.dev/schemas/command-payloads/v1.json#/$defs/PingPayload"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "CommandType": {
+      "title": "CommandType",
+      "description": "Command type (§S12.3): dot-separated lower-case segments, kebab-case inside a segment. Built-in: overlay.show, overlay.update, overlay.hide, overlay.clear, message.mail, message.forced, emergency.alert, player.stop, player.reload, player.tune, device.block, device.unblock, config.refresh, config.patch, logs.upload, diagnostics.set, markers.add, markers.update, markers.remove, markers.clear, analytics.flush, analytics.set, ads.break, parental.update, ping. Vendor types are x-<vendor>.<name>, handled by commands.registerHandler(). An allowed type without a handler is acked failed with reason unsupported-type (6106).",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$"
+    },
+    "CommandAckRequest": {
+      "title": "CommandAckRequest",
+      "description": "Acknowledgements requested by the issuer (§S12.4). Negative statuses (rejected, expired, failed) are always sent for a parseable envelope; positive levels only when required is true.",
+      "type": "object",
+      "properties": {
+        "required": {
+          "description": "Send the listed positive levels, persisted and retried until the server accepts them (§S12.4).",
+          "type": "boolean",
+          "default": false
+        },
+        "levels": {
+          "description": "Positive statuses to report (§S12.4).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommandAckLevel"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "default": [
+            "received"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CommandAckLevel": {
+      "title": "CommandAckLevel",
+      "description": "Positive acknowledgement level an issuer can request (§S12.4).",
+      "type": "string",
+      "enum": [
+        "received",
+        "executed",
+        "displayed",
+        "completed"
+      ],
+      "x-enum-descriptions": {
+        "received": "The envelope passed verification steps 1–7, or is held for notBefore.",
+        "executed": "The handler finished (non-display types; message.mail: stored in the inbox).",
+        "displayed": "The first instance of the resulting overlay became visible (message.mail: the viewer opened the message).",
+        "completed": "The last instance of the resulting overlay ended, or a forced message was acknowledged."
+      }
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.layout.video-rect-contain.001",
+  "title": "videoContentRect with scaling contain: a 1920 × 800 picture in a 1920 × 1080 view; video-anchored vs screen-anchored overlays",
+  "spec": ["S7.8"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["scriptedEngine", "fixedTextMetrics", "overlayRects", "virtualClock"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080, "scaling": "contain" },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v800", "width": 1920, "height": 800, "bitrateKbps": 4500 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "natural size 1920 × 800 known at the first frame"
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "on-video",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "ANCHOR-VIDEO" },
+          "layout": { "anchor": "video", "safeArea": "graphics", "mode": "preset", "preset": "bottom-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "on-screen",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "start": "now", "durationMs": 60000 },
+          "content": { "text": "ANCHOR-SCRN1" },
+          "layout": { "anchor": "screen", "safeArea": "graphics", "mode": "preset", "preset": "bottom-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "rects": {
+      "tol": 0.0001,
+      "items": [
+        { "id": "on-screen", "anchor": "screen", "x": 0.05, "y": 0.9036, "w": 0.1341, "h": 0.0464 },
+        { "id": "on-video", "anchor": "video", "x": 0.05, "y": 0.9036, "w": 0.099333, "h": 0.0464 }
+      ]
+    },
+    "errors": []
+  },
+  "notes": [
+    "contain: s = min(1920/1920, 1080/800) = 1 → content 1920 × 800 centred → videoContentRect = (0, 140, 1920, 800): the letterbox bars are excluded.",
+    "Video-anchored box: font 3.2 % × 800 = 25.6 px → 12 × 0.6 × 25.6 + 2 × 3.2 = 190.72 × (30.72 + 6.4 = 37.12) px. R = shrink(0, 140, 1920, 800) = (96, 180, 1728, 720); bottom-left → (96, 862.88). Normalised to the video rect: x = 96/1920 = 0.05, y = (862.88 − 140)/800 = 0.9036, w = 190.72/1920 = 0.099333, h = 37.12/800 = 0.0464.",
+    "Screen-anchored box: 257.472 × 50.112 at (96, 975.888) → (0.05, 0.9036, 0.1341, 0.0464)."
+  ]
+}

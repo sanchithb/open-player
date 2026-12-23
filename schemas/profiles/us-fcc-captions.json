@@ -1,0 +1,82 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "us-fcc-captions",
+  "version": "2026.1",
+  "title": "United States — FCC IP closed captioning (47 CFR §79.4) and caption display (§79.103(c))",
+  "binds": ["publisher", "dpo", "stb", "app"],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "vidaa",
+    "titan",
+    "vizio",
+    "whale",
+    "foxxum",
+    "hbbtv",
+    "opapp",
+    "cast",
+    "playstation",
+    "kaios",
+    "android",
+    "androidtv",
+    "fireos",
+    "vega",
+    "ios",
+    "ipados",
+    "tvos",
+    "macos",
+    "visionos",
+    "linux",
+    "rdk",
+    "windows",
+    "xbox",
+    "roku",
+    "harmony"
+  ],
+  "preset": { "accessibility": { "captions": { "followSystemStyle": true, "persistUserStyle": true } } },
+  "locks": ["/accessibility/captions/persistUserStyle"],
+  "guards": [
+    {
+      "id": "captions-control",
+      "target": "config",
+      "message": "Caption settings are readily accessible: the captions control stays at the first level (§79.103)",
+      "rule": { "not": { "contains": [{ "ptr": "/ui/controls/hidden" }, "captions"] } }
+    },
+    {
+      "id": "caption-style-retention",
+      "target": "config",
+      "message": "Caption settings persist until changed (§79.103(c)(10))",
+      "rule": { "eq": [{ "ptr": "/accessibility/captions/persistUserStyle" }, true] }
+    },
+    {
+      "id": "no-playready-150",
+      "target": "config",
+      "message": "PlayReady security level 150 is development-only and is rejected by every compliance profile (§S6.3)",
+      "rule": { "not": { "contains": [{ "ptr": "/drm/keySystems/playready/robustness" }, "150"] } }
+    },
+    {
+      "id": "no-inline-clearkey",
+      "target": "config",
+      "message": "Inline ClearKey keys (drm.keySystems.clearkey.keys) fail validation when any compliance profile is active (§S6.9)",
+      "rule": {
+        "or": [
+          { "not": { "exists": "/drm/keySystems/clearkey/keys" } },
+          { "eq": [{ "count": [{ "ptr": "/drm/keySystems/clearkey/keys" }] }, 0] }
+        ]
+      }
+    },
+    {
+      "id": "no-insecure-transport",
+      "target": "config",
+      "message": "security.allowInsecure is rejected by every compliance profile (§S16.3)",
+      "rule": { "eq": [{ "ptr": "/security/allowInsecure" }, false] }
+    }
+  ],
+  "tests": ["conformance/vectors/compliance/us-fcc-captions/*"],
+  "evidence": ["conformance-report", "acr", "screenshots"],
+  "notes": [
+    "Captions are passed through from every source (§S15.1) and the renderer offers every §79.103(c)(1)–(11) setting (§S15.2); one vector per (c) item.",
+    "Readily accessible caption settings for devices manufactured from 17 Aug 2026: first-level captions control, caption style one step away, live preview, persistence, and the system style followed when followSystemStyle is true (preset)."
+  ]
+}

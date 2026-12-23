@@ -1,0 +1,6 @@
+{ "v": 1, "id": "cmd-01JFQAE5F7G9H1J3K5M7N9P1Q3", "seq": 1241, "issuer": "sms.example.com", "type": "message.forced",
+  "issuedAt": "2026-12-18T08:05:00.000Z", "expiresAt": "2026-12-18T20:00:00.000Z",
+  "target": { "subscribers": ["SUB-00042917"] },
+  "payload": { "id": "fm-dues-20261218", "text": "Payment of ₹350 is pending. Please pay by 24 Dec to avoid deactivation.", "lang": "en", "ackLabel": "OK", "modal": "app", "pausePlayback": true, "expiresAt": "2026-12-25T00:00:00.000Z" },
+  "ack": { "required": true, "levels": ["received", "displayed", "completed"] },
+  "sig": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNtZC0yMDI2LTEiLCJiNjQiOmZhbHNlLCJjcml0IjpbImI2NCJdfQ..ole8iqeaqpqljbWz-rqYF69w9eQfWYJGMVawvODgClgeNIM5VwylauzdWSmzXkG4n6HBNmbwqeLmKSNGQd3eDA" }

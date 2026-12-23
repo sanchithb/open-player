@@ -1,0 +1,60 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.guards.strict-create-7001.001",
+  "title": "Guards bind the main document: with compliance.strict a guard failure at create() is fatal 7001 and the player is not created; the boundary value passes",
+  "spec": ["S4.2", "S18.0", "S13.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["profileInjection", "stateCapture"],
+  "harness": {
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "profiles": [{ "$ref": "profiles/test-guards.json" }]
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "compliance": { "profiles": ["test-guards"], "strict": true },
+    "overlays": { "fingerprint": { "schedule": { "intervalSec": 590, "jitterSec": 20 } } }
+  },
+  "steps": [
+    { "create": {}, "saveAs": "c1", "expectError": 7001, "comment": "590 + 20 = 610 > 600" },
+    {
+      "create": {
+        "config": {
+          "$ref": "configs/base.json",
+          "compliance": { "profiles": ["test-guards"], "strict": true },
+          "overlays": { "fingerprint": { "schedule": { "intervalSec": 590, "jitterSec": 10 } } }
+        }
+      },
+      "saveAs": "c2",
+      "comment": "590 + 10 = 600: boundary, passes"
+    },
+    { "call": "config.get", "saveAs": "cfg" }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/c1/error",
+        "match": {
+          "code": 7001,
+          "name": "CONFIG_INVALID",
+          "category": "config",
+          "severity": "fatal",
+          "sessionId": null,
+          "supportCode": "OP-7001",
+          "message": { "$regex": "fp-max-gap" }
+        }
+      },
+      { "pointer": "/c2/status", "match": "fulfilled" },
+      { "pointer": "/cfg/value/overlays/fingerprint/schedule", "match": { "intervalSec": 590, "jitterSec": 10 } }
+    ],
+    "state": { "state": "idle" },
+    "errors": []
+  },
+  "notes": [
+    "Test profile test-guards (conformance/profiles/test-guards.json, injected with harness.profiles): guard fp-max-gap = lte(add(intervalSec, jitterSec), 600).",
+    "The main document (layer 5) is not subject to locks, so it can set the schedule, but guards bind every layer (§S4.2): 610 fails → strict → create() rejects with fatal 7001; 600 passes.",
+    "schemas/errors/README.md: errors raised before the player exists have no support-code suffix (OP-7001) and sessionId null."
+  ]
+}
