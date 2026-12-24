@@ -10,6 +10,8 @@ export interface RunReport {
   runner: { name: string; version: string; specVersion: string };
   agent: HelloResult | null;
   matrix: string | null;
+  /** Media base URL for local: URLs and whether the media server was reachable (runs with real media only). */
+  media?: { base: string; reachable: boolean };
   startedAt: string;
   durationMs: number;
   summary: { total: number; passed: number; failed: number; "not-applicable": number; error: number; passRate: number | null };

@@ -101,7 +101,7 @@ struct StreamsCatalogueEntry {
     std::string title{};
     /// Production status.
     StreamsCatalogueEntryStatus status{};
-    /// Manifest or file URL; null while planned.
+    /// Manifest or file URL; null while planned. A URL of the form local:/<path> names a resource of the local media server of tools/test-streams (BE-7, §S19.3): a runner resolves it by appending <path> to that server's base URL, which is its origin (default http://127.0.0.1:8700) optionally followed by a fault prefix /fault/<spec>.
     std::optional<std::string> url;
     /// Delivery format (§S19.3 Formats).
     StreamsCatalogueEntryFormat format{};
@@ -155,7 +155,7 @@ struct StreamsCatalogueProtection {
     KeySystemName system{};
     /// Encryption scheme.
     StreamsCatalogueProtectionScheme scheme{};
-    /// Lab license service URL (§S6.12); null while planned.
+    /// Lab license service URL (§S6.12), or local:/<path> on the local media server (resolved as url is); null while planned.
     std::optional<std::string> license_url;
 
     bool operator==(const StreamsCatalogueProtection&) const = default;

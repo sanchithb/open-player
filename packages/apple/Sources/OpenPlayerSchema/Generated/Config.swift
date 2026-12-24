@@ -880,7 +880,7 @@ public struct ConfigStreaming: Codable, Hashable, Sendable {
     ///
     /// Default: `3`.
     public var stallMaxRecoveries: Int?
-    /// Retries of manifest and segment requests. Network errors, 408, 429 and 5xx are retried; the delay before retry n (from 0) is min(maxDelayMs, baseDelayMs·2ⁿ) × U(0.8, 1.2), and Retry-After (≤ 30 s) wins when present. After the last attempt the CDN failover of streaming.cdn applies.
+    /// Retries of manifest and segment requests. Network errors, timeouts (timeoutMs), 408, 429 and 5xx are retried; any other status fails at once without a retry (a manifest 404 or 410 is 2009 SOURCE_NOT_FOUND), though the CDN failover of streaming.cdn still applies to the statuses in its failoverOn list; the delay before retry n (from 0) is min(maxDelayMs, baseDelayMs·2ⁿ) × U(0.8, 1.2), and Retry-After (≤ 30 s) wins when present. After the last attempt the CDN failover of streaming.cdn applies.
     ///
     /// Default: `{}`.
     public var retry: ConfigStreamingRetry?
@@ -1142,7 +1142,7 @@ public enum ConfigStreamingLowLatencyEnabledEnum: String, Codable, Hashable, Sen
     case auto = "auto"
 }
 
-/// Retries of manifest and segment requests. Network errors, 408, 429 and 5xx are retried; the delay before retry n (from 0) is min(maxDelayMs, baseDelayMs·2ⁿ) × U(0.8, 1.2), and Retry-After (≤ 30 s) wins when present. After the last attempt the CDN failover of streaming.cdn applies.
+/// Retries of manifest and segment requests. Network errors, timeouts (timeoutMs), 408, 429 and 5xx are retried; any other status fails at once without a retry (a manifest 404 or 410 is 2009 SOURCE_NOT_FOUND), though the CDN failover of streaming.cdn still applies to the statuses in its failoverOn list; the delay before retry n (from 0) is min(maxDelayMs, baseDelayMs·2ⁿ) × U(0.8, 1.2), and Retry-After (≤ 30 s) wins when present. After the last attempt the CDN failover of streaming.cdn applies.
 ///
 /// Default: `{}`.
 public struct ConfigStreamingRetry: Codable, Hashable, Sendable {
@@ -6001,7 +6001,7 @@ public struct ConfigCompliance: Codable, Hashable, Sendable {
     }
 }
 
-/// A randomised experiment (§S4.4, §S5.1 rule 6). The unit's bucket b (§S1 Stable buckets over sha256(<device ID or session ID> + ":" + <experiment name>)) selects the first variant, taking variants in code-point order of their names (JSON member order is not preserved on every platform), whose cumulative weight exceeds b mod 100; a session-unit experiment has no assignment before the first load(); when the weights sum to less than 100, the remaining buckets get no variant.
+/// A randomised experiment (§S4.4, §S5.1 rule 6). The unit's bucket b (§S1 Stable buckets over sha256(<device ID or session ID> + ":" + <experiment name>)) selects the first variant, taking variants in §S1 member order of their names (JCS order: UTF-16 code units; JSON member order carries no meaning), whose cumulative weight exceeds b mod 100; a session-unit experiment has no assignment before the first load(); when the weights sum to less than 100, the remaining buckets get no variant.
 public struct ConfigExperiment: Codable, Hashable, Sendable {
     /// Randomisation unit: device (stable per device) or session (per load()).
     ///

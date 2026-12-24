@@ -1,0 +1,171 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.seek.dash-vod.001",
+  "title": "Seek while playing with a real engine: seeking {to 10, method api}, seeked near 10 s, seeking → playing, playback continues from 10 s",
+  "spec": [
+    "S3",
+    "S2.1",
+    "S2.2",
+    "S10.4"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "call": "seek",
+      "args": [
+        10
+      ],
+      "saveAs": "seek1",
+      "timeoutMs": 15000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 10.5
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          "firstframe",
+          {
+            "type": "statechange",
+            "match": {
+              "from": "playing",
+              "to": "seeking"
+            }
+          },
+          {
+            "type": "seeking",
+            "match": {
+              "from": {
+                "$gte": 0,
+                "$lt": 10
+              },
+              "to": 10,
+              "method": "api"
+            }
+          },
+          {
+            "type": "seeked",
+            "match": {
+              "position": {
+                "approx": 10,
+                "tol": 0.5
+              },
+              "latencyMs": {
+                "$gte": 0
+              }
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "seeking",
+              "to": "playing"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "exact",
+        "items": [
+          "seeking",
+          "seeked"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          },
+          {
+            "type": "buffering",
+            "match": {
+              "cause": "rebuffer"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/seek1/status",
+        "match": "fulfilled"
+      }
+    ],
+    "state": {
+      "state": "playing",
+      "isStarting": false,
+      "position": {
+        "$gte": 10.5,
+        "$lt": 30
+      }
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "§S3: playing → seeking on seek(); seeking → playing on seeked because the play intent holds. seeking.from is the position when seek() was called (after at least 1 s of playback, so 1 ≤ from < 10); seeking.to is the requested 10 s; method api (§S2.1 SeekMethod default for API calls).",
+    "seeked.position: 10 s is a segment boundary (2 s segments); the tolerance 0.5 s allows an engine that lands on the nearest decodable frame. §S3 rule 1: waiting caused by the seek is seek latency, never rebuffering, so no buffering {cause: rebuffer} occurs.",
+    "seek() resolves at seeked (§S3 rule 13 applies only before ready). Exactly one seeking/seeked pair.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

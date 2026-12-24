@@ -61,7 +61,7 @@ Normative rules:
 2. **Debounce.** Enter `buffering` only when the engine reports waiting **and** the position has not advanced for ≥ 200 ms. Leave it when the position advances.
 3. **Stall watchdog.** In `playing`, if the position does not advance for `streaming.stallWatchdogMs` (default 2000 ms) without an engine waiting event, synthesise `buffering` (cause `rebuffer`) and run the engine's recovery ladder: (a) jump a gap ≤ 1 s; (b) nudge by +0.1 s; (c) reload the current segment; (d) reset the decoder/pipeline at the current position; (e) fatal `3005 STALL_UNRECOVERABLE` after `streaming.stallMaxRecoveries` (default 3).
 4. **Paused while buffering** → `paused`; buffering continues silently; no rebuffer time is counted while paused.
-5. **Ended** only for VOD when `position ≥ duration − 0.25 s` and the engine reports the end; post-rolls play first and `ended` fires after the last post-roll.
+5. **Ended** only for VOD when `position ≥ duration − 0.25 s` and the engine reports the end; post-rolls play first and `ended` fires after the last post-roll. Reaching the end goes `playing` → `ended` directly: the pause that media elements report just before their end-of-media event is not a `pause`.
 6. **Ads.** During an ad break, `state` mirrors the ad's playback; `context = ad`; content time does not advance (CSAI) or advances on the stitched timeline but is reported as ad time (SSAI/SGAI).
 7. **Errors.** Recoverable errors never change state; fatal errors move to `error` and stop the engine; `load()` from `error` is allowed.
 8. **Single writer.** Only the state machine emits `statechange`; modules subscribe to it — they never infer state from engine events directly.

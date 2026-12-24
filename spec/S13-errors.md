@@ -37,9 +37,11 @@ interface OpenPlayerError {
 }
 ```
 
+`sessionId` is the session the error belongs to. An error that rejects an API call (for example `9009` when a later call supersedes it) carries the session that was current when the call was made — for `load()`, the session that `load()` started, so a superseded `load()` names its own session, not its successor's. Any other error carries the session current when it is raised; outside a session it is `null`. `supportCode` is derived from the same session.
+
 `fatal` → state `error`, engine stopped ([§S3](S03-playback-state-machine.md) rule 7). `recoverable` → handled internally (retry, failover, skip, downgrade) and emitted as a `warning` event + log record. `warning` → informational. Every error, whatever its severity, produces one log record ([§S11](S11-logging-and-diagnostics.md)) and, unless sampled out, one `error` analytics event. Media3 uses similar thousands ranges for its own codes, which is why `platformCode` is always namespaced.
 
-**Support code:** `OP-<code>-` followed by the first 4 characters of base32 (RFC 4648, upper case, no padding) of the SHA-256 of the lower-case session ID; without a session, of the player ID; before the player exists, `OP-<code>` alone. (The session ID itself would not do: the first characters of a UUIDv7 encode the time and repeat for days.) Each error is logged at level `fatal` (fatal), `error` (recoverable) or `warn` (warning). Platform codes use the namespaces defined in `schemas/errors/platform-mappings.json` (`sources[].codeFormat`), which adds `mse:`, `eme:` (`<method>/<DOMException name>`), `avfoundation:`, `winrt:` and `cas:<vendor>/<code>` to those above. Errors that reject an API call (`9009`, `9010` and other rejections) are reported through the rejection and a log record only, not as `error` or `warning` events. A guard failure without `compliance.strict` is `7001` with severity recoverable; an unknown profile ID is a fatal `7001`; an `extends` document that cannot be loaded is skipped with a recoverable `7003`.
+**Support code:** `OP-<code>-` followed by the first 4 characters of base32 (RFC 4648, upper case, no padding) of the SHA-256 of the lower-case session ID; without a session, of the player ID; before the player exists, `OP-<code>` alone. (The session ID itself would not do: the first characters of a UUIDv7 encode the time and repeat for days.) Each error is logged at level `fatal` (fatal), `error` (recoverable) or `warn` (warning). Platform codes use the namespaces defined in `schemas/errors/platform-mappings.json` (`sources[].codeFormat`), which adds `mse:`, `eme:` (`<method>/<DOMException name>`), `avfoundation:`, `winrt:` and `cas:<vendor>/<code>` to those above; the Shaka engine reports `shaka:<code>` (VIDEO_ERROR 3016 as `mediaerror:<code>`), mapped by the documented table in `@openplayer/engine-shaka`. Errors that reject an API call (`9009`, `9010` and other rejections) are reported through the rejection and a log record only, not as `error` or `warning` events. A guard failure without `compliance.strict` is `7001` with severity recoverable; an unknown profile ID is a fatal `7001`; an `extends` document that cannot be loaded is skipped with a recoverable `7003`.
 
 ## S13.2 Platform error mapping (normative examples; each platform's P1 owns the complete table)
 
@@ -66,7 +68,7 @@ The machine-readable catalogue, `schemas/errors/catalogue.json`, also records fo
 | Code | Name | Severity | Raised when | Recovery |
 |---|---|---|---|---|
 | 1001 | NETWORK_OFFLINE | recoverable → fatal after `playback.offlineTimeoutSec` (60) | the OS reports no connectivity | stop fetching, resume on reconnect |
-| 1002 | HTTP_ERROR | recoverable (segment) / fatal (manifest) | non-2xx after retries | CDN failover (`streaming.cdn`) |
+| 1002 | HTTP_ERROR | recoverable (segment) / fatal (manifest) | non-2xx after retries; only network errors, timeouts, 408, 429 and 5xx are retried (`streaming.retry`), any other status fails at once | CDN failover (`streaming.cdn`) |
 | 1003 | REQUEST_TIMEOUT | as 1002 | timeout after retries | failover, ABR down-switch |
 | 1004 | DNS_FAILURE | as 1002 | name resolution failed | failover |
 | 1005 | TLS_ERROR | fatal | handshake, certificate or pin failure | none (security) |
@@ -207,7 +209,7 @@ The machine-readable catalogue, `schemas/errors/catalogue.json`, also records fo
 
 ## S13.4 Automatic retry
 
-`playback.autoRetry` reloads the source at the last position (live: the live edge) after `delayMs[n]` for codes 1001, 1002, 1003, 1007, 2004, 3005, 4003 and 4021, up to `maxAttempts` per session. Retries are visible in analytics (`error.retried = true`, then `playing`). The error screen appears only after the last attempt.
+`playback.autoRetry` reloads the source at the last position (live: the live edge) after `delayMs[n]` for codes 1001, 1002, 1003, 1007, 2004, 3005, 4003 and 4021, up to `maxAttempts` per session. Retries are visible in analytics (`error.retried = true`, then `playing`). The error screen appears only after the last attempt. Details: the reload happens after `delayMs[n]` (the last entry repeats); VOD restarts at the last position and live without a start position; the session ID is kept and the error's `attempts` counts the retries already made; playback resumes with `play {intent: auto}` when the state before the error was `playing` or `buffering`; an explicit `load()`, `unload()` or `destroy()` cancels a pending retry, and an explicit `load()` resets the count. With `playback.autoplay: "muted-fallback"`, the first `9005` of a source becomes a warning, the player mutes (`volumechange`) and plays again; a second refusal goes to the state machine.
 
 ## S13.5 End-user messages
 

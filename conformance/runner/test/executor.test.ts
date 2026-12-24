@@ -110,3 +110,35 @@ describe("step engine", () => {
     expect(out.skipped.length).toBe(2);
   });
 });
+
+describe("result references in call arguments", () => {
+  it("replaces {$result: pointer} by an earlier outcome and fails the step for a missing pointer", async () => {
+    const agent = new FakeAgent({
+      "player.call": (p) => {
+        if (p.method === "getTextTracks") return { status: "fulfilled", value: [{ id: "t-7", language: "en" }, { id: "t-9", language: "hi" }] };
+        return { status: "fulfilled", value: null };
+      },
+    });
+    const out = await run({ steps: [{ call: "getTextTracks", saveAs: "tt" }, { call: "selectTextTrack", args: [{ $result: "/tt/value/1/id" }] }, { call: "x", args: [{ nested: [{ $result: "/tt/value/0" }] }] }], expect: {} }, agent);
+    expect(out.failures).toEqual([]);
+    const calls = agent.calls.filter((c) => c.method === "player.call").map((c) => c.params.args);
+    expect(calls[1]).toEqual(["t-9"]);
+    expect(calls[2]).toEqual([{ nested: [{ id: "t-7", language: "en" }] }]);
+    const bad = await run({ steps: [{ call: "selectTextTrack", args: [{ $result: "/nope/value" }] }], expect: {} }, new FakeAgent());
+    expect(bad.failures[0]!.message).toMatch(/no such value in the results/);
+  });
+});
+
+describe("screenshots the agent cannot take", () => {
+  it("-32005 from screenshot skips the capture and its comparison instead of failing", async () => {
+    const agent = new FakeAgent({ screenshot: () => { throw new RpcCallError(-32005, "no rendered view with the scripted engine"); } });
+    const withShots: HelloResult = { ...hello, capabilities: [...hello.capabilities, "screenshot"] };
+    const out = await new VectorExecution(vector({ steps: [{ screenshot: "s1" }], expect: { screenshots: { s1: { ssimMin: 0.98 } } } }), agent as unknown as AgentConnection, withShots, opts).run();
+    expect(out.failures).toEqual([]);
+    expect(out.skipped.join("\n")).toMatch(/cannot capture this view \(no rendered view/);
+    expect(out.skipped.join("\n")).toMatch(/not compared/);
+    const agent2 = new FakeAgent({ screenshot: () => { throw new RpcCallError(-32603, "boom"); } });
+    const out2 = await new VectorExecution(vector({ steps: [{ screenshot: "s1" }], expect: {} }), agent2 as unknown as AgentConnection, withShots, opts).run();
+    expect(out2.failures[0]!.message).toMatch(/boom/);
+  });
+});

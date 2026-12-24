@@ -1,0 +1,105 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.network.segment-503-retried.001",
+  "title": "One media segment answered 503 once: the segment is retried, playback starts and no error or warning is raised",
+  "spec": [
+    "S13.3",
+    "S4.7",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": {
+    "url": "local:/fault/status=503;times=1;match=seg-3-00001/streams/dash-clear-vod/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clear-vod"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 3
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          "loaded",
+          "firstframe",
+          "playing"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "state": {
+      "state": "playing",
+      "position": {
+        "$gte": 3
+      }
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/fault/[^/]+/streams/dash-clear-vod/seg-3-00001\\.m4s$",
+        "count": 2
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "Fault prefix status=503;times=1;match=seg-3-00001: the first request for the first en audio segment (Representation 3, the default audio) is answered 503; the next one is served (the fault counters are reset before the vector).",
+    "config.schema.json streaming.retry: 5xx is retried (segment policy: 4 attempts, base delay 250 ms); §S13.3 1002 is raised only after the retries, so a single 503 produces no error or warning event. The segment URL is requested exactly twice.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

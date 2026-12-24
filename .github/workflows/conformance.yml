@@ -1,6 +1,8 @@
 # Conformance (G0.9, §S19): reference core unit tests, runner and stub-agent unit tests, then an end-to-end
 # run of every vector in conformance/vectors/ against the Node reference agent (conformance/scripts/e2e.mjs).
-# The run fails unless every applicable vector passes. Reports (JSON and JUnit) are uploaded as artifacts.
+# The web job (G1, WEB-1) runs every vector in Chromium, Firefox and WebKit through the Playwright-driven web
+# agent (conformance/agents/web) with real playback from the local media server (tools/test-streams).
+# A run fails unless every applicable vector passes. Reports (JSON and JUnit) are uploaded as artifacts.
 # Actions are pinned by full commit SHA (the same pins as the other workflows); the comment gives the tag.
 name: conformance
 
@@ -10,6 +12,10 @@ on:
     paths:
       - "conformance/**"
       - "packages/js/core/**"
+      - "packages/js/web/**"
+      - "packages/js/engine-shaka/**"
+      - "packages/js/engine-native/**"
+      - "tools/test-streams/**"
       - "schemas/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -19,6 +25,10 @@ on:
     paths:
       - "conformance/**"
       - "packages/js/core/**"
+      - "packages/js/web/**"
+      - "packages/js/engine-shaka/**"
+      - "packages/js/engine-native/**"
+      - "tools/test-streams/**"
       - "schemas/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -67,6 +77,52 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conformance-reports
+          path: conformance/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  web-agent:
+    name: Real playback in ${{ matrix.browser }} (web agent, Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm version comes from "packageManager" in package.json (pnpm@9.15.4).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install FFmpeg (stream generation; Firefox decodes H.264 through the system libavcodec)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Build the packages and the runner, bundle the web agent
+        run: |
+          pnpm --filter @openplayer/core build
+          pnpm --filter @openplayer/web build
+          pnpm --filter @openplayer/engine-shaka build
+          pnpm --filter @openplayer/engine-native build
+          pnpm --filter @openplayer/conformance-runner build
+          node conformance/agents/web/build.mjs
+      - name: Generate the reference streams (tools/test-streams)
+        run: node tools/test-streams/generate.mjs --quiet
+      - name: Install ${{ matrix.browser }} and its system dependencies (Playwright)
+        run: pnpm --filter @openplayer/conformance-agent-web exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Conformance run in ${{ matrix.browser }}
+        run: node conformance/scripts/e2e-web.mjs --browsers ${{ matrix.browser }} --reports conformance/reports
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-web-${{ matrix.browser }}
           path: conformance/reports/
           if-no-files-found: ignore
           retention-days: 14

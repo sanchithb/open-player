@@ -12,7 +12,9 @@ conformance/
 ├─ expected/<platform>/<id>/     golden screenshots (none yet)
 ├─ runner/                       @openplayer/conformance-runner (op-conformance)
 ├─ agents/stub-node/             @openplayer/conformance-agent-stub (Node reference agent)
+├─ agents/web/                   @openplayer/conformance-agent-web (browser agent for @openplayer/web, Playwright driver)
 ├─ scripts/e2e.mjs               runner + reference agent over every vector
+├─ scripts/e2e-web.mjs           runner + media server + web agent in Chromium, Firefox and WebKit
 ├─ scripts/derive.mjs            prints the PRNG draws, layout arithmetic and buckets used by vectors
 ├─ Taskfile.yml                  build, test, e2e, run, agent, derive
 └─ reports/                      run output (git-ignored)
@@ -28,6 +30,7 @@ Requirements: Node 22, pnpm 9.15.4, `pnpm install` at the root.
 task -d conformance build        # tsc: packages/js/core, runner, stub agent
 task -d conformance test         # unit tests (vitest)
 task -d conformance e2e          # every vector against the Node reference agent
+task -d conformance e2e:web      # every vector in Chromium, Firefox and WebKit through the web agent (see "Running the web agent")
 node conformance/scripts/e2e.mjs --build --only overlay.layout.preset.001   # one vector, building first
 ```
 
@@ -40,7 +43,7 @@ node conformance/runner/dist/cli.js run --vectors "conformance/vectors/**/*.json
 node conformance/agents/stub-node/dist/main.js --runner ws://localhost:7700/agent
 ```
 
-`op-conformance run` options: `--vectors <glob>` (repeatable), `--port 7700`, `--host 0.0.0.0`, `--tls-cert <pem> --tls-key <pem>` (serves `wss://`), `--agent-timeout <ms>` (wait for an agent, default 60000), `--rpc-timeout <ms>` (one request, default 30000), `--retries <n>` (re-runs of a vector that ended in `error`, default 1), `--only <id,id>`, `--report <json>`, `--junit <xml>`, `--matrix <file>` (force a capability matrix), `--repo <dir>`, `--quiet`. Exit code 0 only when every applicable vector passed; 1 when one failed or ended in error; 2 for usage or start-up problems.
+`op-conformance run` options: `--vectors <glob>` (repeatable), `--port 7700`, `--host 0.0.0.0`, `--tls-cert <pem> --tls-key <pem>` (serves `wss://`), `--agent-timeout <ms>` (wait for an agent, default 60000), `--rpc-timeout <ms>` (one request, default 30000), `--retries <n>` (re-runs of a vector that ended in `error`, default 1), `--only <id,id>`, `--report <json>`, `--junit <xml>`, `--matrix <file>` (force a capability matrix), `--repo <dir>`, `--quiet`, and for real media (§S19.3): `--media-origin <url>` (base URL of the local media server for `local:` URLs, default `http://127.0.0.1:8700`; it may end with a fault prefix `/fault/<spec>` that then applies to every vector), `--start-media-server` (runs `tools/test-streams/server.mjs` inside the runner at the host and port of `--media-origin`; port 0 picks a free port), `--media-root <dir>` (what that server serves at `/streams/`, default `conformance/streams/generated`). Exit code 0 only when every applicable vector passed; 1 when one failed or ended in error; 2 for usage or start-up problems.
 
 ## Verdicts and the pass rate (§S19.1)
 
@@ -63,13 +66,15 @@ Pass rate = `passed / (total − not-applicable)`. Without a capability matrix f
 4. The agent sends `event` notifications for every player event and `call.settled` for `player.call` requests sent with `await: false`. **An agent must send the notifications caused by a request before its response.**
 5. Error codes: `-32601` method not found (also for optional methods the agent does not implement), `-32602` invalid params, `-32603` internal, `-32000` the API call or `create()` rejected (`data` = the error object of §S13.1), `-32001` no player, `-32002` player exists, `-32003` capability missing (`data.capability`), `-32004` not a public API method, `-32005` part of the API but not supported by this agent, `-32006` agent-side timeout.
 
-**Capability names.** Harness: `scriptedEngine`, `virtualClock`, `seededRandom`, `fixedTextMetrics`, `netMock`, `screenshot`, `overlayRects`, `inputKeys`, `viewResize`, `netProfile`, `analyticsCapture`, `logCapture`, `ackCapture`, `stateCapture`, `tokenProviders`, `platformDefaults`, `profileInjection`, `errorMapping:<source>` (one per source of `schemas/errors/platform-mappings.json`). Product: the §S5 engine flags (`managedStreaming`, `inbandEvents` …), `keySystem:<name>`, `overlayScope:<scope>`.
+**Capability names.** Harness: `scriptedEngine`, `virtualClock`, `seededRandom`, `fixedTextMetrics`, `netMock`, `screenshot`, `overlayRects`, `inputKeys`, `viewResize`, `netProfile`, `analyticsCapture`, `logCapture`, `ackCapture`, `stateCapture`, `tokenProviders`, `platformDefaults`, `profileInjection`, `errorMapping:<source>` (one per source of `schemas/errors/platform-mappings.json`), `realMedia` (the agent's real engines play the reference streams of the local media server in real time). Product: the §S5 engine flags (`managedStreaming`, `inbandEvents` …), `keySystem:<name>`, `overlayScope:<scope>`, `format:<format>` (the default engine choice, `playback.engine` `auto`, plays this delivery format of the reference streams: `dash`, `hls`, `progressive`), `engineFormat:<engine>.<format>` (that engine plays the format when `playback.engine` or `Source.engine` names it, e.g. `engineFormat:native.hls`). Reference agents list the real-media names as optional, so real-playback vectors are not-applicable there.
 
 **Harness hooks** (`player.create.harness`): `seed`, `clock` (`virtual`/`real`), `now`, `deviceId`, `view {width, height, scaling}`, `fixedTextMetrics`, `engine: "scripted"`, `platformDefaults` (replaces layer 2), `tokenProviders` (`{name: {value | error, delayMs}}`), `profiles` (extra compliance profiles; test profiles use IDs starting with `test-`).
 
 **Virtual clock.** With `clock: "virtual"` every timer of the player (state machine, overlay scheduler, token providers, mocked network delays, request timeouts) runs on a clock that moves only with `clock.advance`. Work that becomes due at the current instant — an overlay shown by the API, the first fingerprint instance at the first frame — runs during the next `clock.advance`, so vectors use `{"advanceMs": 0}` to let it happen. `clock.advance` fires due timers in time order, ties in scheduling order, and answers after the resulting events were sent. `harness.now` is the virtual wall-clock start.
 
 **Scripted engine.** With `harness.engine: "scripted"` the engine adapter only records the commands it receives (load, play, pause, seek, recover, unload) and emits what `engine.emit` injects (`HarnessEngineEvent`: the normalised events of §S5 tagged by `type`). Each injected event carries the generation of the current `load()` unless it names one (§S3 rule 14). Rules used by the reference agent: `loading → ready` needs both `manifestloaded` and `tracks`; the natural video size for `videoContentRect` is `variantchange.to.width × height` once the first frame was shown; a `drm` event of kind `challenge` makes the player build and send a license request from `drm.keySystems.<keySystem>` (§S6.4).
+
+**Real media (§S19.3).** A `local:/<path>` string anywhere in a vector's `source`, `config`, `configOverrides`, `host`, call arguments, create overrides, steps and expectations (not `notes`) is resolved by the runner to `<media base URL><path>` with `resolveCatalogueUrl` of `tools/test-streams/lib/catalogue.mjs`; `source: "stream:<id>"` gives such a URL for the catalogue's available streams. Faults of the media server are selected in the path: `local:/fault/status=404/streams/dash-clear-vod/manifest.mpd` (the server keeps the prefix for every URL the manifest references, so `match=` and `times=` pick the requests that fail). Each vector gets its own URL space: the runner puts every resolved `local:` URL under `/fault/id=<vector id>`, merging any fault prefix of the base or the path into that one prefix (`…/fault/id=<vector id>;status=404/streams/…`), so no browser cache serves one vector's media to the next; `id` alone applies no fault (`faultApplied: false`). Write `urlPattern`s that match the end of the path. Before each vector the runner clears the server's request log and fault counters (`DELETE /_log`); after it, the `requests` captures are the agent's `capture.requests` (requests through the player's network service) plus the server's log (`GET /_log`, every request the device sent to the media server, engine segment requests included; a request both report counts once). Log entries carry the absolute URL, the headers, the body, `status` (0 for a connection reset, null while unfinished), `purpose` (manifest, init, segment, media, license, key, thumbnail, other, from the path), `mono` (ms since the vector started, runner clock), `fault`, `faultApplied` and `via: "media-server"`. An applicable vector with `local:` URLs ends in `error` when the media server is not reachable.
 
 **Network mock.** `net.mock {routes}` appends routes `{match: {method?, url | urlPattern}, respond: {status, headers, body | json | bodyBase64, delayMs, networkError}, times?}`; the first route that matches and has uses left answers; a request no route answers fails with a network error. `capture.requests` returns what the player sent (method, URL, headers, body, purpose, time, status); requests stopped by 7004/7009 are not sent and therefore not captured.
 
@@ -116,11 +121,11 @@ Each step is an object whose naming member selects the kind; every step may carr
 
 | Step | Members | Effect |
 |---|---|---|
-| `call` | `call`, `args`, `await` (default true), `saveAs`, `expectError` (code or `true`), `timeoutMs` (10000) | `player.call`. With `await: false` the call continues in the background: its outcome is saved when `call.settled` arrives, `waitFor {call}` waits for it, and `expectError` is checked then; without `expectError` a deferred rejection is only saved. With `await: true` an unexpected rejection fails the vector. |
+| `call` | `call`, `args`, `await` (default true), `saveAs`, `expectError` (code or `true`), `timeoutMs` (10000) | `player.call`. With `await: false` the call continues in the background: its outcome is saved when `call.settled` arrives, `waitFor {call}` waits for it, and `expectError` is checked then; without `expectError` a deferred rejection is only saved. With `await: true` an unexpected rejection fails the vector. In `args`, an object `{"$result": "<JSON Pointer>"}` (that member only) is replaced by the value at the pointer in the results map, e.g. `{"$result": "/tt/value/0/id"}` after `{"call": "getTextTracks", "saveAs": "tt"}` (track IDs are assigned by engines); a pointer that does not resolve fails the step. |
 | `waitFor` | `waitFor {event, match}` / `{state}` / `{analytics, match, data}` / `{call}`, `timeoutMs` (5000) | Waits in real time. `event` consumes the next matching event after the one consumed by the previous `waitFor` (earlier events of the vector count). `state` polls `capture.state`; `analytics` polls `capture.analytics` every 50 ms; `call` waits for a deferred call. The virtual clock does not move while waiting. |
 | `advanceMs` | number | `clock.advance` (virtual clock only). |
 | `sleepMs` | integer | Real-time pause in the runner. |
-| `screenshot` | `screenshot` (name), `region` (`video`/`screen`) | Captures a PNG into `reports/artifacts/<id>/`; skipped and reported as skipped without the `screenshot` capability (§S19.4). |
+| `screenshot` | `screenshot` (name), `region` (`video`/`screen`) | Captures a PNG into `reports/artifacts/<id>/` (or the `artifactsDir` given to `run()`; `e2e-web.mjs` uses one folder per browser); skipped and reported as skipped without the `screenshot` capability, and when the agent answers `-32005` because it cannot capture this view (a browser agent running the scripted engine has no rendered video region); the comparison in `expect.screenshots` is then skipped too and rectangles are what is checked (§S19.4). |
 | `key` | `HarnessKey` | `input.key`. |
 | `resize` | `{width, height}` | `view.resize`; layout is recomputed. |
 | `emit` | engine event or list | `engine.emit` (scripted engine). |
@@ -151,22 +156,67 @@ The results map holds `{<saveAs>: {status: "fulfilled" | "rejected" | "pending",
 
 1. `"*"` matches any present value, `null` included (`{"$exact": "*"}` is the literal).
 2. `{"approx": n, "tol": t}` matches a number within `t`.
-3. An object whose members all start with `$` is an operator object; all operators must hold: `$regex` (ECMAScript, search semantics), `$absent` (`true`: the member is missing), `$type` (`string`, `number`, `integer`, `boolean`, `null`, `array`, `object`), `$gt`/`$gte`/`$lt`/`$lte`, `$len` (a matcher for the length), `$oneOf`, `$not`, `$contains` (an array element matches), `$exact` (deep equality, no subset rule).
+3. An object whose members all start with `$` is an operator object; all operators must hold: `$regex` (ECMAScript, search semantics), `$absent` (`true`: the member is missing), `$type` (`string`, `number`, `integer`, `boolean`, `null`, `array`, `object`), `$gt`/`$gte`/`$lt`/`$lte`, `$len` (a matcher for the length), `$oneOf`, `$not`, `$contains` (an array element matches), `$exact` (deep equality, no subset rule), `$sameAs` (a JSON Pointer into the saved results, the document `expect.results` pointers address: the actual value must deeply equal the value there — for values that differ per run, such as session IDs).
 4. Any other object matches with subset semantics: listed members must match, others are ignored.
 5. Arrays match element by element and must have the same length.
 6. Strings, booleans and `null` match by equality, numbers by numeric equality.
 
 Failures report the JSON Pointer of the first mismatching value, the expected and the actual value.
 
+## Running the web agent
+
+`agents/web` (`@openplayer/conformance-agent-web`) is the conformance agent of `@openplayer/web` (§S19.2 "Per platform": Playwright drives it in Chromium, Firefox and WebKit). It is a page, bundled with esbuild into `agents/web/dist/` (`agent.js`, `index.html`), that embeds the product package with its two engines (`@openplayer/engine-shaka` first, then `@openplayer/engine-native`), connects to the runner as `?runner=ws://<runner>:<port>/agent` and answers the harness protocol with players built by `@openplayer/web/harness` (the package's own services, bundled resources and page behaviour, plus the harness hooks). `agent.hello` reports kind `product`, package `@openplayer/web`, platform `web`, form factor from the user agent, model `<browser> <version>` (the Playwright browser name when a driver opened the page), engines `["shaka", "native", "scripted"]`, and capabilities measured in the page: every harness capability below, `errorMapping:<source>` for the bundled mapping table, `screenshot` when the driver is attached, `realMedia`, `format:*` and `engineFormat:*` from `MediaSource.isTypeSupported()` (Shaka) and `canPlayType()` (native) for H.264/AAC, and the §S5 flags of the Shaka engine. The runner selects `capabilities/web.json`.
+
+```sh
+task conformance:web:browsers                       # once: Playwright's chromium, firefox and webkit (CI adds --with-deps)
+task conformance:e2e:web                            # build, bundle, then every vector in the three browsers (BROWSERS=chromium,firefox)
+node conformance/scripts/e2e-web.mjs --browsers firefox --only playback.seek.dash-vod.001 --verbose   # one vector, built already
+```
+
+`scripts/e2e-web.mjs [--build] [--browsers chromium,firefox,webkit] [--vectors <glob>] [--only <id,id>] [--reports <dir>] [--headed] [--channel chrome] [--verbose] [--no-generate]` generates the reference streams when `streams/generated/manifest.json` is missing (FFmpeg with libx264), then per browser, one after another: starts the runner with the media server embedded (free ports), starts the driver, and writes `<reports>/web-<browser>.json`, `.junit.xml` and screenshots under `artifacts-<browser>/`, plus `web-summary.json`. It also checks a capability floor per browser (Chromium and Firefox must report `format:dash` and `format:hls`, every browser `realMedia`, `format:progressive` and `screenshot`), because `web.json` keeps the MSE formats optional for WebKit builds without MediaSource. Exit code 0 only when every applicable vector passed in every browser.
+
+By hand, against a runner that waits for any agent (a browser on another machine, real Safari, Edge):
+
+```sh
+task conformance:web:build                                                # packages, runner and the agent bundle
+node tools/test-streams/server.mjs --host 0.0.0.0 --port 8700             # media server, reachable from the LAN
+node conformance/runner/dist/cli.js run --port 7700 --media-origin http://<LAN address>:8700 --report conformance/reports/run.json
+node conformance/agents/web/driver.mjs --runner ws://127.0.0.1:7700/agent --browser webkit --media-origin http://<LAN address>:8700 [--headed]
+# or serve conformance/agents/web/dist and open index.html?runner=ws://<runner>:7700/agent&media=http://<LAN address>:8700 in that browser
+```
+
+On one machine `--start-media-server` (runner) replaces the separate server; the default origin `http://127.0.0.1:8700` then suits a local browser.
+
+`driver.mjs` serves `dist/` on 127.0.0.1, launches one browser headless (Chromium with `--autoplay-policy=no-user-gesture-required`, Firefox with autoplay allowed; vectors use `playback.muted: true` anyway), opens the page, exposes `__opScreenshot(region)` (Playwright screenshot of `#player` for `video`, of the page for `screen`) and exits 0 when the runner ends the session it opened (1: page error, crash, timeout; 2: no bundle or browser).
+
+Agent behaviour:
+
+- `player.create`: `harness.engine: "scripted"` gives the shared ScriptedEngine with a settable display (no media element), exactly as in the Node reference agent, so every G0 vector also runs in browsers; otherwise the player gets the real engines and a `<video>` in `#player`, sized by `harness.view` (default 640×360; `view.scaling` sets `object-fit`). Every other hook (`seed`, `clock`, `now`, `deviceId`, `fixedTextMetrics`, `platformDefaults`, `tokenProviders`, `profiles`) is passed to `createHarnessPlayer`. With a virtual clock, media still plays in real time (§S19.2).
+- The players' network service answers `net.mock` routes; a request no route answers goes to the real network only when its origin is the media server (`?media=`, set by the driver), otherwise it fails with a network error as in the reference agent. Engine requests (Shaka's networking engine, the media element) bypass this service: the runner sees them in the media server's log.
+- `view.resize` resizes `#player` for real media (the package's ResizeObserver reports it), the settable display otherwise. `reset` destroys the player, clears captures, mocks and the package's storage (IndexedDB `openplayer`, Web Storage). `screenshot {region: video}` answers `-32005` without a rendered player view (scripted engine). `input.key`, `net.profile` and `capture.acks` answer `-32601`.
+- `errors.map` runs the bundled `platform-mappings.json` (every source).
+
 ## The Node reference agent
 
-`agents/stub-node` (`@openplayer/conformance-agent-stub`) is a `kind: "reference"` agent: it reports platform `web`, family `web`, form factor `desktop`, model `node-stub`, engines `["scripted"]`, and is matched to `capabilities/stub-node.json` by its package name. It is built only from `@openplayer/core` (the platform-neutral reference modules) plus Node services: SHA-256 and random bytes from `node:crypto`, Ajv for configuration validation, the mocked network service, and the virtual or real clock. It loads `schemas/config.schema.json` (layer 1 and `x-apply`), `schemas/profiles/*.json`, `schemas/errors/catalogue.json` and `schemas/errors/platform-mappings.json`; a missing file degrades the agent with a warning on stderr instead of failing.
+`agents/stub-node` (`@openplayer/conformance-agent-stub`) is a `kind: "reference"` agent: it reports platform `web`, family `web`, form factor `desktop`, model `node-stub`, engines `["scripted"]`, and is matched to `capabilities/stub-node.json` by its package name. It drives the core player facade (`createPlayer` from `@openplayer/core`, with the shared `ScriptedEngine` of `@openplayer/core/testing`) on Node services: SHA-256, random bytes and signature checks from `node:crypto`, Ajv for configuration validation (`format` is an annotation, §S1 "Schema validation"), the mocked network service (`MockHttp`), and the virtual or real clock. What stays in the agent is the harness: mapping `player.call` names onto the API, `engine.emit`, `clock.advance`, captures and the JSON-RPC layer. It loads `schemas/config.schema.json` (layer 1 and `x-apply`), `schemas/profiles/*.json`, `schemas/errors/catalogue.json` and `schemas/errors/platform-mappings.json`; a missing file degrades the agent with a warning on stderr instead of failing.
 
 Implemented: configuration layers 1–9 with `extends` (`https://` through the network mock, `bundle://` from `conformance/bundle/`) and remote configuration (§S4.3; the agent holds no trusted keys, so a remote document is applied only with `remote.signature.required: false`, as an unsigned layer), locks, guards (config and runtime targets), `configure()`, macros in remote-config and license requests, the state machine of §S3, the overlay host with the local fingerprint schedule and API text overlays (layout of §S7.8, proofs of §S7.13), error objects and `errors.map`. Not implemented (answered `-32601`/`-32005`): screenshots, key input, network shaping, command channel, analytics sinks other than the capture sink, real media.
 
 **Player events emitted** (payloads): `statechange {from, to}`, `loadstart {source}`, `loaded {durationSec, isLive, tracks}`, `play {intent}`, `firstframe {startupMs}`, `buffering {cause}`, `bufferingend {durationMs, cause}`, `playing`, `pause {reason}`, `seeking {from, to, method}`, `seeked {position, latencyMs}`, `timeupdate {position}`, `ended`, `unloaded`, `destroyed`, `error` / `warning` (the error object of §S13.1), `stall:recovery {step, attempt}`, `stall:recovered {step, attempts}`, `config:updated {applied, deferred}`, `config:error {code, reason, rejected}`, `overlay:shown {id, instance, kind, layer, rect}`, `overlay:moved` (same payload), `overlay:hidden {id, instance, kind, reason}`, `drm:licenserequest {keySystem}`, `drm:licenseresponse {latencyMs, status}`, `resize {width, height}`.
 
 **Event order for one transition**: first the events describing what ended (`firstframe`, `bufferingend`, `seeked`, `stall:recovered`), then `statechange`, then the events describing what began (`loadstart`, `loaded`, `buffering`, `playing`, `pause`, `seeking`, `ended`, `unloaded`, `destroyed`, `error`). `play {intent}` is emitted when a play intent is registered (a `play()` call, or autoplay at `load()`).
+
+## The JVM reference agent
+
+`packages/android/conformance-agent-jvm` (`dev.openplayer:conformance-agent-jvm`, JDK 17) is the `kind: "reference"` agent of the Kotlin port: a plain-JVM application on `packages/android/core` (`dev.openplayer.core`, no Android dependencies), which ports the reference modules of `@openplayer/core` (configuration layers and locks, macros, overrides and experiments, guards, the §S3 state machine, overlay layout and scheduler, errors and mapping, the §S1 test generator). It reports platform `android`, family `android`, form factor `mobile`, model `jvm-reference`, engines `["scripted"]`, and is matched to `capabilities/jvm-reference.json`, where real media and the formats are optional, so real-playback vectors are `not-applicable`. It reports `android` rather than `androidtv` because the `in-trai-sch3` profile adds a runtime guard on Android TV that needs the `system` overlay scope, which a reference agent cannot obtain.
+
+```sh
+node conformance/scripts/e2e-jvm.mjs                          # every vector; rebuilds the agent incrementally (Gradle skips unchanged sources)
+node conformance/scripts/e2e-jvm.mjs --only errors.api.rejection-session.001 --verbose
+task android:e2e:jvm                                          # the same through go-task; task android:test runs the Kotlin unit tests
+```
+
+The script writes `conformance/reports/jvm.json` and exits with the runner's code. `--build` also rebuilds the runner; `--no-build` uses what is built and fails when something is missing. The agent connects with `java.net.http` WebSockets (`--runner ws://host:port/agent`, `--schemas <dir>`, `--once`, `--verbose`) and reconnects with backoff. It mirrors the Node agent's behaviour, including JavaScript's ordering: each player runs on a single-threaded event loop, state-machine calls return `Deferred`s that settle like promises, and coroutines start undispatched so they run synchronously up to their first suspension. Over the vectors both agents can run, the harness messages of the two agents are identical apart from `device.platform` and the facade features the Kotlin port does not have yet (the `tracks` event after `loaded`, analytics playback fields). Not implemented yet: configuration schema validation (the `ConfigValidator` hook exists; no vector depends on it), real media, screenshots, key input, network shaping and the command channel.
 
 ## Rules made exact in G0 (summary)
 

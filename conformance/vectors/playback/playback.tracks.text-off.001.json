@@ -1,0 +1,140 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.tracks.text-off.001",
+  "title": "textTrackDefault off: no text track is selected at load or during playback, forced tracks included",
+  "spec": [
+    "S15.1",
+    "S4.7",
+    "S2.1"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "textTrackDefault": "off"
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "getTextTracks",
+      "saveAs": "tt"
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 5
+          }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "call": "getTextTracks",
+      "saveAs": "tt2"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$len": 3
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$not": {
+            "$contains": {
+              "active": true
+            }
+          }
+        }
+      },
+      {
+        "pointer": "/tt2/value",
+        "match": {
+          "$not": {
+            "$contains": {
+              "active": true
+            }
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "texttrackchange",
+            "match": {
+              "to": {
+                "$type": "object"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "urlPattern": "/streams/dash-clear-vod/subtitles-en\\.vtt$",
+        "absent": true
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "playback.textTrackDefault off (config.schema.json ConfigPlayback): no text track at load, forced ones included; the three tracks are still listed and none is active, and no texttrackchange to a track occurs.",
+    "The regular subtitles sidecar is never requested. Whether an engine prefetches a forced track it keeps hidden is not specified, so forced sidecars are not checked.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

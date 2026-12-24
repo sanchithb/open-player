@@ -6,3 +6,4 @@ export * from "./rpc.js";
 export * from "./run.js";
 export * from "./vectors.js";
 export * from "./ssim.js";
+export * from "./media.js";

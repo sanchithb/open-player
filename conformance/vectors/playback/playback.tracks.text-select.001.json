@@ -1,0 +1,205 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.tracks.text-select.001",
+  "title": "selectTextTrack(id) switches to the regular English subtitles; selectTextTrack(null) turns text off and the forced track is not re-selected",
+  "spec": [
+    "S2.1",
+    "S2.2",
+    "S15.1"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "call": "getTextTracks",
+      "saveAs": "tt"
+    },
+    {
+      "call": "selectTextTrack",
+      "args": [
+        {
+          "$result": "/tt/value/0/id"
+        }
+      ],
+      "comment": "tt/value/0 is checked below to be the regular English track"
+    },
+    {
+      "waitFor": {
+        "event": "texttrackchange",
+        "match": {
+          "to": {
+            "language": "en",
+            "forced": false
+          }
+        }
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "call": "getTextTracks",
+      "saveAs": "tt2"
+    },
+    {
+      "call": "selectTextTrack",
+      "args": [
+        null
+      ]
+    },
+    {
+      "waitFor": {
+        "event": "texttrackchange",
+        "match": {
+          "to": null
+        }
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "sleepMs": 1000
+    },
+    {
+      "call": "getTextTracks",
+      "saveAs": "tt3"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/tt/value/0",
+        "match": {
+          "language": "en",
+          "label": "English",
+          "forced": false
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$contains": {
+            "label": "English (forced)",
+            "active": true
+          }
+        }
+      },
+      {
+        "pointer": "/tt2/value",
+        "match": {
+          "$contains": {
+            "label": "English",
+            "forced": false,
+            "active": true
+          }
+        }
+      },
+      {
+        "pointer": "/tt2/value",
+        "match": {
+          "$contains": {
+            "label": "English (forced)",
+            "active": false
+          }
+        }
+      },
+      {
+        "pointer": "/tt3/value",
+        "match": {
+          "$not": {
+            "$contains": {
+              "active": true
+            }
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "texttrackchange",
+            "match": {
+              "from": {
+                "label": "English (forced)"
+              },
+              "to": {
+                "label": "English",
+                "forced": false
+              }
+            }
+          },
+          {
+            "type": "texttrackchange",
+            "match": {
+              "from": {
+                "label": "English",
+                "forced": false
+              },
+              "to": null
+            }
+          }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/streams/dash-clear-vod/subtitles-en\\.vtt$"
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "At load the default forced-only policy selects English (forced) (en audio). §S2.1 selectTextTrack(id) selects a listed track, selectTextTrack(null) turns text off; each change is reported by texttrackchange {from, to} (§S2.2).",
+    "Track IDs are assigned by the engine, so the vector reads them with getTextTracks and passes /tt/value/0/id ({\"$result\": pointer}, conformance/README.md); the first result check makes sure index 0 is the regular English track (the getters list tracks in manifest order here).",
+    "§S15.1: forced tracks are selected automatically only while the user has not chosen a text track; after selectTextTrack(null) the forced track stays off (checked 1 s later).",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

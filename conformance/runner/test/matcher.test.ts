@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { match } from "../src/matcher.js";
+import { match, withReferences } from "../src/matcher.js";
 import { evaluate, type Captures } from "../src/expectations.js";
 import { junit, summarise, type RunReport } from "../src/report.js";
 import { mergeConfig } from "../src/vectors.js";
@@ -124,5 +124,16 @@ describe("reports", () => {
     expect(xml).toContain('<testsuite name="a" tests="2" failures="0" errors="0" skipped="1"');
     expect(xml).toContain("<skipped message=\"optional\"/>");
     expect(xml).toContain("x &lt; y &amp; z");
+  });
+  it("$sameAs compares with a saved result (§S19.1)", () => {
+    const saved = { a: { error: { sessionId: "s-1" } }, b: { error: { sessionId: "s-2" } }, list: ["x", "y"] };
+    const run = (e: unknown, v: unknown) => withReferences(saved, () => match(e, v));
+    expect(run({ $sameAs: "/a/error/sessionId" }, "s-1")).toEqual([]);
+    expect(run({ $sameAs: "/a/error/sessionId" }, "s-2")).toHaveLength(1);
+    expect(run({ $type: "string", $not: { $sameAs: "/a/error/sessionId" } }, "s-2")).toEqual([]);
+    expect(run({ $sameAs: "/list/1" }, "y")).toEqual([]);
+    expect(run({ $sameAs: "/missing" }, "s-1")[0]!.reason).toMatch(/not among the saved results/);
+    expect(run({ x: { $sameAs: "/a/error/sessionId" } }, {})[0]!.reason).toMatch(/differs/);
+    expect(match({ $sameAs: "/a/error/sessionId" }, "s-1")).toHaveLength(1); // outside withReferences nothing resolves
   });
 });

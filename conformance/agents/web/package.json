@@ -1,0 +1,26 @@
+{
+  "name": "@openplayer/conformance-agent-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Browser conformance agent for the WEB track, driven by Playwright (§S19.2).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "driver": "node driver.mjs",
+    "install-browsers": "playwright install chromium firefox webkit"
+  },
+  "dependencies": {
+    "@openplayer/core": "workspace:^",
+    "@openplayer/engine-native": "workspace:^",
+    "@openplayer/engine-shaka": "workspace:^",
+    "@openplayer/web": "workspace:^",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2"
+  }
+}

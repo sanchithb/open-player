@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- OpenPlayer browser conformance agent (§S19.2). Query: ?runner=ws://127.0.0.1:7700/agent&media=http://127.0.0.1:8700 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>op-agent: loading</title>
+    <style>
+      html, body { margin: 0; padding: 0; background: #000; color: #ccc; font: 12px/1.4 system-ui, sans-serif; }
+      #player { position: relative; width: 640px; height: 360px; background: #000; overflow: hidden; }
+      #status { padding: 4px 8px; white-space: pre-wrap; word-break: break-all; }
+    </style>
+  </head>
+  <body>
+    <div id="player"></div>
+    <div id="status">loading</div>
+    <script type="module" src="./agent.js"></script>
+  </body>
+</html>

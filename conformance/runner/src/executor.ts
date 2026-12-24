@@ -3,11 +3,12 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { evaluate, type CapturedEvent, type Captures, type Failure } from "./expectations.js";
+import { evaluate, getPointer, type CapturedEvent, type Captures, type Failure } from "./expectations.js";
 import { match, describe } from "./matcher.js";
 import { ConnectionClosedError, RpcCallError, RpcTimeoutError, type AgentConnection, type Notification } from "./rpc.js";
 import { resolveConfig, type CapabilityMatrix, type LoadedVector } from "./vectors.js";
 import { compareScreenshot } from "./ssim.js";
+import { mergeRequests, type MediaContext } from "./media.js";
 
 export type Verdict = "passed" | "failed" | "not-applicable" | "error";
 
@@ -43,6 +44,8 @@ export interface ExecOptions {
   artifactsDir: string;
   /** Limit for one RPC that is not a call with its own timeout. */
   rpcTimeoutMs: number;
+  /** Real media (§S19.3): local: URL resolution and the media server's request log; absent without one. */
+  media?: MediaContext | null;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -85,15 +88,32 @@ export class VectorExecution {
   private readonly skipped: string[] = [];
   private waiters: Array<() => void> = [];
   private readonly screenshots = new Map<string, Buffer>();
+  private readonly unavailableShots = new Set<string>();
   private playerExists = false;
   private readonly onNote = (n: Notification): void => this.onNotification(n);
+  /** The vector with every local: URL resolved against the media base URL (equal to v.doc without media). */
+  private readonly doc: Record<string, unknown>;
+  private readonly config: Record<string, unknown>;
+  private readonly source: Record<string, unknown> | null;
 
   constructor(
     private readonly v: LoadedVector,
     private readonly conn: AgentConnection,
     private readonly hello: HelloResult,
     private readonly opts: ExecOptions,
-  ) {}
+  ) {
+    const m = opts.media;
+    if (m) {
+      const { notes, title, ...rest } = v.doc;
+      this.doc = { ...m.resolve(rest, v.id), ...(notes !== undefined ? { notes } : {}), ...(title !== undefined ? { title } : {}) };
+      this.config = m.resolve(v.config, v.id);
+      this.source = v.source ? m.resolve(v.source, v.id) : null;
+    } else {
+      this.doc = v.doc;
+      this.config = v.config;
+      this.source = v.source;
+    }
+  }
 
   private onNotification(n: Notification): void {
     if (n.method === "event") {
@@ -153,14 +173,14 @@ export class VectorExecution {
   }
 
   private createParams(over: Record<string, unknown> = {}): Record<string, unknown> {
-    const doc = this.v.doc;
+    const doc = this.doc;
     const harness: Record<string, unknown> = { ...(isObj(doc.harness) ? doc.harness : {}) };
     delete harness.profiles;
     if (this.v.profiles.length) harness.profiles = this.v.profiles;
     if (typeof doc.seed === "number") harness.seed = doc.seed;
     harness.clock = doc.clock ?? "real";
     const params: Record<string, unknown> = {
-      config: over.config !== undefined ? resolveConfig(over.config, this.opts.conformanceDir, this.opts.keyed) : this.v.config,
+      config: over.config !== undefined ? this.resolveMedia(resolveConfig(over.config, this.opts.conformanceDir, this.opts.keyed)) : this.config,
       harness,
     };
     const co = over.configOverrides ?? doc.configOverrides;
@@ -185,6 +205,31 @@ export class VectorExecution {
     this.checkExpectedError(outcome, expectError, where);
   }
 
+  /**
+   * Call arguments may reference earlier outcomes: an object `{"$result": "<JSON Pointer>"}` (exactly that member) is
+   * replaced by the value at the pointer in the results map, e.g. `{"$result": "/tracks/value/1/id"}` after a call
+   * saved as `tracks` — needed for IDs the engine assigns (tracks). A pointer that does not resolve fails the step.
+   */
+  private substituteResults(v: unknown): unknown {
+    if (Array.isArray(v)) return v.map((x) => this.substituteResults(x));
+    if (isObj(v)) {
+      const keys = Object.keys(v);
+      if (keys.length === 1 && keys[0] === "$result" && typeof v.$result === "string") {
+        const r = getPointer(this.results, v.$result);
+        if (!r.found) throw new Error(`argument {"$result": "${v.$result}"}: no such value in the results (${Object.keys(this.results).join(", ") || "none saved"})`);
+        return structuredClone(r.value);
+      }
+      const out: Record<string, unknown> = {};
+      for (const [k, x] of Object.entries(v)) out[k] = this.substituteResults(x);
+      return out;
+    }
+    return v;
+  }
+
+  private resolveMedia<T>(v: T): T {
+    return this.opts.media ? this.opts.media.resolve(v, this.v.id) : v;
+  }
+
   private captures(state: Record<string, unknown> | null, rects: Array<Record<string, unknown>>, analytics: Captures["analytics"], requests: Captures["requests"]): Captures {
     return { events: this.events, analytics, requests, state, rects, results: this.results };
   }
@@ -194,7 +239,15 @@ export class VectorExecution {
     const state = await this.rpc<Record<string, unknown>>("capture.state");
     const rects = caps.includes("overlayRects") ? (await this.rpc<{ rects: Array<Record<string, unknown>> }>("overlay.rects")).rects : [];
     const analytics = caps.includes("analyticsCapture") ? (await this.rpc<{ records: Captures["analytics"] }>("capture.analytics")).records : [];
-    const requests = caps.includes("netMock") ? (await this.rpc<{ requests: Captures["requests"] }>("capture.requests")).requests : [];
+    const agentRequests = caps.includes("netMock") ? (await this.rpc<{ requests: Captures["requests"] }>("capture.requests")).requests : [];
+    let requests = agentRequests;
+    if (this.opts.media?.server) {
+      try {
+        requests = mergeRequests(agentRequests, await this.opts.media.requests());
+      } catch (e) {
+        throw new InfraError(`media server log: ${(e as Error).message}`);
+      }
+    }
     return this.captures(state, rects, analytics, requests);
   }
 
@@ -208,7 +261,14 @@ export class VectorExecution {
     try {
       await this.rpc("reset");
       await this.rpc("events.subscribe", { types: ["*"] });
-      const doc = this.v.doc;
+      if (this.opts.media?.server) {
+        try {
+          await this.opts.media.beginVector();
+        } catch (e) {
+          throw new InfraError(`media server log: ${(e as Error).message}`);
+        }
+      }
+      const doc = this.doc;
       if (typeof doc.network === "string") {
         if (!this.hello.capabilities.includes("netProfile")) throw new InfraError(`network ${doc.network} needs in-agent shaping (netProfile) or op-netem, neither is available`);
         await this.rpc("net.profile", { trace: doc.network });
@@ -250,6 +310,10 @@ export class VectorExecution {
         continue;
       }
       const png = this.screenshots.get(name);
+      if (!png && this.unavailableShots.has(name)) {
+        this.skipped.push(`screenshot ${name}: not compared, the agent could not capture the view; rectangles are checked instead (§S19.4)`);
+        continue;
+      }
       if (!png) {
         this.failures.push({ where: `expect.screenshots.${name}`, message: "no screenshot step produced this name" });
         continue;
@@ -269,9 +333,10 @@ export class VectorExecution {
       const method = String(s.call);
       let args = Array.isArray(s.args) ? s.args : [];
       if (method === "load" && args.length === 0) {
-        if (!this.v.source) throw new Error("load without args needs the vector's source");
-        args = [this.v.source];
+        if (!this.source) throw new Error("load without args needs the vector's source");
+        args = [this.source];
       }
+      args = this.substituteResults(args) as unknown[];
       const saveAs = typeof s.saveAs === "string" ? s.saveAs : undefined;
       if (s.await === false) {
         const callId = saveAs ?? `call${index + 1}`;
@@ -296,7 +361,7 @@ export class VectorExecution {
     }
     if ("waitFor" in s) return this.waitFor(s.waitFor as Record<string, unknown>, typeof s.timeoutMs === "number" ? s.timeoutMs : 5000, where);
     if ("advanceMs" in s) {
-      if ((this.v.doc.clock ?? "real") !== "virtual") throw new InfraError("advanceMs needs clock virtual");
+      if ((this.doc.clock ?? "real") !== "virtual") throw new InfraError("advanceMs needs clock virtual");
       await this.rpc("clock.advance", { ms: s.advanceMs }, 120000);
       return;
     }
@@ -306,7 +371,17 @@ export class VectorExecution {
         this.skipped.push(`${where} screenshot ${String(s.screenshot)}: skipped, the agent has no screenshot capability (§S19.4)`);
         return;
       }
-      const r = await this.rpc<{ png: string }>("screenshot", { region: s.region ?? "video" });
+      let r: { png: string };
+      try {
+        r = await this.rpc<{ png: string }>("screenshot", { region: s.region ?? "video" });
+      } catch (e) {
+        // -32005: the agent has a capture path but not for this view (e.g. a browser agent running the scripted
+        // engine has no rendered player view). The capture is skipped, like a missing capability (§S19.4).
+        if (!(e instanceof RpcCallError) || e.code !== -32005) throw e;
+        this.unavailableShots.add(String(s.screenshot));
+        this.skipped.push(`${where} screenshot ${String(s.screenshot)}: skipped, the agent cannot capture this view (${e.message})`);
+        return;
+      }
       const png = Buffer.from(r.png, "base64");
       this.screenshots.set(String(s.screenshot), png);
       const dir = path.join(this.opts.artifactsDir, this.v.id);

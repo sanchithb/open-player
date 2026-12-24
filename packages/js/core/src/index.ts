@@ -24,6 +24,13 @@ export * from "./overlay/layout.js";
 export * from "./overlay/scheduler.js";
 export * from "./errors/error.js";
 export * from "./errors/mapping.js";
+export * from "./util/sha256.js";
+export * from "./util/uuid.js";
+export * from "./config/jws.js";
+export * from "./platform/services.js";
+export * from "./engine/types.js";
+export * from "./engine/emitter.js";
+export * from "./player/index.js";
 
 export const CORE_VERSION = "0.0.0";
 export const SPEC_VERSION = "1.0";

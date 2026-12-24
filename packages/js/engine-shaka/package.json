@@ -1,0 +1,30 @@
+{
+  "name": "@openplayer/engine-shaka",
+  "version": "0.0.0",
+  "description": "OpenPlayer engine adapter for Shaka Player (§S5, WEB-1).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@openplayer/core": "workspace:^",
+    "shaka-player": "^5.3.10"
+  }
+}

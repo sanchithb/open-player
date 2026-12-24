@@ -8,6 +8,7 @@ import { applicability, InfraError, VectorExecution, type HelloResult, type Vect
 import { writeReports, summarise, type RunReport } from "./report.js";
 import { RunnerServer, type AgentConnection } from "./rpc.js";
 import { keyedPaths, loadMatrices, loadSchemas, loadStreams, loadVector, selectMatrix, type LoadedVector } from "./vectors.js";
+import { DEFAULT_MEDIA_ORIGIN, MediaContext, containsLocalUrl, loadCatalogueModule, probeMediaServer, remoteMediaServer, startEmbeddedMediaServer, type MediaServerHandle } from "./media.js";
 
 export const RUNNER_NAME = "@openplayer/conformance-runner";
 export const RUNNER_VERSION = "0.0.0";
@@ -29,8 +30,43 @@ export interface RunOptions {
   junit?: string;
   matrix?: string;
   quiet?: boolean;
+  /**
+   * Base URL of the local media server for local: URLs (§S19.3): its origin, optionally followed by a fault prefix
+   * /fault/<spec> that then applies to every vector. Default http://127.0.0.1:8700.
+   */
+  mediaOrigin?: string;
+  /** Start tools/test-streams/server.mjs in this process at the host and port of mediaOrigin (port 0: a free port). */
+  startMediaServer?: boolean;
+  /** Folder the embedded media server serves at /streams/ (default conformance/streams/generated). */
+  mediaRoot?: string;
   /** Called once the server listens (tests and scripts start the agent here). */
   onListening?: (url: string) => void;
+  /** Called once the media server is known, with the media base URL (before onListening). */
+  onMedia?: (base: string, reachable: boolean) => void;
+  /** Folder for screenshots (default conformance/reports/artifacts); captures go to <dir>/<vector id>/<name>.png. */
+  artifactsDir?: string;
+  /** Aborts the wait for an agent (e.g. the script that starts the agent saw it fail); the run then ends as aborted. */
+  signal?: AbortSignal;
+}
+
+/** Rejects when `signal` aborts first. */
+function abortable<T>(p: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return p;
+  if (signal.aborted) return Promise.reject(new Error(`aborted: ${String(signal.reason ?? "")}`));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(new Error(`aborted: ${String(signal.reason ?? "")}`));
+    signal.addEventListener("abort", onAbort, { once: true });
+    p.then(
+      (v) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(v);
+      },
+      (e: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(e);
+      },
+    );
+  });
 }
 
 export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCode: number }> {
@@ -58,6 +94,40 @@ export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCo
   say(`loaded ${vectors.length} vector(s)${problems.length ? `, ${problems.length} problem(s)` : ""}`);
   for (const p of problems) say(`  problem: ${p}`);
 
+  // Real media (§S19.3): the base URL for local: URLs and, when reachable, the media server's request log.
+  const catalogue = await loadCatalogueModule(opts.repoRoot);
+  if (catalogue.problem) problems.push(catalogue.problem);
+  let mediaBase = (opts.mediaOrigin ?? DEFAULT_MEDIA_ORIGIN).replace(/\/+$/, "");
+  let mediaServer: MediaServerHandle | null = null;
+  let mediaProblem: string | null = null;
+  const usesMedia = vectors.some((v) => containsLocalUrl(v.doc, catalogue.module) || containsLocalUrl(v.source, catalogue.module));
+  if (opts.startMediaServer) {
+    try {
+      const u = new URL(mediaBase);
+      mediaServer = await startEmbeddedMediaServer(opts.repoRoot, u.origin, opts.mediaRoot);
+      mediaBase = mediaServer.origin + u.pathname.replace(/\/+$/, "");
+      say(`media server started at ${mediaServer.origin}`);
+    } catch (e) {
+      mediaProblem = `media server could not be started at ${mediaBase}: ${(e as Error).message}`;
+    }
+  } else if (usesMedia) {
+    let origin = mediaBase;
+    try {
+      origin = new URL(mediaBase).origin;
+    } catch {
+      // reported by the probe
+    }
+    const why = await probeMediaServer(origin);
+    if (why === null) mediaServer = remoteMediaServer(origin);
+    else mediaProblem = `media server ${origin} is not reachable (${why}); start it with task teststreams:serve or pass --start-media-server`;
+  }
+  // A server the user asked for is a problem at once; an unreachable one only when an applicable vector needs it.
+  if (mediaProblem && opts.startMediaServer) problems.push(mediaProblem);
+  let mediaProblemReported = !!opts.startMediaServer;
+  const media = new MediaContext(mediaBase, catalogue.module, mediaServer);
+  if (usesMedia) say(`media: ${mediaBase}${mediaServer ? "" : " (not reachable: applicable vectors with local: URLs end in error)"}`);
+  opts.onMedia?.(mediaBase, mediaServer !== null);
+
   const server = new RunnerServer({ port: opts.port, ...(opts.host ? { host: opts.host } : {}), ...(opts.tlsCert ? { tlsCert: opts.tlsCert } : {}), ...(opts.tlsKey ? { tlsKey: opts.tlsKey } : {}) });
   await server.start();
   say(`waiting for an agent at ${server.url()} …`);
@@ -68,7 +138,7 @@ export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCo
   let matrixFile: string | null = null;
   let conn: AgentConnection | null = null;
   const connect = async (): Promise<void> => {
-    conn = await server.waitForAgent(opts.agentTimeoutMs);
+    conn = await abortable(server.waitForAgent(opts.agentTimeoutMs), opts.signal);
     hello = await conn.request<HelloResult>("agent.hello", { runner: { name: RUNNER_NAME, version: RUNNER_VERSION, specVersion: SPEC_VERSION } }, opts.rpcTimeoutMs);
   };
   try {
@@ -93,13 +163,23 @@ export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCo
         say(`  ${app.verdict === "failed" ? "FAILED " : "n/a    "} ${v.id}: ${app.reason}`);
         continue;
       }
+      if (!mediaServer && (containsLocalUrl(v.doc, catalogue.module) || containsLocalUrl(v.source, catalogue.module))) {
+        const reason = mediaProblem ?? `media server ${mediaBase} is not reachable`;
+        if (!mediaProblemReported) {
+          problems.push(reason);
+          mediaProblemReported = true;
+        }
+        results.push({ ...base, verdict: "error", reason: "media server unavailable", durationMs: 0, attempts: 0, failures: [{ where: "harness", message: reason }], skipped: [] });
+        say(`  ERROR   ${v.id}: ${reason}`);
+        continue;
+      }
       let attempts = 0;
       let res: VectorResult | null = null;
       while (attempts <= opts.retries) {
         attempts++;
         try {
           if (!conn || (conn as AgentConnection).closed) await connect();
-          const ex = new VectorExecution(v, conn!, h, { conformanceDir, keyed, artifactsDir: path.join(opts.repoRoot, "conformance", "reports", "artifacts"), rpcTimeoutMs: opts.rpcTimeoutMs });
+          const ex = new VectorExecution(v, conn!, h, { conformanceDir, keyed, artifactsDir: opts.artifactsDir ?? path.join(opts.repoRoot, "conformance", "reports", "artifacts"), rpcTimeoutMs: opts.rpcTimeoutMs, media });
           const out = await ex.run();
           res = { ...base, verdict: out.failures.length ? "failed" : "passed", durationMs: Date.now() - t0, attempts, failures: out.failures, skipped: out.skipped };
           break;
@@ -123,11 +203,13 @@ export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCo
   } finally {
     (conn as AgentConnection | null)?.close();
     await server.stop();
+    if (mediaServer?.embedded) await mediaServer.close().catch(() => undefined);
   }
   const report: RunReport = {
     runner: { name: RUNNER_NAME, version: RUNNER_VERSION, specVersion: SPEC_VERSION },
     agent: hello,
     matrix: matrixFile,
+    ...(usesMedia || opts.startMediaServer ? { media: { base: mediaBase, reachable: mediaServer !== null } } : {}),
     startedAt: new Date(started).toISOString(),
     durationMs: Date.now() - started,
     summary: summarise(results),

@@ -1,7 +1,7 @@
 /**
  * Evaluation of ConformanceExpectations against the captures of one vector run (§S19.1).
  */
-import { describe, isApprox, isOperatorObject, match } from "./matcher.js";
+import { describe, isApprox, isOperatorObject, match, withReferences } from "./matcher.js";
 
 export interface CapturedEvent {
   type: string;
@@ -106,7 +106,8 @@ function sameMultiset(a: number[], b: number[]): boolean {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
-function getPointer(doc: unknown, pointer: string): { found: boolean; value: unknown } {
+/** RFC 6901 JSON Pointer lookup. */
+export function getPointer(doc: unknown, pointer: string): { found: boolean; value: unknown } {
   let cur: unknown = doc;
   for (const raw of pointer.split("/").slice(1)) {
     const t = raw.replace(/~1/g, "/").replace(/~0/g, "~");
@@ -179,6 +180,11 @@ function evaluateRects(spec: Record<string, unknown>, rects: Array<Record<string
 
 /** Evaluates every member of `expect`; `where` prefixes failure locations (expect or step N (assert)). */
 export function evaluate(expect: Record<string, unknown>, c: Captures, where = "expect"): Failure[] {
+  // $sameAs pointers address the saved results, like expect.results pointers do.
+  return withReferences(c.results, () => evaluateAll(expect, c, where));
+}
+
+function evaluateAll(expect: Record<string, unknown>, c: Captures, where: string): Failure[] {
   const out: Failure[] = [];
   if (expect.events !== undefined) {
     const list = Array.isArray(expect.events) ? expect.events : [expect.events];

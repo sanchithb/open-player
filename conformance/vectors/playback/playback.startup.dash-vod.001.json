@@ -1,0 +1,219 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.startup.dash-vod.001",
+  "title": "DASH VOD with a real engine: load() reaches ready with loaded {isLive false, durationSec 30}; play() gives firstframe and playing",
+  "spec": [
+    "S3",
+    "S2.2",
+    "S5",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "assert": {
+        "state": {
+          "state": "ready",
+          "isStarting": false,
+          "generation": 1
+        }
+      }
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "screenshot": "playing",
+      "region": "video",
+      "comment": "evidence only (no golden is compared): saved to the run's artifacts folder; skipped by agents without a capture path"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "statechange",
+            "match": {
+              "from": "idle",
+              "to": "loading"
+            }
+          },
+          {
+            "type": "loadstart",
+            "match": {
+              "source": {
+                "url": {
+                  "$regex": "/streams/dash-clear-vod/manifest\\.mpd$"
+                }
+              }
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "loading",
+              "to": "ready"
+            }
+          },
+          {
+            "type": "loaded",
+            "match": {
+              "isLive": false,
+              "durationSec": {
+                "approx": 30,
+                "tol": 0.1
+              }
+            }
+          },
+          {
+            "type": "play",
+            "match": {
+              "intent": "api"
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "ready",
+              "to": "buffering"
+            }
+          },
+          {
+            "type": "buffering",
+            "match": {
+              "cause": "startup"
+            }
+          },
+          {
+            "type": "firstframe",
+            "match": {
+              "startupMs": {
+                "$gte": 0
+              }
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "buffering",
+              "to": "playing"
+            }
+          },
+          "playing"
+        ]
+      },
+      {
+        "mode": "exact",
+        "items": [
+          "loadstart",
+          "loaded",
+          "firstframe"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          },
+          {
+            "type": "buffering",
+            "match": {
+              "cause": "rebuffer"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/load1/status",
+        "match": "fulfilled"
+      },
+      {
+        "pointer": "/play1/status",
+        "match": "fulfilled"
+      }
+    ],
+    "state": {
+      "state": "playing",
+      "isStarting": false,
+      "generation": 1,
+      "position": {
+        "$gte": 1
+      }
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "local:/streams/dash-clear-vod/manifest.mpd",
+        "count": 1
+      },
+      {
+        "method": "GET",
+        "urlPattern": "/streams/dash-clear-vod/init-[0-9]+\\.mp4$"
+      },
+      {
+        "method": "GET",
+        "urlPattern": "/streams/dash-clear-vod/seg-[0-9]+-00001\\.m4s$"
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD, mediaPresentationDuration PT30.0S, 3 video renditions, en/hi audio, WebVTT sidecars.",
+    "§S3 rule 9: load() resolves when the state reaches ready (manifest parsed, tracks published); playback starts only with play() because playback.autoplay is false (default). play() in ready registers the play intent (intent api), ready → buffering (cause startup, isStarting true), the first frame ends startup, buffering → playing.",
+    "§S2.2 loaded {durationSec, isLive}: 30 s VOD; the tolerance 0.1 s covers MPD/segment rounding (the MPD says exactly 30.0 s).",
+    "Event order (conformance/README.md): firstframe (what ended) precedes statechange buffering → playing, playing (what began) follows.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture).",
+    "requests: the media server's log (runner capture). The MPD is fetched once (no retries, no reload); an initialisation segment and the first media segment of a rendition are fetched.",
+    "The screenshot step only saves the rendered video region for review (§S19.4); expect.screenshots is absent, so nothing is compared."
+  ]
+}

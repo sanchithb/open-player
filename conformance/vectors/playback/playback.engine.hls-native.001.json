@@ -1,0 +1,132 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.engine.hls-native.001",
+  "title": "Source.engine native plays HLS through the media element where the browser supports HLS natively",
+  "spec": [
+    "S5",
+    "S2.1"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": [
+    "web"
+  ],
+  "requires": [
+    "realMedia",
+    "engineFormat:native.hls",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "steps": [
+    {
+      "call": "load",
+      "args": [
+        {
+          "url": "local:/streams/hls-clear-vod/master.m3u8",
+          "type": "hls",
+          "contentId": "hls-clear-vod",
+          "engine": "native"
+        }
+      ],
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "getStats",
+      "saveAs": "st"
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/st/value/engine",
+        "match": "native"
+      },
+      {
+        "pointer": "/st/value/format",
+        "match": "hls"
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "loaded",
+            "match": {
+              "isLive": false,
+              "durationSec": {
+                "approx": 30,
+                "tol": 0.1
+              }
+            }
+          },
+          "firstframe",
+          {
+            "type": "statechange",
+            "match": {
+              "from": "buffering",
+              "to": "playing"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/streams/hls-clear-vod/master\\.m3u8$"
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Source.engine names the only engine for this load (§S2.1). The native engine plays HLS through HTMLMediaElement src= where canPlayType('application/vnd.apple.mpegurl') is non-empty (Safari, recent Chromium); elsewhere the capability engineFormat:native.hls is absent and the vector is not-applicable.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

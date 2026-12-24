@@ -66,10 +66,10 @@ type ResponseFilter = (r: NetResponse) => NetResponse | Promise<NetResponse>;
 |---|---|
 | `manifestloaded` | `url, format, isLive, durationSec, variants[], audio[], text[], protection[], timing{requestMs,parseMs}` |
 | `tracks` | `video[], audio[], text[]` |
-| `variantchange` | `from, to, reason: abr \| manual \| constraint \| drm \| startup` |
+| `variantchange` | `from, to, reason: abr \| manual \| constraint \| drm \| startup`; `constraint` for the first switch after a change of ABR caps (configuration or `setAbrConstraints`) excluded the playing variant — a switch that relaxed caps merely allow stays `abr` |
 | `firstframe` | `monoTs` |
 | `playing` · `paused` · `waiting` · `seeking{to}` · `seeked{position}` · `timeupdate{position}` · `ratechange` · `volumechange` · `ended` | — |
-| `request` | `type: manifest\|init\|segment\|license\|certificate\|key\|thumbnail\|other, url, status, startTs, ttfbMs, durationMs, bytes, fromCache, cdnHost, cmsd?` |
+| `request` | `requestType: manifest\|init\|segment\|license\|certificate\|key\|thumbnail\|other, url, status, startTs, ttfbMs, durationMs, bytes, fromCache, cdnHost, cmsd?` |
 | `metadata` | `source: emsg\|eventstream\|daterange\|id3\|scte35\|tsprivate\|interstitial, scheme, value, id, startTime, endTime?, utc?, payload` |
 | `cues` | `trackId, cues[]` |
 | `drm` | `kind: challenge\|keystatus\|expiration\|error, …` |
@@ -78,6 +78,8 @@ type ResponseFilter = (r: NetResponse) => NetResponse | Promise<NetResponse>;
 | `error` | `code (§S13), platformCode, message, fatal` |
 
 Every engine MUST convert the in-band events it can see into `metadata` with `startTime` on the presentation timeline and, when derivable, `utc` (from `EXT-X-PROGRAM-DATE-TIME` or DASH `availabilityStartTime` + period start + presentation time).
+
+Contract details (normative): every engine event carries the `generation` of the `load()` that produced it ([§S3](S03-playback-state-machine.md) rule 14). `load()` emits `manifestloaded` and `tracks`, then resolves; it rejects with an engine error. An engine error with code `2002` makes the player try the next engine. Engines state their preference for a source with `EngineFactory.canPlay(info)`: 0 means it cannot play it, and by convention 100 means native-preferred, 50 MSE and 10 last resort; `playback.engine: "auto"` orders engines by this score, registration order breaking ties, and unknown engine IDs are logged and skipped. Optional adapter methods: `recover(step, attempt)` (without it the player emulates the [§S3](S03-playback-state-machine.md) rule-3 ladder with seeks) and `addTextTrack`. Engines receive `EngineServices {platform, clock, log, mapError(input, table?), config}`. Engines with request filters get `streaming.requestHeaders`, `Source.headers` and `streaming.urlTokens.query` expanded on every manifest, init and segment request; other engines get headers expanded once at load, and an engine that cannot apply headers (the native element) logs that it ignores them. The TypeScript contract is `packages/js/core/src/engine/types.ts`.
 
 ## S5.1 Adaptive bitrate (ABR)
 

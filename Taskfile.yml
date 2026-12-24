@@ -11,6 +11,8 @@ includes:
   tokens: ./tools/design-tokens/Taskfile.yml
   opcli: ./tools/op-cli/Taskfile.yml
   conformance: ./conformance/Taskfile.yml
+  teststreams: ./tools/test-streams/Taskfile.yml
+  android: ./packages/android/Taskfile.yml
 
 tasks:
   default:
@@ -49,6 +51,9 @@ tasks:
       - task: opcli:test
       - task: conformance:test
       - task: conformance:e2e
+      - pnpm test
+      - task: android:test
+      - task: android:e2e:jvm
 
   lint:
     desc: Lint workflows, op-cli and plan.md references

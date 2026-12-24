@@ -7,9 +7,12 @@
  *                      [--tls-cert <pem> --tls-key <pem>] [--agent-timeout <ms>] [--rpc-timeout <ms>]
  *                      [--retries 1] [--only <id>[,<id>…]] [--report out.json] [--junit out.xml]
  *                      [--matrix <file>] [--repo <dir>] [--quiet]
+ *                      [--media-origin http://127.0.0.1:8700] [--start-media-server] [--media-root <dir>]
  *
- * --vectors defaults to every .json file under <repo>/conformance/vectors/. Unknown options are reported on stderr and
- * ignored. Exit code: 0 when every applicable vector passed; 1 when a vector failed or ended in error; 2 for
+ * --vectors defaults to every .json file under <repo>/conformance/vectors/. --media-origin is the base URL of the local
+ * media server for local: URLs (§S19.3; it may end with a fault prefix /fault/<spec>); --start-media-server runs
+ * tools/test-streams/server.mjs inside the runner at that host and port (port 0: any free port), serving --media-root
+ * (default conformance/streams/generated). Unknown options are reported on stderr and ignored. Exit code: 0 when every applicable vector passed; 1 when a vector failed or ended in error; 2 for
  * usage or startup problems.
  */
 import { fileURLToPath } from "node:url";
@@ -21,14 +24,15 @@ const all = (name: string): string[] => argv.flatMap((a, i) => (a === name && ar
 const one = (name: string): string | undefined => all(name).at(-1);
 const flag = (name: string): boolean => argv.includes(name);
 
-const KNOWN_VALUE = ["--vectors", "--port", "--host", "--tls-cert", "--tls-key", "--agent-timeout", "--rpc-timeout", "--retries", "--only", "--report", "--junit", "--matrix", "--repo"];
-const KNOWN_FLAG = ["--quiet", "--help"];
+const KNOWN_VALUE = ["--vectors", "--port", "--host", "--tls-cert", "--tls-key", "--agent-timeout", "--rpc-timeout", "--retries", "--only", "--report", "--junit", "--matrix", "--repo", "--media-origin", "--media-root"];
+const KNOWN_FLAG = ["--quiet", "--help", "--start-media-server"];
 
 function usage(code: number): never {
   process.stdout.write(
     "usage: op-conformance run [--vectors <glob>] [--port 7700] [--host 0.0.0.0] [--tls-cert f --tls-key f]\n" +
       "                          [--agent-timeout 60000] [--rpc-timeout 30000] [--retries 1] [--only id,id]\n" +
-      "                          [--report out.json] [--junit out.xml] [--matrix file] [--repo dir] [--quiet]\n",
+      "                          [--report out.json] [--junit out.xml] [--matrix file] [--repo dir] [--quiet]\n" +
+      "                          [--media-origin http://127.0.0.1:8700] [--start-media-server] [--media-root dir]\n",
   );
   process.exit(code);
 }
@@ -77,6 +81,20 @@ async function main(): Promise<void> {
   if (junit) opts.junit = junit;
   const matrix = one("--matrix");
   if (matrix) opts.matrix = matrix;
+  const mediaOrigin = one("--media-origin");
+  if (mediaOrigin) {
+    try {
+      const u = new URL(mediaOrigin);
+      if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error("not http(s)");
+    } catch {
+      process.stderr.write(`op-conformance: --media-origin must be an http(s) URL, got ${mediaOrigin}\n`);
+      usage(2);
+    }
+    opts.mediaOrigin = mediaOrigin;
+  }
+  if (flag("--start-media-server")) opts.startMediaServer = true;
+  const mediaRoot = one("--media-root");
+  if (mediaRoot) opts.mediaRoot = path.resolve(mediaRoot);
   const { exitCode } = await run(opts);
   process.exit(exitCode);
 }

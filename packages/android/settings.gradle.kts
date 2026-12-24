@@ -1,5 +1,7 @@
 // OpenPlayer Android/JVM build (plan.md §9: Gradle Kotlin DSL multi-module).
-// Modules: :schema (types generated from schemas/, G0.7). Android modules are added by the ANDROID track.
+// Modules: :schema (types generated from schemas/, G0.7); :core (Kotlin port of the platform-neutral reference
+// core, G1.2); :conformance-agent-jvm (JVM conformance agent over the harness protocol, G1.2). Android modules
+// (Media3 engine, app agent) are added by the ANDROID track.
 
 pluginManagement {
     repositories {
@@ -32,3 +34,5 @@ dependencyResolutionManagement {
 rootProject.name = "openplayer-android"
 
 include(":schema")
+include(":core")
+include(":conformance-agent-jvm")

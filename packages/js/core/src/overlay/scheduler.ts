@@ -9,7 +9,7 @@
  *    schedule, round((2·rand() − 1)·jitterMs), drawn even when jitterMs is 0 and skipped only when no next
  *    instance exists (repeat.count reached). round(v) = floor(v + 0.5).
  *  - Instances due at the same instant start in layer order (fingerprint › emergency › forced › osd ›
- *    ticker › rating › sprite), then by overlay id in code-point order, then by schedule creation order.
+ *    ticker › rating › sprite), then by overlay id in §S1 string order (UTF-16 code units), then by schedule creation order.
  *  - repeat.count is the total number of instances (instance numbers 1…count).
  *  - The local schedule has overlay id "schedule.fingerprint", source "schedule", template
  *    overlays.fingerprint.template, the style of overlays.defaults, layout {anchor: video, mode:

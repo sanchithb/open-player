@@ -1,0 +1,132 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.seek.start-position-in-ready.001",
+  "title": "seek() in ready records the start position: no seeking/seeked, playback starts at 20 s (§S3 rule 13) with a real engine",
+  "spec": [
+    "S3",
+    "S2.1"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "seek",
+      "args": [
+        20
+      ],
+      "saveAs": "seek1",
+      "comment": "in ready: records 20 s as the start position and resolves immediately"
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 20.5
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "statechange",
+            "match": {
+              "from": "loading",
+              "to": "ready"
+            }
+          },
+          {
+            "type": "play",
+            "match": {
+              "intent": "api"
+            }
+          },
+          "firstframe",
+          {
+            "type": "statechange",
+            "match": {
+              "from": "buffering",
+              "to": "playing"
+            }
+          }
+        ],
+        "absent": [
+          "seeking",
+          "seeked",
+          {
+            "type": "timeupdate",
+            "match": {
+              "position": {
+                "$gt": 1,
+                "$lt": 19.5
+              }
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/seek1/status",
+        "match": "fulfilled"
+      }
+    ],
+    "state": {
+      "state": "playing",
+      "position": {
+        "$gte": 20.5,
+        "$lt": 30
+      }
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "§S3 rule 13: in loading and ready, seek(t) records t as the start position (overriding Source.startPosition), resolves immediately and emits no seeking/seeked. Playback therefore starts at 20 s: no timeupdate between 1 s and 19.5 s is reported (an engine may report 0 before the start position is applied), and 20.5 s is reached about 0.5 s after the first frame.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

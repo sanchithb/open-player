@@ -1,0 +1,128 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.view.resize-real-media.001",
+  "title": "view.resize while a real stream plays: the player reports resize {width, height} with the new view size and keeps playing",
+  "spec": [
+    "S2.2",
+    "S19.2"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:progressive",
+    "viewResize",
+    "stateCapture"
+  ],
+  "harness": {
+    "view": {
+      "width": 640,
+      "height": 360
+    }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:progressive-mp4",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "resize": {
+        "width": 480,
+        "height": 270
+      }
+    },
+    {
+      "waitFor": {
+        "event": "resize",
+        "match": {
+          "width": 480,
+          "height": 270
+        }
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 2
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          "firstframe",
+          {
+            "type": "resize",
+            "match": {
+              "width": 480,
+              "height": 270
+            }
+          }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "The vector sets harness.view 640×360 (the player view) and resizes it to 480×270 with view.resize (§S19.2): the platform view changes size, and the player reports the display event resize {width, height} in view pixels (§S2.2). Playback is not interrupted.",
+    "Progressive MP4 (stream progressive-mp4) so that every browser with a media element can run it.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

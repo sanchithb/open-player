@@ -1,0 +1,29 @@
+{
+  "name": "@openplayer/engine-native",
+  "version": "0.0.0",
+  "description": "OpenPlayer engine adapter for the native HTML media element (Safari HLS, progressive MP4/WebM/MP3) (§S5, WEB-1).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@openplayer/core": "workspace:^"
+  }
+}

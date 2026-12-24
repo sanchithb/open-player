@@ -1,0 +1,116 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.network.manifest-timeout-1003.001",
+  "title": "Manifest slower than streaming.retry.timeoutMs.manifest: two attempts time out, load() rejects with fatal 1003 REQUEST_TIMEOUT",
+  "spec": [
+    "S13.3",
+    "S4.7",
+    "S3",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "streaming": {
+      "retry": {
+        "manifest": {
+          "maxAttempts": 2,
+          "baseDelayMs": 100,
+          "maxDelayMs": 100
+        },
+        "timeoutMs": {
+          "manifest": 1000
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "local:/fault/delay=4000/streams/dash-clear-vod/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clear-vod"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "expectError": 1003,
+      "timeoutMs": 30000
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/load1/error",
+        "match": {
+          "code": 1003,
+          "name": "REQUEST_TIMEOUT",
+          "category": "network",
+          "severity": "fatal"
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "statechange",
+            "match": {
+              "from": "loading",
+              "to": "error"
+            }
+          },
+          {
+            "type": "error",
+            "match": {
+              "code": 1003,
+              "severity": "fatal"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "exact",
+        "items": [],
+        "types": [
+          "loaded"
+        ]
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "local:/fault/delay=4000/streams/dash-clear-vod/manifest.mpd",
+        "count": 2
+      }
+    ],
+    "errors": [
+      1003
+    ]
+  },
+  "notes": [
+    "Fault prefix delay=4000: the server answers the MPD after 4 s. streaming.retry.timeoutMs.manifest 1000 bounds one attempt; streaming.retry.manifest.maxAttempts 2 (attempts including the first) with baseDelayMs 100 gives two requests, both aborted after 1 s.",
+    "§S13.3 1003 REQUEST_TIMEOUT: timeout after retries, severity as 1002 (fatal for manifests). playback.autoRetry.maxAttempts 0 disables the §S13.4 automatic reload, which would otherwise reload the source after 2 s for 1003.",
+    "The vector ends after about 2.2 s of real time.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

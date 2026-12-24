@@ -1,0 +1,106 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.engine.unplayable-2002.001",
+  "title": "playback.engine native for DASH: no engine of the choice can play the source, load() rejects with fatal 2002 FORMAT_UNSUPPORTED",
+  "spec": [
+    "S5",
+    "S13.3",
+    "S3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": [
+    "web"
+  ],
+  "requires": [
+    "realMedia",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "engine": {
+        "web": "native"
+      }
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "expectError": 2002,
+      "timeoutMs": 20000
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/load1/error",
+        "match": {
+          "code": 2002,
+          "name": "FORMAT_UNSUPPORTED",
+          "severity": "fatal"
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "statechange",
+            "match": {
+              "from": "idle",
+              "to": "loading"
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "loading",
+              "to": "error"
+            }
+          },
+          {
+            "type": "error",
+            "match": {
+              "code": 2002,
+              "severity": "fatal"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "exact",
+        "items": [],
+        "types": [
+          "loaded",
+          "firstframe"
+        ]
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "requests": [
+      {
+        "urlPattern": "/streams/dash-clear-vod/",
+        "absent": true
+      }
+    ],
+    "errors": [
+      2002
+    ]
+  },
+  "notes": [
+    "§S13.3 2002 FORMAT_UNSUPPORTED (fatal): no engine on this platform handles the format; the recovery is the next engine in playback.engine, and here the choice names the native engine only, which cannot play DASH.",
+    "§S3: a fatal error during loading moves to error and load() rejects with it (rule 9); the error event follows the statechange (what began). Nothing is fetched from the stream.",
+    "Web platform only: engine IDs are platform-specific.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

@@ -61,14 +61,22 @@
             "networkHooks",
             "requestTimings",
             "inbandEvents",
-            "keySystem:clearkey"
+            "keySystem:clearkey",
+            "realMedia",
+            "format:progressive",
+            "engineFormat:native.progressive"
           ],
           "optional": [
             "netProfile",
             "keySystem:widevine",
             "keySystem:playready",
             "keySystem:fairplay",
-            "overlayScope:system"
+            "overlayScope:system",
+            "format:dash",
+            "format:hls",
+            "engineFormat:shaka.dash",
+            "engineFormat:shaka.hls",
+            "engineFormat:native.hls"
           ]
         },
         "in-it-rules-2021": {
@@ -87,17 +95,25 @@
             "stateCapture",
             "analyticsCapture",
             "overlayRects",
-            "screenshot"
+            "screenshot",
+            "realMedia",
+            "format:progressive",
+            "engineFormat:native.progressive"
           ],
           "optional": [
             "networkHooks",
             "inbandEvents",
             "keySystem:fairplay",
-            "keySystem:widevine"
+            "keySystem:widevine",
+            "format:dash",
+            "format:hls",
+            "engineFormat:shaka.dash",
+            "engineFormat:shaka.hls",
+            "engineFormat:native.hls"
           ]
         }
       }
     }
   },
-  "notes": "DRAFT for the WEB track (G1.1, @openplayer/web). Browsers run the shared engines through Playwright; the platform error mappings of other ecosystems are optional, the web sources are required. Engine and key-system rows are provisional until WEB P1–P2 publish their capability tables."
+  "notes": "DRAFT for the WEB track (G1.1, @openplayer/web). Browsers run the shared engines through Playwright (conformance/agents/web, conformance/scripts/e2e-web.mjs); the platform error mappings of other ecosystems are optional, the web sources are required. Real media (G1): realMedia, format:progressive and engineFormat:native.progressive are required (every target browser decodes H.264/AAC MP4 in a media element). format:dash, format:hls, engineFormat:shaka.dash and engineFormat:shaka.hls are optional because Playwright's WebKit on Windows has no MediaSource (no Shaka) and no native HLS: the DASH and HLS vectors are not-applicable there and run in Chromium, Firefox and WebKit on Linux and macOS; e2e-web.mjs still requires them from Chromium and Firefox. engineFormat:native.hls is optional: only browsers with HLS in the media element have it (Safari; recent Chromium — 161 in the G1 runs), Firefox does not. Engine and key-system rows are provisional until WEB P1–P2 publish their capability tables; ackCapture (WEB-3), inputKeys (WEB-5) and keySystem:clearkey (WEB-2) stay required for the phases that deliver them."
 }

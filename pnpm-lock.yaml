@@ -44,9 +44,6 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
-      ajv-formats:
-        specifier: ^3.0.1
-        version: 3.0.1(ajv@8.20.0)
       ws:
         specifier: ^8.23.4
         version: 8.23.4
@@ -54,6 +51,34 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
+
+  conformance/agents/web:
+    dependencies:
+      '@openplayer/core':
+        specifier: workspace:^
+        version: link:../../../packages/js/core
+      '@openplayer/engine-native':
+        specifier: workspace:^
+        version: link:../../../packages/js/engine-native
+      '@openplayer/engine-shaka':
+        specifier: workspace:^
+        version: link:../../../packages/js/engine-shaka
+      '@openplayer/web':
+        specifier: workspace:^
+        version: link:../../../packages/js/web
+      ws:
+        specifier: ^8.23.4
+        version: 8.23.4
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.66.1
+        version: 1.66.1
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
 
   conformance/runner:
     dependencies:
@@ -116,7 +141,28 @@ importers:
 
   packages/js/core: {}
 
+  packages/js/engine-native:
+    dependencies:
+      '@openplayer/core':
+        specifier: workspace:^
+        version: link:../core
+
+  packages/js/engine-shaka:
+    dependencies:
+      '@openplayer/core':
+        specifier: workspace:^
+        version: link:../core
+      shaka-player:
+        specifier: ^5.3.10
+        version: 5.3.10
+
   packages/js/schemas: {}
+
+  packages/js/web:
+    dependencies:
+      '@openplayer/core':
+        specifier: workspace:^
+        version: link:../core
 
   tools/design-tokens:
     dependencies:
@@ -146,6 +192,8 @@ importers:
         version: 0.2.17
 
   tools/spec-tools: {}
+
+  tools/test-streams: {}
 
 packages:
 
@@ -2079,6 +2127,11 @@ packages:
   '@peculiar/x509@1.14.3':
     resolution: {integrity: sha512-C2Xj8FZ0uHWeCXXqX5B4/gVFQmtSkiuOolzAgutjTfseNOHT3pUjljDZsTSxXFGgio54bCzVFqmEOUrIVk8RDA==}
     engines: {node: '>=20.0.0'}
+
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   '@pnpm/config.env-replace@1.1.0':
     resolution: {integrity: sha512-htyl8TWnKL7K/ESFa1oW2UB5lVDxuF5DpM7tBi6Hu2LNL3mWkIzNLG6N4zoCUP1lCKNxWy/3iu8mS8MvToGd6w==}
@@ -5087,6 +5140,16 @@ packages:
     resolution: {integrity: sha512-V9kOzaItwDgqlryhXysQsAXUEKi5O7kqWUaP3dXI7MLvkPqWWMb4wVb1QAtmEDCKI+XIAINsZoNKMFF7sZb1eg==}
     engines: {node: '>=16.0.0'}
 
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   pluralize@8.0.0:
     resolution: {integrity: sha512-Nc3IT5yHzflTfbjgqWcCPpo7DaKy4FnpB0l/zCAW0Tc7jxAiuqSxHasntB3D7887LSrA93kDJ9IXovxJYxyLCA==}
     engines: {node: '>=4'}
@@ -5902,6 +5965,9 @@ packages:
 
   setprototypeof@1.2.0:
     resolution: {integrity: sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw==}
+
+  shaka-player@5.3.10:
+    resolution: {integrity: sha512-oNXWKUgX8kLJXKwR/0fCQaFG0f7PEfMkyaDAZDW4cKVgdzKjMHZml9t/jHoYnHC1Wwwf3U67OomIjwLuh6Hhew==}
 
   shallow-clone@3.0.1:
     resolution: {integrity: sha512-/6KqX+GVUdqPuPPd2LxDDxzX6CAbjJehAAOKlNpqqUpAqPM6HeL8f+o3a+JsyGjn2lv0WY8UsTgUJjU9Ok55NA==}
@@ -9700,6 +9766,10 @@ snapshots:
       tslib: 2.9.1
       tsyringe: 4.10.0
 
+  '@playwright/test@1.66.1':
+    dependencies:
+      playwright: 1.66.1
+
   '@pnpm/config.env-replace@1.1.0': {}
 
   '@pnpm/network.ca-file@1.0.2':
@@ -13134,6 +13204,12 @@ snapshots:
       pvutils: 1.2.0
       tslib: 2.9.1
 
+  playwright-core@1.66.1: {}
+
+  playwright@1.66.1:
+    dependencies:
+      playwright-core: 1.66.1
+
   pluralize@8.0.0: {}
 
   possible-typed-array-names@1.1.0: {}
@@ -14149,6 +14225,8 @@ snapshots:
       has-property-descriptors: 1.0.2
 
   setprototypeof@1.2.0: {}
+
+  shaka-player@5.3.10: {}
 
   shallow-clone@3.0.1:
     dependencies:

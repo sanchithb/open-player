@@ -30,13 +30,15 @@ tasks:
       - pnpm --filter @openplayer/schemas typecheck
       - pnpm --filter @openplayer/schemas test
 
+  # On Windows gradlew.bat is written .\\gradlew.bat: go-task's shell does not search the current directory,
+  # cmd.exe reads a leading ./ as a switch, and the shell turns the doubled backslash into one.
   test:kotlin:
     desc: Kotlin round trip (Gradle, JDK 17)
     dir: "{{.TASKFILE_DIR}}/../packages/android"
     cmds:
       - cmd: sh ./gradlew :schema:test
         platforms: [linux, darwin]
-      - cmd: gradlew.bat :schema:test
+      - cmd: .\\gradlew.bat :schema:test
         platforms: [windows]
 
   test:cpp:

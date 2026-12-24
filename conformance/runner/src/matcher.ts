@@ -5,7 +5,9 @@
  *  2. An object with exactly the members approx and tol (approx alone: tol 0) matches a number n with
  *     |n − approx| ≤ tol.
  *  3. An object whose members all start with $ is an operator object: $regex, $absent, $type, $gt, $gte,
- *     $lt, $lte, $len, $oneOf, $not, $contains, $exact; every operator must hold.
+ *     $lt, $lte, $len, $oneOf, $not, $contains, $exact, $sameAs; every operator must hold. $sameAs takes a JSON
+ *     Pointer into the vector's saved results (the document expect.results pointers address) and holds when the
+ *     actual value deeply equals the value there; evaluate() supplies that document through withReferences().
  *  4. Any other object: subset semantics (every listed member must match, others are ignored).
  *  5. An array: same length, element by element.
  *  6. Strings, booleans, null: equality; numbers: numeric equality.
@@ -22,7 +24,34 @@ export interface Mismatch {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const esc = (k: string): string => k.replace(/~/g, "~0").replace(/\//g, "~1");
 
-const OPERATORS = new Set(["$regex", "$absent", "$type", "$gt", "$gte", "$lt", "$lte", "$len", "$oneOf", "$not", "$contains", "$exact"]);
+const OPERATORS = new Set(["$regex", "$absent", "$type", "$gt", "$gte", "$lt", "$lte", "$len", "$oneOf", "$not", "$contains", "$exact", "$sameAs"]);
+
+/** The saved results that $sameAs pointers address, for the duration of one withReferences() call. */
+let references: unknown = undefined;
+
+/** Runs fn with `doc` as the document that $sameAs pointers resolve against. */
+export function withReferences<T>(doc: unknown, fn: () => T): T {
+  const previous = references;
+  references = doc;
+  try {
+    return fn();
+  } finally {
+    references = previous;
+  }
+}
+
+function resolve(doc: unknown, pointer: string): { found: boolean; value: unknown } {
+  if (pointer === "") return { found: doc !== undefined, value: doc };
+  if (!pointer.startsWith("/")) return { found: false, value: undefined };
+  let cur: unknown = doc;
+  for (const raw of pointer.slice(1).split("/")) {
+    const k = raw.replace(/~1/g, "/").replace(/~0/g, "~");
+    if (Array.isArray(cur) && /^(0|[1-9][0-9]*)$/.test(k) && Number(k) < cur.length) cur = cur[Number(k)];
+    else if (isObj(cur) && Object.prototype.hasOwnProperty.call(cur, k) && cur[k] !== undefined) cur = cur[k];
+    else return { found: false, value: undefined };
+  }
+  return { found: true, value: cur };
+}
 
 export function isApprox(e: unknown): e is { approx: number; tol?: number } {
   if (!isObj(e)) return false;
@@ -134,6 +163,12 @@ function operator(op: string, arg: unknown, actual: unknown, path: string, prese
     case "$contains": {
       if (!Array.isArray(actual)) return fail("not an array");
       return actual.some((x, i) => match(arg, x, `${path}/${i}`).length === 0) ? [] : fail("no element matches");
+    }
+    case "$sameAs": {
+      if (typeof arg !== "string") return fail("$sameAs needs a JSON Pointer string");
+      const ref = resolve(references, arg);
+      if (!ref.found) return fail(`${arg} is not among the saved results`);
+      return present && deepEqual(ref.value, actual) ? [] : fail(`differs from ${arg} (${JSON.stringify(ref.value)})`);
     }
   }
   return fail(`unknown operator ${op}`);

@@ -68,7 +68,7 @@ describe("locks (§S4.2)", () => {
       locks,
     );
     expect(layer).toEqual({ overlays: { fingerprint: { minChars: 10 } }, compliance: { other: 1 } });
-    expect(violations.map((v) => v.pointer)).toEqual(["/overlays/fingerprint/enabled", "/compliance/strict", "/security/lockedKeys"]);
+    expect(violations.map((v) => v.pointer)).toEqual(["/compliance/strict", "/overlays/fingerprint/enabled", "/security/lockedKeys"]); // §S1 JCS order
     const r2 = stripLocked({ overlays: null }, ["/overlays/fingerprint/enabled"]);
     expect(r2.layer).toEqual({});
     expect(r2.violations).toEqual([{ pointer: "/overlays", lock: "/overlays/fingerprint/enabled" }]);
@@ -95,7 +95,7 @@ describe("overrides (§S4.4)", () => {
     expect((await evaluateOverride({ id: "roll", when: { percent: b + 1 } }, device, ctx)).matched).toBe(true);
     expect((await evaluateOverride({ id: "roll", when: { percent: b } }, device, ctx)).matched).toBe(false);
   });
-  it("experiments: cumulative weights in code-point order of the variant names, not member order", async () => {
+  it("experiments: cumulative weights in JCS order (UTF-16 code units) of the variant names, not member order", async () => {
     const b = await bucketOf(sha256, "dev-1:exp");
     const a = await assignExperiments({ exp: { unit: "device", variants: { treatment: 50, control: 50 } } }, { deviceId: "dev-1" }, sha256);
     expect(a.exp).toBe(b < 50 ? "control" : "treatment"); // sorted: control, treatment
@@ -141,7 +141,7 @@ describe("ConfigManager", () => {
       configOverrides: { overlays: { fingerprint: { enabled: false } }, compliance: { strict: false } },
     });
     expect(r.ok).toBe(true);
-    expect(r.issues.map((i) => [i.code, i.pointer])).toEqual([[7006, "/overlays/fingerprint/enabled"], [7006, "/compliance/strict"]]);
+    expect(r.issues.map((i) => [i.code, i.pointer])).toEqual([[7006, "/compliance/strict"], [7006, "/overlays/fingerprint/enabled"]]); // §S1 JCS order
     expect((r.config.overlays as Record<string, Record<string, unknown>>).fingerprint).toEqual({ enabled: true, minChars: 10, schedule: { intervalSec: 600, jitterSec: 0 } });
   });
 
@@ -161,7 +161,7 @@ describe("ConfigManager", () => {
     const c1 = cm.configure(active, { playback: { autoplay: true, startPosition: 5 }, app: { version: "9" }, overlays: { fingerprint: { enabled: false } } });
     expect(c1.result).toEqual({
       applied: ["/playback/autoplay"],
-      deferred: [{ pointer: "/playback/startPosition", apply: "next-load" }, { pointer: "/app/version", apply: "restart" }],
+      deferred: [{ pointer: "/app/version", apply: "restart" }, { pointer: "/playback/startPosition", apply: "next-load" }], // §S1 JCS order
       rejected: [{ pointer: "/overlays/fingerprint/enabled", code: 7006, reason: "locked:/overlays/fingerprint/enabled" }],
     });
     const c2 = cm.configure({ ...active, config: c1.config }, { overlays: { fingerprint: { minChars: 4 } } });

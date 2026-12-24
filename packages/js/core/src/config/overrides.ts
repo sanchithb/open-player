@@ -52,7 +52,8 @@ export interface ExperimentDefinition {
 /**
  * Experiment assignment (§S4.4, config.schema.json ConfigExperiment): bucket b = first four bytes of
  * sha256(unitId + ":" + name) mod 100, where unitId is the device ID, or the session ID when unit is
- * "session". Variants are taken in code-point order of their names (JSON member order is not preserved by
+ * "session". Variants are taken in §S1 member order of their names — JCS order, UTF-16 code units, which is what
+ * Array.prototype.sort() compares (JSON member order is not preserved by
  * every platform: Swift dictionaries, JavaScript integer-like keys) with cumulative
  * weights; the first variant whose cumulative weight exceeds b is assigned. When
  * the weights sum to less than 100, a bucket at or above the sum gets no assignment. A session-unit

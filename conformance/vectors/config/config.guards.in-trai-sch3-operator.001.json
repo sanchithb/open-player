@@ -7,6 +7,8 @@
   "tiers": [1, 2],
   "platforms": "all",
   "requires": ["stateCapture"],
+  "seed": 42,
+  "clock": "virtual",
   "harness": { "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
   "host": { "subscriberId": "SUB-9001", "attributes": { "vc": "VC0001234567" } },
   "config": { "$ref": "configs/trai-sch3-operator-stb.json" },

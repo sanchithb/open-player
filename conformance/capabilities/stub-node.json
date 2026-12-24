@@ -36,11 +36,19 @@
             "screenshot",
             "inputKeys",
             "netProfile",
-            "ackCapture"
+            "ackCapture",
+            "realMedia",
+            "format:dash",
+            "format:hls",
+            "format:progressive",
+            "engineFormat:shaka.dash",
+            "engineFormat:shaka.hls",
+            "engineFormat:native.hls",
+            "engineFormat:native.progressive"
           ]
         }
       }
     }
   },
-  "notes": "Reference agent (conformance/agents/stub-node, kind reference). It has no renderer, no input and no network shaping, so screenshot, inputKeys, netProfile and ackCapture are optional: vectors that need them are not-applicable on this agent. It runs the shared error-mapping table, so every errorMapping:<source> is required."
+  "notes": "Reference agent (conformance/agents/stub-node, kind reference). It has no renderer, no input and no network shaping, so screenshot, inputKeys, netProfile and ackCapture are optional: vectors that need them are not-applicable on this agent. It plays no real media (scripted engine only), so realMedia, format:<format> and engineFormat:<engine>.<format> are optional too: the real-playback vectors of G1 are not-applicable here. It runs the shared error-mapping table, so every errorMapping:<source> is required."
 }

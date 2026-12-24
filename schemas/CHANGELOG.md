@@ -54,3 +54,10 @@ First set of JSON Schemas for the OpenPlayer specification 1.0 draft (plan.md Pa
 | `timeline/thumbnail-map.schema.json` | `thumbnail-map` | `ThumbnailMap` |
 
 Data files: 27 compliance profiles (`profiles/`), the DRM key-system registry (`drm/keysystems.json`), the error catalogue, English messages and platform mappings (`errors/`), the analytics event catalogue (`analytics/event-catalogue.json`), the icon manifest (`icons/icons.json`) and the design tokens (`tokens/openplayer.tokens.json`).
+
+## Unreleased (G1)
+
+- `streams-catalogue`: `url` also accepts `local:/<path>`, a resource on the local media server of `tools/test-streams`, which runners resolve against the server's base URL.
+- `conformance-vector`: `ConformanceMatcher` gains `$sameAs` (a JSON Pointer into the saved results; the actual value must deeply equal the value there). Call arguments accept `{"$result": pointer}` (runner behaviour, §S19.1).
+- `harness-protocol`: `HarnessCapability` describes the real-media capabilities `realMedia`, `format:<dash|hls|progressive>` and `engineFormat:<engine>.<format>`; `net.mock` `urlPattern` uses the portable regex subset of §S4.4; `overlay.rects` orders ids in §S1 string order (UTF-16 code units; descriptions only).
+- `config`: descriptions only. `streaming.retry` states that statuses other than network errors, timeouts, 408, 429 and 5xx fail without a retry; experiment variants are taken in §S1 member order (JCS order).

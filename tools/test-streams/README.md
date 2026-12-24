@@ -1,0 +1,275 @@
+# tools/test-streams
+
+`@openplayer/test-streams`: the minimal G1 version of BE-7 (plan.md Part IV, "packaging and test streams") plus the ClearKey part of BE-6. It lets conformance vectors play real media in browsers and on devices:
+
+- **`generate.mjs`** encodes 30 s of synthetic, licence-free content and packages it as DASH, HLS (fMP4 and MPEG-TS), progressive MP4, DASH ClearKey `cenc`, HLS AES-128 and a WebVTT thumbnail track, into `conformance/streams/generated/` (git-ignored), with the measured facts in `manifest.json`.
+- **`server.mjs`** serves them with correct MIME types, CORS, byte ranges and no caching. It also injects faults, logs every request, and is the ClearKey licence endpoint and HLS AES-128 key server.
+- **`conformance/streams.json`** lists the streams as `available` with `local:` URLs ([Catalogue URLs](#catalogue-urls-local)).
+
+Only Node built-ins and the `ffmpeg`/`ffprobe` command-line tools are used; the package has no dependencies.
+
+## Quick start
+
+```sh
+node tools/test-streams/generate.mjs               # about 30 s the first time; later runs skip what is up to date
+node tools/test-streams/server.mjs --port 8700     # prints "test-streams server ready: http://127.0.0.1:8700 (streams: …)"
+node --test "tools/test-streams/test/**/*.test.mjs"
+
+# the same through go-task (standalone, or as an included Taskfile):
+task -d tools/test-streams generate        # -- --force | -- --only dash-clear-vod,thumbnails
+task -d tools/test-streams serve           # STREAMS_PORT=8700 STREAMS_HOST=127.0.0.1 by default
+task -d tools/test-streams test
+```
+
+Then open, for example, `http://127.0.0.1:8700/streams/dash-clear-vod/manifest.mpd` in a player. `GET /` lists the generated streams.
+
+**Requirements.**
+- Node 22.
+- FFmpeg 6 or later, with `libx264`, the `dash`, `hls` and `mp4` muxers, and `ffprobe`, all on `PATH`. This tool was developed with FFmpeg 9.0.2.
+- A TrueType font for the burned-in overlay. The generator finds Consolas or Arial on Windows, Menlo or Arial on macOS, and DejaVu Sans Mono, Liberation Mono or FreeMono on Linux. Set `OP_TEST_STREAMS_FONT=<file>` to choose another one. Without a font the overlay is skipped and only testsrc2's own small timestamp is visible.
+
+All six playable streams were checked in Chromium 156 with Shaka Player 5.3.10:
+- They load, play and seek.
+- The ClearKey licence is fetched from the URL in the MPD.
+- Audio language variants and forced subtitle tracks are recognised.
+- Cue timing and thumbnail tiles are correct.
+
+## Content
+
+| Property | Value |
+|---|---|
+| Video source | FFmpeg `testsrc2` 1280×720, with three burned-in overlays: the rendition label at top right (`720p  2500 kb/s`), and the presentation timecode `HH:MM:SS.mmm` with `frame NNNN` in the centre |
+| Duration, frame rate | 30 s, 30 fps (900 frames) |
+| Video coding | H.264 CBR with filler data (`nal-hrd=cbr`), closed 2 s GOPs (`keyint=min-keyint=60`, no scene cuts), **no B-frames**, so PTS = DTS and the video timeline starts at 0 |
+| Ladder | 1280×720 High@3.1 2.5 Mbit/s (`avc1.64001f`) · 854×480 Main@3.1 1.2 Mbit/s (`avc1.4d401f`, sample aspect ratio 1280:1281 so the display aspect ratio is exactly 16:9) · 640×360 Constrained Baseline@3.0 0.6 Mbit/s (`avc1.42c01e`) |
+| Audio | AAC-LC 128 kbit/s, 48 kHz stereo (`mp4a.40.2`). `en` is a 440 Hz tone with a 1760 Hz beep every second; `hi` is a 660 Hz tone with a 1980 Hz beep. Audio ends one AAC frame (21 ms) before the video, so the encoder's priming frame does not create a 16th, 21 ms segment |
+| Segments | 2 s, aligned across renditions and formats (15 per rendition) |
+| Text | `subtitles-en`: 15 cues, cue *k* covers [2k, 2k+2) s and reads `English subtitle k+1 (MM:SS to MM:SS)`. `forced-en` and `forced-hi` (Devanagari): forced-narrative cues at 4–6, 14–16 and 24–26 s |
+| Licence | CC0-1.0: generated from FFmpeg test sources, no third-party content |
+
+## Streams
+
+Every stream is in `conformance/streams/generated/<id>/` and is served at `/streams/<id>/…`.
+
+| id | Entry | What it is | Typical vectors |
+|---|---|---|---|
+| `dash-clear-vod` | `manifest.mpd` | DASH CMAF (`cmfc` brand), static MPD, `SegmentTemplate` with `$Number$` and `@duration` (no timeline), 3-rung ladder, one audio AdaptationSet per language (`lang` en/hi, `Label`, `Role` main/dub). WebVTT sidecars as `text/vtt` AdaptationSets with `BaseURL`: `subtitles-en.vtt` (Role `subtitle`), `forced-en.vtt` and `forced-hi.vtt` (Role `forced-subtitle`) | playback, ABR, audio switching, captions, forced-narrative selection (§S15.1) |
+| `hls-clear-vod` | `master.m3u8` | HLS fMP4 (version 7) with the same ladder. Audio group `aac`: en is `DEFAULT=YES`, hi is not. Subtitle group `subs`: `English`, `English (forced)` and `Hindi (forced)`, the last two `FORCED=YES`, all `AUTOSELECT=YES`. WebVTT is segmented per 2 s with `X-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000`. `BANDWIDTH` is the peak segment bit rate of video plus the highest audio peak; `AVERAGE-BANDWIDTH` is the average of the same | the same as DASH, for HLS engines |
+| `hls-ts-vod` | `master.m3u8` | HLS MPEG-TS (version 3): 720p and 360p, AAC en muxed into each segment | TS demuxing / transmuxing |
+| `progressive-mp4` | `progressive.mp4` | One MP4 with `moov` before `mdat` (faststart): 720p and AAC en | progressive playback, range requests |
+| `dash-clearkey-cenc` | `manifest.mpd` | DASH CMAF encrypted with `cenc` (AES-CTR, 8-byte IVs, video subsample encryption), one key for audio and video, 3-rung ladder and AAC en. Each AdaptationSet carries `urn:mpeg:dash:mp4protection:2011` with `cenc:default_KID`; DASH-IF ClearKey `urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e` (`value="ClearKey1.0"`) with `<dashif:Laurl Lic_type="EME-1.0">{{server}}/license/clearkey</dashif:Laurl>`; and the W3C common PSSH `urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b` with `cenc:pssh`. Every init segment also carries that `pssh` box (FFmpeg writes none, so the generator adds it) | DRM: key-system selection, licence exchange, retries and faults on the licence, tokens (§S6.3, §S6.4) |
+| `hls-aes128` | `master.m3u8` | `hls-ts-vod` with `#EXT-X-KEY:METHOD=AES-128,URI="../../../keys/hls-aes128.key"`. There is **no IV attribute**, so the IV is the media sequence number (RFC 8216 §5.2), and whole segments are AES-128-CBC with PKCS#7 padding. The relative key URI resolves to `/keys/hls-aes128.key`, keeping any fault prefix | `hls-aes-128` protection (§S6.1), key fetch failures |
+| `thumbnails` | `thumbnails.vtt` | Thumbnails of `dash-clear-vod`: `sprite.jpg` is 800×270, 5×3 tiles of 160×90. Tile *j* is the frame at exactly 2j s (its burned-in timecode equals its cue start). `thumbnails.vtt` has cues `sprite.jpg#xywh=x,y,160,90`; `thumbnails.json` is the same sprite as a JSON sprite map (§S8.4, `thumbnail-map` schema) | thumbnails (§S8.4) |
+
+`manifest.json` holds what was measured on the output with `ffprobe` and an ISO-BMFF reader:
+- per stream: `url`, `entry`, `durationSec`, `files` and `bytes`;
+- per representation or rendition: codec string (from `avcC`/`esds`), profile and level, size, sample aspect ratio, frame rate, sample rate and channels, MPD `bandwidth`, average and peak bit rate, duration and segment count;
+- for encrypted streams: the scheme, `tenc` KID, `pssh` boxes and licence or key URLs;
+- the test KIDs.
+
+## generate.mjs
+
+```
+node tools/test-streams/generate.mjs [--force] [--only <id>[,<id>…]] [--out <dir>] [--quiet]
+```
+
+| Option | Effect |
+|---|---|
+| `--force` | Rebuilds the selected streams and the mezzanine even when they are up to date |
+| `--only a,b` | Builds only these streams. The others keep their last facts in `manifest.json`; facts of streams that are out of date are marked `"stale": true` |
+| `--out <dir>` | Output root (default `conformance/streams/generated`) |
+| `--quiet` | Prints only the final line |
+
+Exit codes: 0 success; 1 generation failed; 2 usage error or missing `ffmpeg`, `ffprobe` or `libx264`. The same function is exported as `generate({outDir, force, only, keysFile, log})`, which resolves to the manifest.
+
+**How it works.**
+1. A single FFmpeg run encodes the mezzanine (`.work/mezzanine/`: one MP4 per rendition and language).
+2. Every stream is packaged from the mezzanine with stream copy, so all formats carry identical samples. Decrypting `hls-aes128` gives byte-identical copies of the `hls-ts-vod` segments, and decrypting `dash-clearkey-cenc` decodes to the same frames as `dash-clear-vod`.
+3. Each stream is built in `.work/tmp-<id>/` and then moved into place, with a `.stamp.json` holding its recipe hash, facts and file sizes.
+
+**Idempotency.** A stream is up to date when its stamp hash matches and every listed file exists with its recorded size. The hash covers:
+- `RECIPE_VERSION`
+- the content parameters
+- the FFmpeg version
+- the overlay font
+- the sources of `generate.mjs` and `lib/` (`mp4.mjs`, `util.mjs`, `keys.mjs`)
+- `fixtures/keys.json`
+
+Editing any of these regenerates everything. Concurrent runs, for example test files running in parallel, wait for each other on the lock directory `.work/lock`. A lock whose process is gone is removed.
+
+Packaging details that are not obvious:
+- FFmpeg's DASH muxer has no text support, so the generator adds the text AdaptationSets itself.
+- The generator removes FFmpeg's `bitstreamSwitching="true"`: the renditions have different SPS/PPS.
+- The generator maps the audio `lang` attributes to BCP 47 (`eng` → `en`).
+
+## server.mjs
+
+```
+node tools/test-streams/server.mjs [--port 8700] [--host 127.0.0.1] [--root <dir>] [--keys <file>]
+     [--require-token <token>] [--tls-cert <pem> --tls-key <pem>] [--log]
+```
+
+| Option | Effect |
+|---|---|
+| `--port` (8700), `--host` (127.0.0.1) | Listening address. Use `--host 0.0.0.0` for devices on the lab LAN. `--port 0` picks a free port |
+| `--root` | Folder served at `/streams/` (default `conformance/streams/generated`) |
+| `--keys` | Key fixture (default `tools/test-streams/fixtures/keys.json`) |
+| `--require-token <t>` | Every licence and key request must carry `Authorization: Bearer <t>` |
+| `--tls-cert`, `--tls-key` | Serve HTTPS (needed when the page under test is served over HTTPS: mixed content is blocked) |
+| `--log` | Print one line per request |
+
+When the server is ready it prints `test-streams server ready: <origin> (streams: <root>)`. It stops on SIGINT or SIGTERM.
+
+**Programmatic use** (test harnesses):
+
+```js
+import { startServer } from "../../tools/test-streams/server.mjs"; // or "@openplayer/test-streams/server"
+const media = await startServer({ port: 0 }); // also: host, root, keysFile, requireToken, tls {cert, key}, logLimit, onRequest
+// media.origin → "http://127.0.0.1:53121"; media.getLog(); media.clearLog(); await media.close();
+```
+
+### Routes
+
+| Route | Behaviour |
+|---|---|
+| `GET`/`HEAD /streams/<path>` | A file under the root. Paths with an empty segment, a segment starting with `.`, or a `\` or `:` are refused with 404 (no traversal, no `.work`, no stamps). Byte ranges: a single `bytes=a-b`, `a-` or `-n` range gets 206 with `Content-Range`; unsatisfiable ranges get 416 with `Content-Range: bytes */<size>`; multiple ranges are ignored (200). In `.mpd` and `.m3u8` files, `{{server}}` is replaced by the base URL the client used: `http://<Host header>`, plus `/fault/<spec>` when the file was requested under a fault prefix |
+| `POST /license/clearkey` | [ClearKey licence](#clearkey-licence-endpoint) |
+| `GET /keys/<name>.key` | The 16-byte HLS AES-128 key `<name>` from the fixture (`application/octet-stream`). Unknown names get 404. `?requireToken=<t>` and `--require-token` work as for the licence |
+| `GET /_log` | The request log: a JSON array of `{method, url, headers, ts, status, fault?, faultApplied?, body?, aborted?}`. `ts` is epoch ms. `url` is the request target as sent, including any fault prefix and query. `body` is the UTF-8 request body (up to 64 KiB) when there is one. `status` is 0 for a connection reset by a fault. The log keeps the last 10,000 entries and does not record `/_log` itself |
+| `DELETE /_log` | Clears the log **and the fault counters** (`times=`). Call it between vectors |
+| `GET /` | JSON index: generated streams and routes |
+| `OPTIONS *` | CORS preflight: 204, `Access-Control-Allow-Methods`, the requested headers echoed in `Access-Control-Allow-Headers` (the `*` wildcard does not cover `Authorization`), `Access-Control-Max-Age: 600`. Preflights are never faulted |
+
+Every response carries:
+- `Access-Control-Allow-Origin: *`
+- `Access-Control-Expose-Headers: Content-Length, Content-Range, Content-Type, Retry-After, WWW-Authenticate`
+- `Timing-Allow-Origin: *`
+- `Cache-Control: no-store`
+
+MIME types:
+
+| Extension | Type |
+|---|---|
+| `.mpd` | `application/dash+xml` |
+| `.m3u8` | `application/vnd.apple.mpegurl` |
+| `.m4s` | `video/iso.segment` |
+| `.mp4`, `.m4v`, `.cmfv` | `video/mp4` |
+| `.m4a`, `.cmfa` | `audio/mp4` |
+| `.ts` | `video/mp2t` |
+| `.vtt` | `text/vtt; charset=utf-8` |
+| `.jpg` | `image/jpeg` |
+| `.png` | `image/png` |
+| `.webp` | `image/webp` |
+| `.json` | `application/json; charset=utf-8` |
+| `.key` | `application/octet-stream` |
+| `.html`, `.js`, `.css` | Text types, for harness pages |
+| anything else | `application/octet-stream` |
+
+### Fault injection
+
+Put `/fault/<spec>` in front of any route: `/fault/<spec>/streams/…`, `/fault/<spec>/license/clearkey`, `/fault/<spec>/keys/…`. `<spec>` is a `;`-separated list of `key=value` items (percent-encoding allowed). The faults apply to **every request under the prefix**. Because manifests and playlists use relative URLs, and `{{server}}` keeps the prefix, segments, key URIs and the manifest's licence URL all stay under the prefix. Use `match` to pick which requests fail.
+
+| Key | Effect |
+|---|---|
+| `status=<code>` | Answer with this status and a short text body instead of the resource (404, 410, 429, 500, 503 …) |
+| `retry-after=<s>` | Add `Retry-After: <s>` (with `status=429` or `503`) |
+| `delay=<ms>` | Wait before answering (applies with any other key) |
+| `stall=<ms>` | Send half of the body, pause, then send the rest |
+| `truncate=<bytes>` | Announce the full `Content-Length`, send only this many bytes, then close the connection (the client sees a premature end of body) |
+| `rate=<kbit/s>` | Throttle the body (one chunk every 50 ms) |
+| `reset` | Close the connection without any response (after `delay`, if given) |
+| `token=<t>` | Answer 401 with `WWW-Authenticate: Bearer` unless the request has `Authorization: Bearer <t>` |
+| `match=<substring>` | Apply only to requests whose path after the prefix contains the substring; others pass through untouched |
+| `times=<n>` | Apply only to the first *n* matching requests with this exact spec; later ones pass through. Counters are reset by `DELETE /_log` |
+| `id=<label>` | No effect; makes a spec unique, so its `times` counter is its own |
+
+Order: `delay`, then `reset`, `token`, `status`, then the real response with `stall`, `rate` and `truncate`. An unknown key or a bad value answers 400 (`invalid fault spec: …`), so typos are never silent. `delay` and `stall` are limited to 600000 ms.
+
+Examples:
+
+```
+/fault/status=404/streams/dash-clear-vod/manifest.mpd                     manifest not found
+/fault/status=503;match=seg-0-00003/streams/dash-clear-vod/manifest.mpd   one 720p segment fails, the rest plays
+/fault/delay=1500;match=.m4s/streams/hls-clear-vod/master.m3u8            every fMP4 segment is 1.5 s late
+/fault/stall=2000;match=seg-/streams/dash-clear-vod/manifest.mpd          every segment pauses 2 s mid-body
+/fault/truncate=1000;match=seg-0-00002/streams/dash-clear-vod/manifest.mpd one truncated segment
+/fault/status=503;retry-after=2;times=1/license/clearkey                  licence: 503 once, then the key (retry test, §S6.4 step 5)
+/fault/status=503;times=1;match=license/streams/dash-clearkey-cenc/manifest.mpd   the same via the manifest's Laurl
+/fault/status=404;match=.key/streams/hls-aes128/master.m3u8               the AES-128 key fetch fails
+/fault/rate=800/streams/progressive-mp4/progressive.mp4                   0.8 Mbit/s download
+```
+
+### ClearKey licence endpoint
+
+`POST /license/clearkey` implements the W3C Clear Key licence exchange (§S6.4 step 3). The body is the CDM's message, read as UTF-8 JSON whatever the `Content-Type`.
+
+```
+request:  {"kids":["b3BlbnBsYXllci1raWQwMQ"],"type":"temporary"}
+response: {"keys":[{"kty":"oct","kid":"b3BlbnBsYXllci1raWQwMQ","k":"b3BlbnBsYXllci1rZXkwMQ"}],"type":"temporary"}
+```
+
+KIDs and keys are base64url without padding. Padded or standard base64 KIDs are accepted.
+
+| Case | Answer |
+|---|---|
+| Every requested KID is known | 200 with the keys in request order (duplicates removed). `type` is echoed; it defaults to `temporary`, and `persistent-license` is accepted |
+| Some KIDs are unknown | 200 with the known keys only |
+| No KID is known | 403 `{"error":"unknown-kid","kids":[…]}` |
+| Invalid JSON, `kids` missing or empty, a KID that is not 16 bytes, an unsupported `type` | 400 `{"error":"invalid-json" \| "invalid-request" \| "invalid-kid", …}` |
+| Method other than POST (or OPTIONS) | 405 |
+| Token required (`?requireToken=<t>` on the URL, else `--require-token`) and missing | 401 `{"error":"missing-token"}` with `WWW-Authenticate: Bearer realm="openplayer-test-streams"` |
+| Token required and wrong | 401 `{"error":"invalid-token"}` with `error="invalid_token"` in the challenge |
+
+A configured licence URL (`Source.drm` or `drm.keySystems.clearkey.licenseUrl`) takes precedence over the MPD's `dashif:Laurl` (§S6.2). Vectors therefore point it at a fault or token URL, such as `<origin>/fault/status=401;times=1/license/clearkey` or `<origin>/license/clearkey?requireToken=abc`, without touching the stream.
+
+### Test keys (and why publishing them is safe)
+
+`fixtures/keys.json` is **TEST ONLY**:
+
+| Use | KID / name | Key | As text |
+|---|---|---|---|
+| ClearKey (`dash-clearkey-cenc`) | `6f70656e706c617965722d6b69643031` = `6f70656e-706c-6179-6572-2d6b69643031` = `b3BlbnBsYXllci1raWQwMQ` | `6f70656e706c617965722d6b65793031` = `b3BlbnBsYXllci1rZXkwMQ` | `openplayer-kid01` / `openplayer-key01` |
+| HLS AES-128 (`hls-aes128`) | `hls-aes128` (`/keys/hls-aes128.key`) | `6f70656e706c617965722d6165733031` | `openplayer-aes01` |
+
+Publishing them is safe because:
+- They protect nothing but synthetic test patterns that anyone can regenerate with this tool. There is no content to leak.
+- The keys are ASCII text, so they are recognisable at a glance in logs and captures.
+- Clear Key and AES-128 offer no robustness anyway: the key travels in the clear to the client by design.
+
+Never use these keys for real content, never load them into a production licence service, and never accept them in a production configuration. The repository's other test keys follow the same rule (`conformance/fixtures/keys/README.md`).
+
+## Catalogue URLs (`local:`)
+
+`conformance/streams.json` cannot carry a fixed origin, because the server's address differs per machine, port and lab. Its `url` and `drm[].licenseUrl` values therefore use **`local:/<path>`**, a URL on the local media server: `local:/streams/dash-clear-vod/manifest.mpd`, `local:/license/clearkey`. The schema (`schemas/conformance/streams-catalogue.schema.json`) allows `local:/` next to `http(s)://`, `udp://`, `rtp://` and `rtsp://`.
+
+A runner resolves a `local:` URL by appending `<path>` to the server's base URL. The base URL is the server's origin (default `http://127.0.0.1:8700`), optionally followed by a fault prefix:
+
+```js
+import { resolveCatalogueUrl, resolveCatalogueEntry } from "../../tools/test-streams/lib/catalogue.mjs";
+resolveCatalogueUrl("local:/streams/hls-clear-vod/master.m3u8", "http://192.168.1.20:8700");
+// → "http://192.168.1.20:8700/streams/hls-clear-vod/master.m3u8"
+resolveCatalogueUrl("local:/license/clearkey", "http://127.0.0.1:8700/fault/status=503;times=1");
+// → "http://127.0.0.1:8700/fault/status=503;times=1/license/clearkey"
+```
+
+Other URLs are returned unchanged. `thumbnails` has no catalogue entry, because it is a sidecar of `dash-clear-vod`, not a stream. Its URLs are given in that entry's `notes` and in `manifest.json`.
+
+## Tests
+
+`node --test "tools/test-streams/test/**/*.test.mjs"` (41 tests, about 20 s once the streams exist):
+
+| File | Covers | Needs FFmpeg |
+|---|---|---|
+| `server.test.mjs` | MIME types, CORS, `no-store`, ranges (206, suffix, open, 416, multi), HEAD, traversal and dot-file refusal over raw HTTP, `{{server}}` templating, preflights, every fault key, `times`/`match` counters, the request log and its reset | no |
+| `license.test.mjs` | Key fixture forms; licence happy path; padded KIDs; `persistent-license`; unknown and mixed KIDs; 400/405 cases; `?requireToken=` and `--require-token`; licence faults with `Retry-After`; AES-128 key endpoint; `local:` URL resolution | no |
+| `generate.test.mjs` | Every stream re-probed with `ffprobe` against `manifest.json` (codecs, sizes, bit rates, durations, segment counts). DASH languages, roles and sidecars. CENC `tenc`/`schm`/`pssh` and the MPD descriptors carry the fixture KID. HLS master groups and `BANDWIDTH`. AES-128 segments decrypt to the clear TS byte for byte. Faststart. Thumbnail grid and JSON map (validated against the `thumbnail-map` schema). Idempotency. `streams.json` agrees with `manifest.json` and validates against its schema | yes (skipped without) |
+| `decrypt.test.mjs` | End to end through the server. The MPD's KID and `dashif:Laurl` lead to the licence, and the licence key lets FFmpeg decode exactly the frames of the clear stream (video and audio); a wrong key does not. The playlist's key URI, under a fault prefix, leads to the AES key that decrypts a segment into valid MPEG-TS | yes |
+
+The FFmpeg suites generate missing streams first.
+
+## Limits (G1) and what BE-7 adds later
+
+- **No `cbcs`.** FFmpeg's MP4 muxer only supports `encryption_scheme=cenc-aes-ctr`. `cbcs` (and multi-key, key rotation, clear lead) needs Shaka Packager or GPAC MP4Box, which are the BE-7 recipe tools; the CENC stream here is the `cenc` variant.
+- One key per stream, no key rotation. No Widevine, PlayReady or FairPlay signalling (those use lab licence services, §S6.12).
+- Synthetic content only; the Blender films of §S19.3 come with the BE-7 recipes. No LL-DASH, LL-HLS, multi-period, SegmentTimeline, I-frame playlists, IMSC, CEA-608, HDR, HEVC or AV1 yet. No B-frames.
+- HTTP/1.1 only. Shaping is limited to `rate=`; trace replay belongs to `op-netem` (§S19.5).

@@ -103,6 +103,18 @@ export interface ConfigureResult {
 const PRESET_IGNORED = ["compliance", "overrides", "experiments"];
 
 /** Leaf pointers of a patch: objects recurse, every other value (null and arrays included) is a leaf. */
+/**
+ * Puts the arrays of a ConfigureResult in the order §S1 prescribes for lists built from JSON member names: JCS
+ * member-name order (RFC 8785 §3.2.3, UTF-16 code units) of `pointer`. JSON member order carries no meaning.
+ */
+function ordered(r: ConfigureResult): ConfigureResult {
+  const byPointer = <T extends { pointer: string }>(a: T, b: T): number => (a.pointer < b.pointer ? -1 : a.pointer > b.pointer ? 1 : 0);
+  r.applied.sort();
+  r.deferred.sort(byPointer);
+  r.rejected.sort(byPointer);
+  return r;
+}
+
 export function patchLeaves(patch: Record<string, unknown>, base = ""): string[] {
   const out: string[] = [];
   for (const [k, v] of Object.entries(patch)) {
@@ -309,12 +321,12 @@ export class ConfigManager {
       result.rejected.push({ pointer: v.pointer, code: 7006, reason: `locked:${v.lock}` });
     }
     const leaves = patchLeaves(layer);
-    if (leaves.length === 0) return { config: active.config, result, issues, changed: false };
+    if (leaves.length === 0) return { config: active.config, result: ordered(result), issues, changed: false };
     const candidate = mergeLayer(active.config, layer, this.keyed);
     const rejectAll = (reason: string, message: string): { config: Record<string, unknown>; result: ConfigureResult; issues: ConfigIssue[]; changed: boolean } => {
       issues.push({ code: 7001, severity: "warning", layer: "configure", reason, message });
       for (const p of leaves) result.rejected.push({ pointer: p, code: 7001, reason });
-      return { config: active.config, result, issues, changed: false };
+      return { config: active.config, result: ordered(result), issues, changed: false };
     };
     const v = this.validate(candidate);
     if (v.length) return rejectAll("validation", `configure() rejected: ${v[0]!.pointer || "/"} ${v[0]!.message}`);
@@ -329,7 +341,7 @@ export class ConfigManager {
       if (c === "hot") result.applied.push(p);
       else result.deferred.push({ pointer: p, apply: c });
     }
-    return { config: candidate, result, issues, changed: !deepEqual(candidate, active.config) };
+    return { config: candidate, result: ordered(result), issues, changed: !deepEqual(candidate, active.config) };
   }
 }
 

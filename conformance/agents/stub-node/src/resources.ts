@@ -8,7 +8,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import addFormatsModule from "ajv-formats";
 import {
   CONFIG_SCHEMA_ID,
   ErrorCatalogue,
@@ -18,8 +17,6 @@ import {
   type ComplianceProfile,
   type ConfigValidator,
 } from "@openplayer/core";
-
-const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => void;
 
 const ANNOTATIONS = ["x-apply", "x-keyed", "x-macros", "x-unit", "x-spec", "x-since", "x-deprecated", "x-enum-descriptions", "x-platforms", "x-locked-by", "x-codegen"];
 
@@ -72,8 +69,8 @@ export function loadResources(schemasDir: string): Resources {
   let validator: ConfigValidator | null = null;
   if (registry.has(CONFIG_SCHEMA_ID)) {
     try {
-      const ajv = new Ajv2020({ strict: false, allErrors: false, allowUnionTypes: true });
-      addFormats(ajv);
+      // §S1: packages validate with `format` as an annotation only (validators disagree on formats across platforms).
+      const ajv = new Ajv2020({ strict: false, allErrors: false, allowUnionTypes: true, validateFormats: false });
       for (const k of ANNOTATIONS) ajv.addKeyword({ keyword: k });
       for (const d of schemaDocs) {
         try {

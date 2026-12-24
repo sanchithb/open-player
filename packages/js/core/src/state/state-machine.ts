@@ -69,7 +69,13 @@ export interface StateMachineOptions {
   engine: EngineControl;
   emit: (type: string, data: JsonObject) => void;
   settings: () => StateMachineSettings;
-  makeError: (code: number, extras?: ErrorExtras) => OpenPlayerError;
+  /**
+   * Builds an error. `callSession` is given when the error rejects an API call: the session that was current when
+   * the call was made (for load(), the session it started), which the error carries instead of the current one (§S13.1).
+   */
+  makeError: (code: number, extras?: ErrorExtras, callSession?: string | null) => OpenPlayerError;
+  /** The session current now; captured when load(), play() and seek() are called. */
+  callSession?: () => string | null;
   /** Called once per generation at the first `firstframe` (or synthesised first frame). */
   onFirstFrame?: (generation: number) => void;
   onSourceEnd?: (reason: SessionEndReason, generation: number) => void;
@@ -90,7 +96,10 @@ class Deferred {
   readonly promise: Promise<void>;
   resolve!: () => void;
   reject!: (e: unknown) => void;
-  constructor() {
+  /** Session current when the call was made (undefined when the host gives no session supplier). */
+  readonly session: string | null | undefined;
+  constructor(session?: string | null) {
+    this.session = session;
     this.promise = new Promise<void>((res, rej) => {
       this.resolve = res;
       this.reject = rej;
@@ -181,8 +190,8 @@ export class PlaybackStateMachine {
     this.emit("statechange", { from, to });
   }
 
-  private err(code: number, message: string): OpenPlayerError {
-    return this.o.makeError(code, { message, position: this.pos });
+  private err(code: number, message: string, callSession?: string | null): OpenPlayerError {
+    return this.o.makeError(code, { message, position: this.pos }, callSession);
   }
 
   private isActive(): boolean {
@@ -209,25 +218,25 @@ export class PlaybackStateMachine {
     this.recovering = false;
   }
 
-  private rejectPlays(e: unknown): void {
+  private rejectPlays(e: (d: Deferred) => unknown): void {
     const plays = this.pendingPlays;
     this.pendingPlays = [];
-    for (const d of plays) d.reject(e);
+    for (const d of plays) d.reject(e(d));
   }
 
-  private rejectAll(e: (what: string) => unknown): void {
+  private rejectAll(e: (what: string, d: Deferred) => unknown): void {
     if (this.pendingLoad) {
-      this.pendingLoad.reject(e("load"));
+      this.pendingLoad.reject(e("load", this.pendingLoad));
       this.pendingLoad = null;
     }
-    this.rejectPlays(e("play"));
+    this.rejectPlays((d) => e("play", d));
     if (this.pendingSeek) {
-      this.pendingSeek.reject(e("seek"));
+      this.pendingSeek.reject(e("seek", this.pendingSeek));
       this.pendingSeek = null;
     }
   }
 
-  private registerIntent(intent: "auto" | "api"): void {
+  private registerIntent(intent: "auto" | "api" | "user"): void {
     this.playIntent = true;
     this.playIntentAt = this.now();
     this.starting = !this.firstFrameSeen;
@@ -236,7 +245,7 @@ export class PlaybackStateMachine {
 
   private clearIntent(rejectPending: boolean): void {
     this.playIntent = false;
-    if (rejectPending) this.rejectPlays(this.err(9009, "play() superseded by pause()"));
+    if (rejectPending) this.rejectPlays((d) => this.err(9009, "play() superseded by pause()", d.session));
   }
 
   private enterBuffering(cause: BufferingCause): void {
@@ -287,7 +296,7 @@ export class PlaybackStateMachine {
     const wasError = this.st === "error";
     this.cancelTimers();
     this.accepting = false;
-    this.rejectAll((what) => this.err(9009, `${what} superseded by ${reason === "destroy" ? "destroy()" : reason === "zap" || reason === "unload" ? "unload()/load()" : "unload()"}`));
+    this.rejectAll((what, d) => this.err(9009, `${what} superseded by ${reason === "destroy" ? "destroy()" : reason === "zap" || reason === "unload" ? "unload()/load()" : "unload()"}`, d.session));
     if (!wasError) this.o.engine.unload();
     const gen = this.gen;
     this.resetSourceState();
@@ -326,7 +335,7 @@ export class PlaybackStateMachine {
     this.startPosition = typeof sp === "number" ? sp : null;
     this.engineStartPosition = this.startPosition;
     if (this.startPosition !== null) this.pos = this.startPosition;
-    const d = new Deferred();
+    const d = new Deferred(this.o.callSession?.());
     this.pendingLoad = d;
     this.setState("loading");
     this.emit("loadstart", { source: deepClone(src) as JsonValue });
@@ -352,7 +361,8 @@ export class PlaybackStateMachine {
     return Promise.resolve();
   }
 
-  play(): Promise<void> {
+  /** play(); `intent` is reported in the `play` event (§S2.2): api for API calls, auto for automatic restarts. */
+  play(intent: "api" | "auto" | "user" = "api"): Promise<void> {
     switch (this.st) {
       case "destroyed":
       case "idle":
@@ -364,30 +374,30 @@ export class PlaybackStateMachine {
       default:
         break;
     }
-    const d = new Deferred();
+    const d = new Deferred(this.o.callSession?.());
     this.pendingPlays.push(d);
     switch (this.st) {
       case "loading":
-        if (!this.playIntent) this.registerIntent("api");
+        if (!this.playIntent) this.registerIntent(intent);
         break;
       case "ready":
-        if (!this.playIntent) this.registerIntent("api");
+        if (!this.playIntent) this.registerIntent(intent);
         this.startPlayback();
         break;
       case "buffering":
         break;
       case "paused":
-        this.registerIntent("api");
+        this.registerIntent(intent);
         this.o.engine.play();
         if (this.starting) this.enterBuffering("startup");
         else if (this.engineWaiting) this.enterBuffering("rebuffer");
         else this.enterPlaying();
         break;
       case "seeking":
-        if (!this.playIntent) this.registerIntent("api");
+        if (!this.playIntent) this.registerIntent(intent);
         break;
       case "ended":
-        this.registerIntent("api");
+        this.registerIntent(intent);
         this.pos = 0;
         this.engineWaiting = true;
         this.o.engine.seek(0, "accurate");
@@ -455,14 +465,14 @@ export class PlaybackStateMachine {
         break;
     }
     if (this.pendingSeek) {
-      this.pendingSeek.reject(this.err(9009, "seek() superseded by a later seek()"));
+      this.pendingSeek.reject(this.err(9009, "seek() superseded by a later seek()", this.pendingSeek.session));
       this.pendingSeek = null;
     }
     if (this.st === "buffering") this.leaveBuffering();
     this.cancelTimers();
     const from = this.pos;
     this.seekStartAt = this.now();
-    const d = new Deferred();
+    const d = new Deferred(this.o.callSession?.());
     this.pendingSeek = d;
     this.setState("seeking");
     this.emit("seeking", { from, to: position, method: opts.reason ?? "api" });
@@ -691,6 +701,7 @@ export class PlaybackStateMachine {
     if (typeof ev.platformCode === "string") extras.platformCode = ev.platformCode;
     if (typeof ev.message === "string") extras.message = ev.message;
     if (typeof ev.httpStatus === "number") extras.httpStatus = ev.httpStatus;
+    if (typeof ev.url === "string") extras.url = ev.url;
     let error = this.o.makeError(code, extras);
     if (fatal) {
       if (error.severity !== "fatal") error = this.o.makeError(code, { ...extras, severity: "fatal" });
@@ -701,7 +712,7 @@ export class PlaybackStateMachine {
     this.emit("warning", error.toJSON());
     if (code === 9005) {
       // Autoplay blocked (§S13.3): the start attempt failed, the player waits for a user gesture.
-      this.rejectPlays(error);
+      this.rejectPlays(() => error);
       this.playIntent = false;
       if (this.st === "buffering") {
         this.cancelTimers();

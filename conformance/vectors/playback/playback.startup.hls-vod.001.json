@@ -1,0 +1,211 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.startup.hls-vod.001",
+  "title": "HLS fMP4 VOD with a real engine: load() reaches ready with loaded {isLive false, durationSec 30}; play() gives firstframe and playing",
+  "spec": [
+    "S3",
+    "S2.2",
+    "S5",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:hls",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:hls-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "assert": {
+        "state": {
+          "state": "ready",
+          "isStarting": false,
+          "generation": 1
+        }
+      }
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "statechange",
+            "match": {
+              "from": "idle",
+              "to": "loading"
+            }
+          },
+          {
+            "type": "loadstart",
+            "match": {
+              "source": {
+                "url": {
+                  "$regex": "/streams/hls-clear-vod/master\\.m3u8$"
+                }
+              }
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "loading",
+              "to": "ready"
+            }
+          },
+          {
+            "type": "loaded",
+            "match": {
+              "isLive": false,
+              "durationSec": {
+                "approx": 30,
+                "tol": 0.1
+              }
+            }
+          },
+          {
+            "type": "play",
+            "match": {
+              "intent": "api"
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "ready",
+              "to": "buffering"
+            }
+          },
+          {
+            "type": "buffering",
+            "match": {
+              "cause": "startup"
+            }
+          },
+          {
+            "type": "firstframe",
+            "match": {
+              "startupMs": {
+                "$gte": 0
+              }
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "buffering",
+              "to": "playing"
+            }
+          },
+          "playing"
+        ]
+      },
+      {
+        "mode": "exact",
+        "items": [
+          "loadstart",
+          "loaded",
+          "firstframe"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          },
+          {
+            "type": "buffering",
+            "match": {
+              "cause": "rebuffer"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/load1/status",
+        "match": "fulfilled"
+      },
+      {
+        "pointer": "/play1/status",
+        "match": "fulfilled"
+      }
+    ],
+    "state": {
+      "state": "playing",
+      "isStarting": false,
+      "generation": 1,
+      "position": {
+        "$gte": 1
+      }
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "local:/streams/hls-clear-vod/master.m3u8",
+        "count": 1
+      },
+      {
+        "method": "GET",
+        "urlPattern": "/streams/hls-clear-vod/(720p|480p|360p)/index\\.m3u8$"
+      },
+      {
+        "method": "GET",
+        "urlPattern": "/streams/hls-clear-vod/(720p|480p|360p)/seg-00000\\.m4s$"
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "Stream hls-clear-vod: HLS version 7 fMP4, EXT-X-PLAYLIST-TYPE VOD with EXT-X-ENDLIST, 15 segments of 2 s per rendition (30 s), audio group en/hi, subtitle group (English, English forced, Hindi forced).",
+    "The engine is the default choice (playback.engine auto): Shaka over MSE, or the media element where it plays HLS natively (§S5 SourceResolver preference).",
+    "§S3 rule 9 and the event order as in playback.startup.dash-vod.001; isLive false because the playlists end with EXT-X-ENDLIST (§S2.1 Source.isLive absent: detected from the manifest).",
+    "requests: the master playlist once; a media playlist and the first fMP4 segment of a rendition (any of the three: the choice depends on ABR and the view size)."
+  ]
+}

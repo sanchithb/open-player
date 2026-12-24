@@ -4,7 +4,7 @@ OpenPlayer is an open-source video player project: **one specification, one conf
 
 It targets operators and streaming services that need the same behaviour on every screen: multi-DRM (Widevine, PlayReady, FairPlay, OpenCDM, ClearKey), operator on-screen messages and ECM/EMM-class fingerprinting, regulatory compliance profiles (India TRAI, US FCC, Korea, EU and others), detailed analytics sent to any URL, client- and server-side ads, and a fully themeable UI.
 
-> **Status: phase G0 (foundation), not usable yet.** No player package exists yet. The repository holds the specification, 44 JSON Schemas with typed code generated for TypeScript, Kotlin, Swift and C++, design tokens and icons, the conformance runner with its first 52 vectors, `op-cli`, and the project's governance. G0 progress: [docs/project/g0-status.md](docs/project/g0-status.md). The working name "OpenPlayer" is subject to name clearance (task G0.2) and may change before the first release.
+> **Status: phase G1 (reference implementation), not usable in production yet.** The web player (`@openplayer/web` with the Shaka and native-video engines) plays DASH, HLS and MP4 in Chromium, Firefox and WebKit; DRM, overlays, analytics, ads and the UI arrive in later phases. The Kotlin core matches the TypeScript reference on every shared conformance vector; the Android Media3 engine and the Apple package are not built yet. The repository also holds the specification, 44 JSON Schemas with typed code for TypeScript, Kotlin, Swift and C++, design tokens and icons, the conformance runner with 77 vectors and three agents (Node, JVM, browser), synthetic test streams with a local media server, `op-cli`, and the project's governance. Progress: [G0](docs/project/g0-status.md), [G1](docs/project/g1-status.md). The working name "OpenPlayer" is subject to name clearance (task G0.2) and may change before the first release.
 
 ## Where things are
 
@@ -15,7 +15,7 @@ It targets operators and streaming services that need the same behaviour on ever
 | [`schemas/`](schemas/) | JSON Schemas for configuration, overlays, commands, analytics, errors and more, with examples. |
 | [`conformance/`](conformance/) | Conformance runner, test vectors and agents that prove every package behaves the same. |
 | [`packages/`](packages/) | Platform packages: `js/` (TypeScript), `android/` (Kotlin), `apple/` (Swift), `cpp/` (C++), and later `windows/`, `roku/`, `harmony/` and framework bindings. |
-| [`tools/`](tools/) | `op-cli` (Go) and the schema, design-token and spec tooling. |
+| [`tools/`](tools/) | `op-cli` (Go), the test-stream generator and local media server, and the schema, design-token and spec tooling. |
 | [`docs/`](docs/) | Documentation site (Docusaurus), architecture decision records, project, security and legal documents. |
 | [`rfcs/`](rfcs/) | Proposals for changes to the specification. |
 

@@ -1,0 +1,127 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.startup.progressive-mp4.001",
+  "title": "Progressive MP4 with a real engine: loaded {isLive false, durationSec 30}, firstframe and playing; byte ranges or a single GET",
+  "spec": [
+    "S3",
+    "S2.2",
+    "S5",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:progressive",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:progressive-mp4",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "statechange",
+            "match": {
+              "from": "loading",
+              "to": "ready"
+            }
+          },
+          {
+            "type": "loaded",
+            "match": {
+              "isLive": false,
+              "durationSec": {
+                "approx": 30,
+                "tol": 0.1
+              }
+            }
+          },
+          {
+            "type": "play",
+            "match": {
+              "intent": "api"
+            }
+          },
+          "firstframe",
+          {
+            "type": "statechange",
+            "match": {
+              "from": "buffering",
+              "to": "playing"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "state": {
+      "state": "playing",
+      "position": {
+        "$gte": 1
+      }
+    },
+    "requests": [
+      {
+        "urlPattern": "/streams/progressive-mp4/progressive\\.mp4$"
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "Stream progressive-mp4: one MP4 file (moov before mdat), 1280×720 H.264 High and AAC-LC en, 30 s.",
+    "§S3 rule 9 and the event order as in playback.startup.dash-vod.001.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

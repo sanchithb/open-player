@@ -14,7 +14,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-/** Capability name (§S19.1, §S19.2). Harness capabilities: scriptedEngine (engine.emit with harness.engine scripted), virtualClock (clock virtual and clock.advance), seededRandom (harness.seed drives the reference test generator, §S1), fixedTextMetrics, netMock (net.mock and capture.requests), screenshot, overlayRects, inputKeys, viewResize, netProfile, analyticsCapture, logCapture, ackCapture, stateCapture, tokenProviders (harness.tokenProviders), platformDefaults (harness.platformDefaults replaces layer 2), profileInjection (harness.profiles), errorMapping:<source> (errors.map for one source of platform-mappings.json, e.g. errorMapping:media3). Product capabilities use the engine flags of §S5 (managedStreaming, inbandEvents …), keySystem:<name> (§S6.1) and overlayScope:<scope> (§S7.6). */
+/** Capability name (§S19.1, §S19.2). Harness capabilities: scriptedEngine (engine.emit with harness.engine scripted), virtualClock (clock virtual and clock.advance), seededRandom (harness.seed drives the reference test generator, §S1), fixedTextMetrics, netMock (net.mock and capture.requests), screenshot, overlayRects, inputKeys, viewResize, netProfile, analyticsCapture, logCapture, ackCapture, stateCapture, tokenProviders (harness.tokenProviders), platformDefaults (harness.platformDefaults replaces layer 2), profileInjection (harness.profiles), errorMapping:<source> (errors.map for one source of platform-mappings.json, e.g. errorMapping:media3), realMedia (the agent's real engines play the reference streams of the local media server in real time, §S19.3; the runner resolves local: URLs against its media origin). Product capabilities use the engine flags of §S5 (managedStreaming, inbandEvents …), keySystem:<name> (§S6.1), overlayScope:<scope> (§S7.6), format:<format> (the default engine choice, playback.engine auto, plays this delivery format of the reference streams: dash, hls, progressive …) and engineFormat:<engine>.<format> (the engine adapter <engine> plays <format> when playback.engine or Source.engine names it, e.g. engineFormat:native.hls). */
 public typealias HarnessCapability = String
 
 /** Size of the player view in logical pixels and how the video is scaled into it (§S7.8 videoContentRect). */
@@ -785,7 +785,7 @@ public data class HarnessNetMockMatch(
     public val method: String? = null,
     /** Exact URL as sent (after macro expansion). */
     public val url: String? = null,
-    /** ECMAScript regular expression tested against the URL with search semantics (anchor with ^ and $). */
+    /** Regular expression in the portable subset of §S4.4 (syntax shared by ECMAScript, ICU, PCRE, RE2, java.util.regex and std::regex), tested against the URL with search semantics (anchor with ^ and $). */
     public val urlPattern: String? = null,
 )
 
@@ -1451,7 +1451,7 @@ public enum class HarnessOverlayRectAnchor(public val value: String) {
     SCREEN("screen");
 }
 
-/** Result of overlay.rects: visible instances in layer order (top first), then by id in code-point order, then by instance. */
+/** Result of overlay.rects: visible instances in layer order (top first), then by id in §S1 string order (UTF-16 code units), then by instance. */
 @Serializable
 public data class HarnessOverlayRectsResult(
     /** Rectangles. */

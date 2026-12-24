@@ -1,0 +1,47 @@
+# Android/JVM tasks (go-task v3). Run standalone with `task -d packages/android <task>`; every path is derived
+# from TASKFILE_DIR, so the file can also be included from the root Taskfile.
+# On Windows gradlew.bat is written .\\gradlew.bat: go-task's shell does not search the current directory, cmd.exe
+# reads a leading ./ as a switch, and the shell turns the doubled backslash into one.
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+vars:
+  VECTORS: '{{.VECTORS | default "conformance/vectors/**/*.json"}}'
+
+tasks:
+  test:
+    desc: Unit tests of :schema (round trip), :core (Kotlin reference core) and :conformance-agent-jvm (JDK 17)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - cmd: sh ./gradlew --console=plain :schema:test :core:test :conformance-agent-jvm:test
+        platforms: [linux, darwin]
+      - cmd: .\\gradlew.bat --console=plain :schema:test :core:test :conformance-agent-jvm:test
+        platforms: [windows]
+
+  build:agent:
+    desc: Install the JVM conformance agent (build/install/conformance-agent-jvm)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - cmd: sh ./gradlew --console=plain :conformance-agent-jvm:installDist
+        platforms: [linux, darwin]
+      - cmd: .\\gradlew.bat --console=plain :conformance-agent-jvm:installDist
+        platforms: [windows]
+
+  e2e:jvm:
+    desc: Run every conformance vector against the JVM reference agent (exit 0 only when every applicable vector passes)
+    # The repository root from this file's own location: go-task shares variables between included Taskfiles, so a
+    # ROOT variable here would be overridden by another include's ROOT.
+    dir: "{{.TASKFILE_DIR}}/../.."
+    deps: [build:agent]
+    cmds:
+      - node conformance/scripts/e2e-jvm.mjs --vectors "{{.VECTORS}}" --report conformance/reports/jvm.json --junit conformance/reports/jvm.junit.xml {{.CLI_ARGS}}
+
+  agent:jvm:
+    desc: Start the JVM agent against a running runner (RUNNER=ws://host:7700/agent)
+    dir: "{{.TASKFILE_DIR}}"
+    deps: [build:agent]
+    cmds:
+      - cmd: sh ./gradlew --console=plain -q :conformance-agent-jvm:run --args="--runner {{.RUNNER | default "ws://127.0.0.1:7700/agent"}}"
+        platforms: [linux, darwin]
+      - cmd: .\\gradlew.bat --console=plain -q :conformance-agent-jvm:run --args="--runner {{.RUNNER | default "ws://127.0.0.1:7700/agent"}}"
+        platforms: [windows]

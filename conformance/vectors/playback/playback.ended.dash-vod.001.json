@@ -1,0 +1,148 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.ended.dash-vod.001",
+  "title": "Real VOD to the end: seek to 26 s while playing, playback reaches ended at ≈ 30 s and the state is ended",
+  "spec": [
+    "S3",
+    "S2.2",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 0.5
+          }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "call": "seek",
+      "args": [
+        26
+      ],
+      "saveAs": "seek1",
+      "timeoutMs": 15000
+    },
+    {
+      "waitFor": {
+        "event": "ended"
+      },
+      "timeoutMs": 20000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          "firstframe",
+          {
+            "type": "seeking",
+            "match": {
+              "to": 26,
+              "method": "api"
+            }
+          },
+          {
+            "type": "seeked",
+            "match": {
+              "position": {
+                "approx": 26,
+                "tol": 0.5
+              }
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "seeking",
+              "to": "playing"
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "playing",
+              "to": "ended"
+            }
+          },
+          "ended"
+        ],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "exact",
+        "items": [
+          "ended"
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/seek1/status",
+        "match": "fulfilled"
+      }
+    ],
+    "state": {
+      "state": "ended",
+      "isStarting": false,
+      "position": {
+        "approx": 30,
+        "tol": 0.3
+      }
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "After the seek to 26 s, about 4 s of playback remain; ended must follow within the 20 s limit.",
+    "§S3 rule 5: ended only for VOD when position ≥ duration − 0.25 s and the engine reports the end; the expected position is the duration 30 s (tolerance 0.3 s: the audio track ends one AAC frame, 21 ms, before the video).",
+    "Event order: statechange playing → ended, then ended (what began follows the statechange); exactly one ended.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.engine.choice-list.001",
+  "title": "playback.engine [\"native\", \"shaka\"] for DASH: the native engine cannot play DASH, so the next engine of the list (Shaka) plays it",
+  "spec": [
+    "S5",
+    "S4.7",
+    "S1"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": [
+    "web"
+  ],
+  "requires": [
+    "realMedia",
+    "engineFormat:shaka.dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "engine": {
+        "web": [
+          "native",
+          "shaka"
+        ]
+      }
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "getStats",
+      "saveAs": "st"
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/st/value/engine",
+        "match": "shaka"
+      },
+      {
+        "pointer": "/st/value/format",
+        "match": "dash"
+      },
+      {
+        "pointer": "/load1/status",
+        "match": "fulfilled"
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          "loaded",
+          "firstframe",
+          "playing"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "playback.engine is a per-platform map resolved with the device key chain (§S1, ConfigPlayback.engine): the key web applies here. A list is an order of preference; an engine that cannot handle the source is skipped (§S13.3 2002: next engine in playback.engine). The native engine declares DASH unplayable (canPlay 0), so Shaka plays and no error is raised.",
+    "Web platform only: engine IDs are platform-specific.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

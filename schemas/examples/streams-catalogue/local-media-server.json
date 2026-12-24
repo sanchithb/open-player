@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openplayer.dev/schemas/streams-catalogue/v1.json",
+  "specVersion": "1.0",
+  "streams": [
+    {
+      "id": "dash-clearkey-cenc",
+      "title": "Synthetic test pattern, DASH CMAF, ClearKey cenc, served by the local media server of tools/test-streams",
+      "status": "available",
+      "url": "local:/streams/dash-clearkey-cenc/manifest.mpd",
+      "format": "dash",
+      "container": "cmaf",
+      "codecs": { "video": ["avc1.64001f", "avc1.4d401f", "avc1.42c01e"], "audio": ["mp4a.40.2"], "text": [] },
+      "drm": [{ "system": "clearkey", "scheme": "cenc", "licenseUrl": "local:/license/clearkey" }],
+      "features": ["segment-template-number"],
+      "durationSec": 30,
+      "licence": { "name": "CC0-1.0", "url": "https://creativecommons.org/publicdomain/zero/1.0/" },
+      "generator": "dash-clearkey-cenc"
+    }
+  ]
+}

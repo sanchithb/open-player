@@ -1,0 +1,27 @@
+# Test streams (go-task v3): synthetic reference streams, the local media server and the ClearKey licence
+# fixture (tools/test-streams/README.md). Runs standalone (`task -d tools/test-streams <task>`) and when
+# included from the root Taskfile; every task runs in this folder, so paths do not depend on the caller.
+version: "3"
+
+vars:
+  STREAMS_PORT: '{{.STREAMS_PORT | default "8700"}}'
+  STREAMS_HOST: '{{.STREAMS_HOST | default "127.0.0.1"}}'
+
+tasks:
+  generate:
+    desc: Generate the streams into conformance/streams/generated (skips what is up to date; `-- --force` rebuilds, `-- --only <id>` picks)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node generate.mjs {{.CLI_ARGS}}
+
+  serve:
+    desc: Serve streams, faults, the ClearKey licence and AES-128 keys on http://STREAMS_HOST:STREAMS_PORT (default 127.0.0.1:8700)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node server.mjs --port {{.STREAMS_PORT}} --host {{.STREAMS_HOST}} {{.CLI_ARGS}}
+
+  test:
+    desc: Run the tests (generates missing streams first; FFmpeg-dependent tests are skipped without FFmpeg)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - node --test "test/**/*.test.mjs"

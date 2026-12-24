@@ -1,0 +1,112 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.network.manifest-404.001",
+  "title": "Manifest 404 from the media server: load() rejects with fatal 2009 SOURCE_NOT_FOUND after one request (404 is not retried)",
+  "spec": [
+    "S13.3",
+    "S13.2",
+    "S3",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": {
+    "url": "local:/fault/status=404/streams/dash-clear-vod/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clear-vod"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "expectError": 2009,
+      "timeoutMs": 30000
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/load1/error",
+        "match": {
+          "code": 2009,
+          "name": "SOURCE_NOT_FOUND",
+          "category": "manifest",
+          "severity": "fatal",
+          "supportCode": {
+            "$regex": "^OP-2009"
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "statechange",
+            "match": {
+              "from": "idle",
+              "to": "loading"
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "loading",
+              "to": "error"
+            }
+          },
+          {
+            "type": "error",
+            "match": {
+              "code": 2009,
+              "severity": "fatal"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "exact",
+        "items": [],
+        "types": [
+          "loaded"
+        ]
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "local:/fault/status=404/streams/dash-clear-vod/manifest.mpd",
+        "count": 1
+      }
+    ],
+    "errors": [
+      2009
+    ]
+  },
+  "notes": [
+    "The source URL carries the media server's fault prefix /fault/status=404 (tools/test-streams README, Fault injection): the MPD request is answered 404.",
+    "§S13.2 common rules: a 404/410 on a manifest maps to 2009 SOURCE_NOT_FOUND (fatal, category manifest, §S13.3), whatever the platform code; no recovery.",
+    "config.schema.json streaming.retry: network errors, 408, 429 and 5xx are retried; a 404 is not, so the MPD is requested exactly once. 2009 is not an auto-retry code (§S13.4).",
+    "§S3: loading → error, load() rejects with the fatal error; the error event follows the statechange.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

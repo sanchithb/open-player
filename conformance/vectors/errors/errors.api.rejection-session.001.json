@@ -1,0 +1,171 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "errors.api.rejection-session.001",
+  "title": "An error that rejects an API call carries the session in which the call was made: a superseded load() names its own session; play() rejected by pause() and by destroy() names the session of its source",
+  "spec": [
+    "S13.1",
+    "S3",
+    "S13.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "virtualClock",
+    "stateCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json"
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "loadA"
+    },
+    {
+      "call": "load",
+      "args": [
+        {
+          "url": "https://media.example.com/vod/sintel/manifest.mpd",
+          "type": "dash",
+          "contentId": "sintel"
+        }
+      ],
+      "await": false,
+      "saveAs": "loadB"
+    },
+    {
+      "waitFor": {
+        "call": "loadA"
+      }
+    },
+    {
+      "emit": [
+        {
+          "type": "manifestloaded",
+          "format": "dash",
+          "isLive": false,
+          "durationSec": 596.48
+        },
+        {
+          "type": "tracks",
+          "video": [
+            {
+              "id": "v1080",
+              "width": 1920,
+              "height": 1080,
+              "bitrateKbps": 6000
+            }
+          ],
+          "audio": [
+            {
+              "id": "a-en",
+              "language": "en"
+            }
+          ],
+          "text": []
+        }
+      ],
+      "comment": "events of the current generation (2): the second source becomes ready"
+    },
+    {
+      "waitFor": {
+        "call": "loadB"
+      }
+    },
+    {
+      "call": "play",
+      "await": false,
+      "saveAs": "playB1"
+    },
+    {
+      "call": "pause"
+    },
+    {
+      "waitFor": {
+        "call": "playB1"
+      }
+    },
+    {
+      "call": "play",
+      "await": false,
+      "saveAs": "playB2"
+    },
+    {
+      "destroy": true
+    },
+    {
+      "waitFor": {
+        "call": "playB2"
+      }
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/loadA/status",
+        "match": "rejected"
+      },
+      {
+        "pointer": "/loadA/error",
+        "match": {
+          "code": 9009,
+          "sessionId": {
+            "$type": "string"
+          },
+          "supportCode": {
+            "$regex": "^OP-9009-[A-Z2-7]{4}$"
+          }
+        }
+      },
+      {
+        "pointer": "/loadB/status",
+        "match": "fulfilled"
+      },
+      {
+        "pointer": "/playB1/error",
+        "match": {
+          "code": 9009,
+          "sessionId": {
+            "$type": "string",
+            "$not": {
+              "$sameAs": "/loadA/error/sessionId"
+            }
+          }
+        }
+      },
+      {
+        "pointer": "/playB2/error",
+        "match": {
+          "code": 9009,
+          "sessionId": {
+            "$sameAs": "/playB1/error/sessionId"
+          }
+        }
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S13.1 sessionId (C26): an error that rejects an API call carries the session that was current when the call was made; for load(), the session that load() started.",
+    "loadA is superseded by loadB, which starts session B before it replaces the first source: loadA's 9009 still names session A, so it differs from the session that playB1 (made in session B) names.",
+    "playB1 is superseded by pause(), playB2 by destroy(); both were made in session B, so both name it (destroy() does not turn the session into null).",
+    "Session IDs are random, so the vector compares them with $sameAs instead of fixed values."
+  ]
+}

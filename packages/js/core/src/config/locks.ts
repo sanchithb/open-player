@@ -52,7 +52,11 @@ export function stripLocked(
     }
     return out;
   };
-  return { layer: walk(layer, ""), violations };
+  const out = walk(layer, "");
+  // §S1: lists built from JSON member names are in JCS member-name order (UTF-16 code units), so the 7006
+  // warnings of one layer come in the same order on every platform.
+  violations.sort((a, b) => (a.pointer < b.pointer ? -1 : a.pointer > b.pointer ? 1 : 0));
+  return { layer: out, violations };
 }
 
 function leafPointers(obj: Record<string, unknown>, base: string): string[] {

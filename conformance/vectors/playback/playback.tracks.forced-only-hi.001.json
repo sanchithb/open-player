@@ -1,0 +1,160 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.tracks.forced-only-hi.001",
+  "title": "textTrackDefault forced-only with Hindi audio (preferredAudioLanguages [\"hi\"]) selects the Hindi forced track at load",
+  "spec": [
+    "S15.1",
+    "S4.7",
+    "S2.1"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "textTrackDefault": "forced-only",
+      "preferredAudioLanguages": [
+        "hi"
+      ]
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "getAudioTracks",
+      "saveAs": "at"
+    },
+    {
+      "call": "getTextTracks",
+      "saveAs": "tt"
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 5
+          }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "call": "getTextTracks",
+      "saveAs": "tt2"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/at/value",
+        "match": {
+          "$contains": {
+            "language": "hi",
+            "active": true
+          }
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$contains": {
+            "language": "hi",
+            "label": "Hindi (forced)",
+            "forced": true,
+            "active": true
+          }
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$contains": {
+            "label": "English",
+            "forced": false,
+            "active": false
+          }
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$contains": {
+            "label": "English (forced)",
+            "forced": true,
+            "active": false
+          }
+        }
+      },
+      {
+        "pointer": "/tt2/value",
+        "match": {
+          "$contains": {
+            "label": "Hindi (forced)",
+            "active": true
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/streams/dash-clear-vod/forced-hi\\.vtt$"
+      },
+      {
+        "urlPattern": "/streams/dash-clear-vod/subtitles-en\\.vtt$",
+        "absent": true
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "§S15.1: forced-narrative tracks (DASH Role forced-subtitle) are selected automatically to match the active audio language unless the user chose another text track. playback.textTrackDefault forced-only (config.schema.json): only a forced track matching the active audio language. preferredAudioLanguages [\"hi\"] makes hi the active audio language, so Hindi (forced) is selected, not English (forced).",
+    "The regular subtitles track (Role subtitle) stays off, so its sidecar is never fetched; the forced sidecar of the active language is.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

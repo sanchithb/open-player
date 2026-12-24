@@ -1,12 +1,13 @@
 /**
  * Harness protocol server side (§S19.2, schemas/conformance/harness-protocol.schema.json): answers the
- * runner's JSON-RPC requests on one WebSocket connection with a ReferencePlayer.
+ * runner's JSON-RPC requests on one WebSocket connection with a HarnessPlayer: the @openplayer/core Player
+ * facade on Node services with the scripted engine (player.ts).
  */
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { isPlainObject, type JsonObject, type JsonValue } from "@openplayer/core";
-import { MockHttp } from "./net.js";
-import { NotSupportedError, PlayerCallError, ReferencePlayer, SPEC_VERSION, STUB_VERSION, UnknownMethodError, toJson, type CreateParams } from "./player.js";
+import { isPlainObject, type JsonObject, type JsonValue, type LogRecord } from "@openplayer/core";
+import { MockHttp } from "@openplayer/core/testing";
+import { HarnessPlayer, NotSupportedError, PlayerCallError, SPEC_VERSION, STUB_VERSION, UnknownMethodError, toJson, type AgentServices, type CreateParams } from "./player.js";
 import type { Resources } from "./resources.js";
 
 export const AGENT_PACKAGE = "@openplayer/conformance-agent-stub";
@@ -39,13 +40,12 @@ export interface Transport {
 const settle = (): Promise<void> => new Promise((r) => setImmediate(r));
 
 export class StubAgent {
-  private player: ReferencePlayer | null = null;
+  private player: HarnessPlayer | null = null;
   private readonly http: MockHttp;
   private subscribed: Set<string> | null = null;
   private eventSeq = 0;
   private readonly analytics: JsonObject[] = [];
   private readonly logs: JsonObject[] = [];
-  private logSeq = 0;
   readonly capabilities: string[];
 
   constructor(
@@ -122,22 +122,12 @@ export class StubAgent {
     if (this.opts.verbose) process.stderr.write(`[agent] event ${type} ${JSON.stringify(data)}\n`);
   }
 
-  private log(level: string, cat: string, msg: string, data?: JsonObject): void {
-    const clock = this.player?.clock;
-    const rec: JsonObject = {
-      ts: new Date(clock ? clock.wallNow() : Date.now()).toISOString(),
-      mono_ms: clock ? clock.now() : 0,
-      level,
-      cat,
-      msg,
-      seq: ++this.logSeq,
-      session_id: null,
-    };
-    if (data) rec.data = toJson(data) as JsonObject;
-    this.logs.push(rec);
+  private log(record: LogRecord): void {
+    this.logs.push(toJson(record) as JsonObject);
+    if (this.opts.verbose) process.stderr.write(`[agent] log ${record.level} ${record.cat} ${record.msg}\n`);
   }
 
-  private requirePlayer(): ReferencePlayer {
+  private requirePlayer(): HarnessPlayer {
     if (!this.player) throw new RpcError(RPC.NO_PLAYER, "no player: call player.create first");
     return this.player;
   }
@@ -263,16 +253,16 @@ export class StubAgent {
     const params = { config: p.config, harness } as unknown as CreateParams;
     if (isPlainObject(p.configOverrides)) params.configOverrides = p.configOverrides;
     if (isPlainObject(p.host)) params.host = p.host;
-    const services = {
+    const services: AgentServices = {
       resources: this.resources,
       http: this.http,
       emit: (type: string, data: JsonObject) => this.emitEvent(type, data),
-      log: (level: string, cat: string, msg: string, data?: JsonObject) => this.log(level, cat, msg, data),
+      log: (record: LogRecord) => this.log(record),
       analytics: (r: { sink: string; purpose: string; event: JsonObject }) => this.analytics.push({ sink: r.sink, purpose: r.purpose, event: r.event }),
       bundleDir: this.opts.bundleDir ?? path.join(this.resources.repoRoot, "conformance", "bundle"),
       platformDefaults: {},
     };
-    const pl = await ReferencePlayer.create(params, services);
+    const pl = await HarnessPlayer.create(params, services);
     this.player = pl;
     await pl.flush();
     return { playerId: pl.id, state: pl.snapshot().state };

@@ -1,0 +1,204 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.tracks.hls-vod-shaka.001",
+  "title": "HLS tracks through the Shaka engine (Source.engine shaka): three renditions, en (DEFAULT) and hi audio, subtitles plus two FORCED=YES tracks",
+  "spec": [
+    "S2.1",
+    "S2.2",
+    "S5",
+    "S15.1"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": [
+    "web"
+  ],
+  "requires": [
+    "realMedia",
+    "engineFormat:shaka.hls",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "steps": [
+    {
+      "call": "load",
+      "args": [
+        {
+          "url": "local:/streams/hls-clear-vod/master.m3u8",
+          "type": "hls",
+          "contentId": "hls-clear-vod",
+          "engine": "shaka"
+        }
+      ],
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "getVideoTracks",
+      "saveAs": "vt"
+    },
+    {
+      "call": "getAudioTracks",
+      "saveAs": "at"
+    },
+    {
+      "call": "getTextTracks",
+      "saveAs": "tt"
+    },
+    {
+      "call": "getStats",
+      "saveAs": "st"
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "exact",
+        "items": [
+          {
+            "type": "loaded",
+            "match": {
+              "isLive": false,
+              "durationSec": {
+                "approx": 30,
+                "tol": 0.1
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/st/value/engine",
+        "match": "shaka"
+      },
+      {
+        "pointer": "/st/value/format",
+        "match": "hls"
+      },
+      {
+        "pointer": "/vt/value",
+        "match": {
+          "$len": 3
+        }
+      },
+      {
+        "pointer": "/vt/value",
+        "match": {
+          "$contains": {
+            "width": 1280,
+            "height": 720,
+            "codecs": {
+              "$regex": "^avc1\\.64001f"
+            }
+          }
+        }
+      },
+      {
+        "pointer": "/vt/value",
+        "match": {
+          "$contains": {
+            "width": 854,
+            "height": 480,
+            "codecs": {
+              "$regex": "^avc1\\.4d401f"
+            }
+          }
+        }
+      },
+      {
+        "pointer": "/vt/value",
+        "match": {
+          "$contains": {
+            "width": 640,
+            "height": 360,
+            "codecs": {
+              "$regex": "^avc1\\.42c01e"
+            }
+          }
+        }
+      },
+      {
+        "pointer": "/at/value",
+        "match": {
+          "$len": 2
+        }
+      },
+      {
+        "pointer": "/at/value",
+        "match": {
+          "$contains": {
+            "language": "en",
+            "label": "English",
+            "active": true
+          }
+        }
+      },
+      {
+        "pointer": "/at/value",
+        "match": {
+          "$contains": {
+            "language": "hi",
+            "label": "Hindi",
+            "active": false
+          }
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$len": 3
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$contains": {
+            "language": "en",
+            "label": "English",
+            "forced": false
+          }
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$contains": {
+            "language": "en",
+            "label": "English (forced)",
+            "forced": true
+          }
+        }
+      },
+      {
+        "pointer": "/tt/value",
+        "match": {
+          "$contains": {
+            "language": "hi",
+            "label": "Hindi (forced)",
+            "forced": true
+          }
+        }
+      }
+    ],
+    "state": {
+      "state": "ready"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream hls-clear-vod: master playlist with EXT-X-STREAM-INF 1280x720 (avc1.64001f), 854x480 (avc1.4d401f), 640x360 (avc1.42c01e), each with AUDIO=\"aac\" and SUBTITLES=\"subs\"; EXT-X-MEDIA AUDIO en (NAME English, DEFAULT=YES) and hi (NAME Hindi, DEFAULT=NO); SUBTITLES English (FORCED=NO), English (forced) and Hindi (forced) (FORCED=YES).",
+    "Source.engine names the only engine for this load (§S2.1); a media element playing HLS natively hides the ladder and the renditions, so this vector pins Shaka (capability engineFormat:shaka.hls) and applies to the web platform only.",
+    "Audio: no preference, so DEFAULT=YES (en) is active. The codecs strings of the video tracks may carry the audio codec too (HLS CODECS lists both), hence the prefix match.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

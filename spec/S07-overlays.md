@@ -178,6 +178,8 @@ Further rules and defaults (normative; every one is encoded in `schemas/overlay/
 | `app` (default) | a top-level host above **all** app UI (menus, EPG, settings, other screens of the app), surviving in-app navigation | TRAI "fingerprint on all screens" inside an app |
 | `system` | above other apps and system UI | operator STBs and privileged builds only (Android system overlay window, Linux compositor top plane); falls back to `app` with `9004 OVERLAY_SCOPE_DOWNGRADED`. When an active profile requires `system` scope (`in-trai-sch3`, `in-trai-sch10` on STB builds), the fallback is a guard failure instead ([§S4.2](S04-configuration.md#s42-precedence-lowest--highest)): fatal at `create()` under `strict`, and every proof records `scope_achieved` so lost coverage is visible. Privileged rendering is verified per firmware in the device lab and recorded in the compat tables ([§S19.6](S19-conformance-suite.md#s196-compatibility-tables-device-workarounds)). |
 
+If the requested scope is unavailable, the host uses the widest offered scope below it and raises `9004` (browsers offer `player` and `app`).
+
 Layer order, top → bottom: **fingerprint › emergency › forced › osd › ticker › rating › player UI controls › ad overlays/SIMID › captions › sprite/image/logo › video**. Within a layer, higher `priority` is on top; ties go to the most recent. The fingerprint is never covered: if another overlay would overlap it, the other overlay stays where it is and the fingerprint (if random) re-places itself; a fixed fingerprint simply stays on top.
 
 ## S7.7 Scheduler

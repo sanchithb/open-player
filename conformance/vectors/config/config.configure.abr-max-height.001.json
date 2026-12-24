@@ -1,0 +1,170 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "config.configure.abr-max-height.001",
+  "title": "configure() of streaming.abr.maxHeight while playing applies at once (hot): the video switches to the 360p rendition",
+  "spec": [
+    "S4.6",
+    "S5.1",
+    "S2.1",
+    "S2.2"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    },
+    "streaming": {
+      "abr": {
+        "startBitrateKbps": 8000,
+        "capToViewport": false
+      }
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "configure": {
+        "streaming": {
+          "abr": {
+            "maxHeight": 360
+          }
+        }
+      },
+      "saveAs": "c1"
+    },
+    {
+      "waitFor": {
+        "event": "videoqualitychange",
+        "match": {
+          "to": {
+            "height": 360
+          }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 4
+          }
+        }
+      },
+      "timeoutMs": 15000
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/c1/value/applied",
+        "match": {
+          "$contains": "/streaming/abr/maxHeight"
+        }
+      },
+      {
+        "pointer": "/c1/value/rejected",
+        "match": []
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "videoqualitychange",
+            "match": {
+              "to": {
+                "height": 720
+              }
+            }
+          },
+          {
+            "type": "videoqualitychange",
+            "match": {
+              "from": {
+                "height": 720
+              },
+              "to": {
+                "height": 360,
+                "width": 640
+              },
+              "reason": "constraint"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/streams/dash-clear-vod/seg-0-00001\\.m4s$"
+      },
+      {
+        "method": "GET",
+        "urlPattern": "/streams/dash-clear-vod/seg-2-[0-9]+\\.m4s$"
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "Start: streaming.abr.startBitrateKbps 8000 (above the 2.5 Mbit/s top rung) and capToViewport false (the 640×360 view would otherwise cap the ladder, §S5.1 rule 4), so playback starts on Representation 0 (720p).",
+    "§S4.6: streaming.abr is applied hot (x-apply hot in config.schema.json), so configure() lists /streaming/abr/maxHeight in applied and the cap reaches the engine at once (setAbrConstraints, §S5.1 rule 4). The only rendition with height ≤ 360 is Representation 2 (640×360); the switch is reported as videoqualitychange with reason constraint (§S5 variantchange reasons: abr | manual | constraint | drm | startup) and later segments come from Representation 2.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

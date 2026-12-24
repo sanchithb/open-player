@@ -1,0 +1,105 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.engine.progressive-native.001",
+  "title": "Progressive MP4 with playback.engine auto plays through the media element (native engine preferred over Shaka's src= mode)",
+  "spec": [
+    "S5",
+    "S2.1"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": [
+    "web"
+  ],
+  "requires": [
+    "realMedia",
+    "engineFormat:native.progressive",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true
+    }
+  },
+  "source": "stream:progressive-mp4",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "getStats",
+      "saveAs": "st"
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/st/value/engine",
+        "match": "native"
+      },
+      {
+        "pointer": "/st/value/format",
+        "match": "progressive"
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          "loaded",
+          "firstframe",
+          "playing"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "SourceResolver (§7 module 4, §S5): with playback.engine auto the registered engines are tried in descending canPlay() preference. @openplayer/web registers Shaka (progressive: 10, last resort) and the native media-element engine (progressive MP4 the browser can decode: 30–40), so the native engine plays the file. getStats().engine names the engine of the current source (§S2.1 PlaybackStats).",
+    "Web platform only: engine IDs are platform-specific.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

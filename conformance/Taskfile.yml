@@ -6,6 +6,8 @@ vars:
   ROOT: '{{.ROOT | default (print .TASKFILE_DIR "/..")}}'
   VECTORS: '{{.VECTORS | default "conformance/vectors/**/*.json"}}'
   PORT: '{{.PORT | default "7700"}}'
+  BROWSERS: '{{.BROWSERS | default "chromium,firefox,webkit"}}'
+  MEDIA_ORIGIN: '{{.MEDIA_ORIGIN | default "http://127.0.0.1:8700"}}'
 
 tasks:
   build:
@@ -33,11 +35,11 @@ tasks:
       - node conformance/scripts/e2e.mjs --vectors "{{.VECTORS}}" --report conformance/reports/e2e.json --junit conformance/reports/e2e.junit.xml
 
   run:
-    desc: Start the runner and wait for any agent (e.g. a device in the lab) on ws://0.0.0.0:{{.PORT}}/agent
+    desc: "Start the runner and wait for any agent (e.g. a device in the lab) on ws://0.0.0.0:{{.PORT}}/agent; local: URLs resolve against MEDIA_ORIGIN (add -- --start-media-server to serve the streams from the runner)"
     dir: "{{.ROOT}}"
     deps: [build]
     cmds:
-      - node conformance/runner/dist/cli.js run --vectors "{{.VECTORS}}" --port {{.PORT}} --report conformance/reports/run.json --junit conformance/reports/run.junit.xml {{.CLI_ARGS}}
+      - node conformance/runner/dist/cli.js run --vectors "{{.VECTORS}}" --port {{.PORT}} --media-origin {{.MEDIA_ORIGIN}} --report conformance/reports/run.json --junit conformance/reports/run.junit.xml {{.CLI_ARGS}}
 
   agent:
     desc: Start the Node reference agent against a runner (RUNNER=ws://host:7700/agent)
@@ -45,6 +47,36 @@ tasks:
     deps: [build]
     cmds:
       - node conformance/agents/stub-node/dist/main.js --runner {{.RUNNER | default "ws://localhost:7700/agent"}}
+
+  web:build:
+    desc: Build @openplayer/core, @openplayer/web, the Shaka and native engines and the runner, then bundle the browser agent (esbuild)
+    dir: "{{.ROOT}}"
+    cmds:
+      - pnpm --filter @openplayer/core build
+      - pnpm --filter @openplayer/web build
+      - pnpm --filter @openplayer/engine-shaka build
+      - pnpm --filter @openplayer/engine-native build
+      - pnpm --filter @openplayer/conformance-runner build
+      - node conformance/agents/web/build.mjs
+
+  web:browsers:
+    desc: Install the Playwright browsers of the web agent (chromium, firefox, webkit; on Linux CI add --with-deps)
+    dir: "{{.ROOT}}"
+    cmds:
+      - pnpm --filter @openplayer/conformance-agent-web exec playwright install {{.CLI_ARGS}} chromium firefox webkit
+
+  e2e:web:
+    desc: Every vector in Chromium, Firefox and WebKit through the web agent and the local media server (BROWSERS=chromium,firefox,webkit)
+    dir: "{{.ROOT}}"
+    deps: ["web:build"]
+    cmds:
+      - node conformance/scripts/e2e-web.mjs --browsers {{.BROWSERS}} --vectors "{{.VECTORS}}" --reports conformance/reports {{.CLI_ARGS}}
+
+  web:agent:
+    desc: Open the web agent in one browser against a running runner (RUNNER=ws://127.0.0.1:7700/agent BROWSER=chromium MEDIA_ORIGIN=http://127.0.0.1:8700)
+    dir: "{{.ROOT}}"
+    cmds:
+      - node conformance/agents/web/driver.mjs --runner {{.RUNNER | default "ws://127.0.0.1:7700/agent"}} --browser {{.BROWSER | default "chromium"}} --media-origin {{.MEDIA_ORIGIN}} {{.CLI_ARGS}}
 
   derive:
     desc: Print the PRNG draws, layout arithmetic and bucket values the seeded vectors rely on

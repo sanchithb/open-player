@@ -1,0 +1,120 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "playback.tracks.preferred-audio-hi.001",
+  "title": "playback.preferredAudioLanguages [\"hi\"] selects the Hindi track at load; only Hindi audio segments are fetched",
+  "spec": [
+    "S4.7",
+    "S2.1",
+    "S15.4"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "preferredAudioLanguages": [
+        "hi"
+      ]
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "getAudioTracks",
+      "saveAs": "at"
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 3
+          }
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/at/value",
+        "match": {
+          "$contains": {
+            "language": "hi",
+            "active": true
+          }
+        }
+      },
+      {
+        "pointer": "/at/value",
+        "match": {
+          "$contains": {
+            "language": "en",
+            "active": false
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/streams/dash-clear-vod/seg-4-00001\\.m4s$"
+      },
+      {
+        "urlPattern": "/streams/dash-clear-vod/seg-3-[0-9]+\\.m4s$",
+        "absent": true
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clear-vod (conformance/streams.json, tools/test-streams): static MPD of 30.0 s; video AdaptationSet with Representations 0 (1280×720 avc1.64001f, @bandwidth 2512589), 1 (854×480 avc1.4d401f, 1204919), 2 (640×360 avc1.42c01e, 601213); audio AdaptationSets lang en (Label English, Role main, Representation 3) and lang hi (Label Hindi, Role dub, Representation 4); text/vtt AdaptationSets subtitles-en (Label English, Role subtitle), forced-en (Label English (forced), Role forced-subtitle), forced-hi (Label Hindi (forced), Role forced-subtitle). Segment URLs: init-<rep>.mp4, seg-<rep>-<nnnnn>.m4s (2 s each, from 00001).",
+    "playback.preferredAudioLanguages (config.schema.json ConfigPlayback): audio languages in order of preference; hi matches the AdaptationSet lang=\"hi\" (Representation 4), which is chosen although the en AdaptationSet carries Role main.",
+    "requests: audio segments of Representation 4 (hi) are fetched and none of Representation 3 (en): the preference applies at load, not after a switch.",
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+  ]
+}

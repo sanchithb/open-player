@@ -39,3 +39,4 @@ conformance/reports/
 .env
 .env.*
 !.env.example
+conformance/streams/generated/
