@@ -23,8 +23,9 @@ ADR 0001–0011 record the decisions taken with the project owner on 2026-12-18 
 | [0007](0007-event-sourced-analytics.md) | Event-sourced analytics | Accepted | 2026-12-18 |
 | [0008](0008-reference-backend-go.md) | Reference backend in Go, admin console in TypeScript/React | Accepted | 2026-12-18 |
 | [0009](0009-design-tokens.md) | Design tokens in W3C DTCG format, compiled by Style Dictionary | Accepted | 2026-12-18 |
-| [0010](0010-licensing.md) | Licensing | Accepted | 2026-12-18 |
+| [0010](0010-licensing.md) | Licensing | Superseded by 0012 | 2026-12-18 |
 | [0011](0011-shared-conformance-testing.md) | Shared conformance testing | Accepted | 2026-12-18 |
+| [0012](0012-licence-mitnc.md) | Licence MIT + NO CLAUDE (MITNC-1.0) | Accepted | 2026-12-24 |
 
 ## ADR or RFC?
 

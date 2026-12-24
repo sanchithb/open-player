@@ -1,8 +1,8 @@
 {
   "$schema": "https://openplayer.dev/schemas/icon-manifest/v1.json",
   "set": "default",
-  "license": "Apache-2.0",
-  "attribution": "Material Symbols by Google LLC, Apache License 2.0 (see schemas/icons/NOTICE); original artwork by OpenPlayer contributors, Apache License 2.0.",
+  "license": "Apache-2.0 AND LicenseRef-MITNC-1.0",
+  "attribution": "Material Symbols by Google LLC, Apache License 2.0 (see schemas/icons/NOTICE); original artwork by OpenPlayer contributors, MIT + NO CLAUDE License 1.0 (LICENSE).",
   "icons": {
     "icon.play": {
       "file": "icon-play.svg",
@@ -423,11 +423,11 @@
       "description": "AirPlay route picker (control airplay; Apple platforms and Safari).",
       "multicolor": false,
       "rtlMirror": false,
-      "sha256": "9649437a7288239aabcb8f324a8e399b0f347d91a25c8cc35a310d8f900aa70e",
+      "sha256": "81444b188567b5c72f4e7af5da7177a98a5880ca1a67128a31c90eba21533536",
       "source": {
         "kind": "original",
         "author": "OpenPlayer contributors",
-        "license": "Apache-2.0",
+        "license": "LicenseRef-MITNC-1.0",
         "note": "Material Symbols' airplay glyph imitates Apple's AirPlay icon (a trademark); a generic screen with a triangle is drawn instead. Apple platforms show the system AVRoutePickerView glyph."
       }
     },
@@ -904,11 +904,11 @@
       "description": "Built-in marker icon goal-net (§S8.1).",
       "multicolor": false,
       "rtlMirror": false,
-      "sha256": "f731787106eaacbd5b2c9ce12883ba36180ba2bc179772766824ff045ba05903",
+      "sha256": "c76461a9fd605596c993af9dea713c8a46a042dc3302cacc97a3b568fdf09203",
       "source": {
         "kind": "original",
         "author": "OpenPlayer contributors",
-        "license": "Apache-2.0",
+        "license": "LicenseRef-MITNC-1.0",
         "note": "Material Symbols has no goal-net glyph."
       }
     },
@@ -917,11 +917,11 @@
       "description": "Built-in marker icon card-yellow (§S8.1).",
       "multicolor": true,
       "rtlMirror": false,
-      "sha256": "d9f8ea67855ce9bf6bab0b6df52be2db566fa78d746ccb53cf78cfb7c87e1221",
+      "sha256": "87e5a6f1ceb876ac6c9cce1f05c07568da593992a578cf3aef674de10ddc95a7",
       "source": {
         "kind": "original",
         "author": "OpenPlayer contributors",
-        "license": "Apache-2.0",
+        "license": "LicenseRef-MITNC-1.0",
         "note": "Material Symbols has no referee-card glyph; the colour is the meaning, so the icon is multicolour."
       }
     },
@@ -930,11 +930,11 @@
       "description": "Built-in marker icon card-red (§S8.1).",
       "multicolor": true,
       "rtlMirror": false,
-      "sha256": "8f2e3184d3e3dbc24cca710be8c8501b802cd5f815c99255574564d023957a09",
+      "sha256": "a2a976ffaca8bb81d59ced208e6d360dbbed1fefa9457f6abb68971dc9fdf642",
       "source": {
         "kind": "original",
         "author": "OpenPlayer contributors",
-        "license": "Apache-2.0",
+        "license": "LicenseRef-MITNC-1.0",
         "note": "Material Symbols has no referee-card glyph; the colour is the meaning, so the icon is multicolour."
       }
     },

@@ -2,7 +2,7 @@
   "name": "@openplayer/core",
   "version": "0.0.0",
   "description": "Platform-neutral OpenPlayer core (spec logic shared by every TypeScript package): the Player facade (createPlayer), engine and PlatformServices contracts, reference test generator, configuration layering, macros, guards, playback state machine, overlay layout and scheduling, error mapping, logger; harness building blocks in @openplayer/core/testing.",
-  "license": "Apache-2.0",
+  "license": "LicenseRef-MITNC-1.0",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",

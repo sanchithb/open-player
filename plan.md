@@ -1,7 +1,7 @@
 # OpenPlayer — Master Plan & Technical Specification
 
 > **Working name:** "OpenPlayer" (matches the `open-player` folder). An unrelated MIT project called *OpenPlayerJS* already exists, so name clearance is task **G0.2**; if it fails, rename with one find/replace before the first publish.
-> **Document status:** Draft 1.1 · 2026-12-20 — Draft 1.0 (approved 2026-12-18) plus the G0 clarifications listed in Appendix C · Proposed licence for this document: CC-BY-4.0 · Code licence: Apache-2.0
+> **Document status:** Draft 1.1 · 2026-12-20 — Draft 1.0 (approved 2026-12-18) plus the G0 clarifications listed in Appendix C · Licence: MIT + NO CLAUDE License 1.0 (MITNC-1.0, `LicenseRef-MITNC-1.0`) for this document and the code, ADR 012
 > **Deliverable:** this file becomes `F:\open-player\plan.md`. Implementation then proceeds phase by phase, exactly as written here.
 
 ---
@@ -84,14 +84,15 @@ Each ADR becomes a file under `docs/adr/` in phase G0.
 | 007 | **Analytics** are event-sourced with a versioned schema, multiple sinks, persistent offline queue, sampling and privacy controls; the backend reference uses ClickHouse + Grafana. | Owner requirement (logs to URLs); group analytics need columnar aggregation. |
 | 008 | **Reference backend** services in Go; admin console in TypeScript/React. | Single static binaries for operators; one web stack for the console. |
 | 009 | **Design tokens** in W3C DTCG format compiled by Style Dictionary into CSS variables, Kotlin, Swift, C++ and BrightScript constants. | One theme drives every default UI. |
-| 010 | **Licensing:** code Apache-2.0 with DCO sign-off (no CLA); spec and docs CC-BY-4.0; no GPL/AGPL code linked into packages (LGPL only as dynamically linked system libraries such as GStreamer). | Patent grant, enterprise friendliness, TV-store compatibility. |
+| 010 | **Licensing** (licence choice superseded by 012): code Apache-2.0 with DCO sign-off (no CLA); spec and docs CC-BY-4.0; no GPL/AGPL code linked into packages (LGPL only as dynamically linked system libraries such as GStreamer). | Patent grant, enterprise friendliness, TV-store compatibility. |
 | 011 | **Testing** is shared: test vectors and expected outputs live once in `conformance/`; every platform has a harness, and TVs run a "conformance agent" app driven remotely. | Proves parity instead of hoping for it. |
+| 012 | **Licence:** all of OpenPlayer's own work (code, schemas, specification, documentation, original icons) is under the MIT + NO CLAUDE License 1.0 (MITNC-1.0, `LicenseRef-MITNC-1.0`, copyright "OpenPlayer contributors"): MIT terms for everyone except Anthropic, PBC and its affiliates, products and automated systems. Source-available, not OSI open source. Third-party files keep their licences; DCO sign-off and the rules of 010 on third-party code stay. | Owner's choice (2026-12-24). |
 
 ## 4. Principles
 
 1. **One contract, many implementations.** If two platforms behave differently for the same vector, it is a bug in one of them or in the spec.
 2. **Native where it counts.** Decoding, decryption, rendering and accessibility use platform facilities; we never fight the platform.
-3. **The server enforces, the client reports.** The client is open source and therefore untrusted for security decisions; entitlement, concurrency, geo-rules and forensic watermarking are enforced server-side; the client adds defence in depth (signed config and commands, tamper detection, proof logs).
+3. **The server enforces, the client reports.** The client's source is public and therefore untrusted for security decisions; entitlement, concurrency, geo-rules and forensic watermarking are enforced server-side; the client adds defence in depth (signed config and commands, tamper detection, proof logs).
 4. **Compliance is code.** A regulation becomes a profile (config preset + locks + runtime guards + tests + audit evidence).
 5. **Privacy by default.** Pseudonymous IDs, consent gating, data minimisation, no PII in URLs.
 6. **Everything observable.** Every failure has an error code (§S13), a log record (§S11) and an analytics event (§S10).
@@ -2320,7 +2321,7 @@ Detection (BE-4/BE-5): concurrency anomalies, many networks per account, hosting
 - OSS-Fuzz for every parser (MPD, M3U8, ISO-BMFF, MPEG-TS/PES/sections, SCTE-35, ID3, emsg, VAST/VMAP, WebVTT, TTML, CEA-608/708, overlay/command JSON, config, thumbnail maps, BIF) with libFuzzer (C++), Jazzer (JVM), Jazzer.js and Swift `-sanitize=fuzzer`.
 - Static analysis for every language: CodeQL for JavaScript/TypeScript, Java/Kotlin, Swift, C/C++, C# and Go; BrightScript and ArkTS have no CodeQL support, so they get their linters (bslint, ArkTS linter) with security rules enabled plus a mandatory second-reviewer security checklist on every pull request that touches them (`docs/security/static-analysis.md`); OpenSSF Scorecard ≥ 8; Renovate with lockfiles and a 7-day cool-down; hardware-key 2FA for maintainers; protected branches with required reviews.
 - `SECURITY.md`: GitHub private vulnerability reporting, 90-day disclosure, CVEs through the GitHub CNA.
-- EU Cyber Resilience Act: the project acts as an open-source software steward; integrators who place products on the EU market are manufacturers and use the SBOMs, VEX and LTS periods (§S20) for their duties (vulnerability reporting from 11 Sep 2026; main obligations from 11 Dec 2027).
+- EU Cyber Resilience Act: the licence is source-available (ADR 012), so whether the project qualifies as an open-source software steward needs counsel's review (G4.6); integrators who place products on the EU market are manufacturers and use the SBOMs, VEX and LTS periods (§S20) for their duties (vulnerability reporting from 11 Sep 2026; main obligations from 11 Dec 2027).
 
 ### S16.10 Secure coding rules
 
@@ -2803,7 +2804,7 @@ Global phases (G) organise the whole programme; platform phases (Part V) and bac
 
 | Task | Output |
 |---|---|
-| G0.1 | Monorepo (§9), `Taskfile.yml`, CODEOWNERS, branch protection, issue and PR templates, Apache-2.0 and CC-BY-4.0 licence files, DCO bot, Code of Conduct (Contributor Covenant 2.1) |
+| G0.1 | Monorepo (§9), `Taskfile.yml`, CODEOWNERS, branch protection, issue and PR templates, licence files (Apache-2.0 and CC-BY-4.0 in G0; MITNC-1.0 since ADR 012), DCO bot, Code of Conduct (Contributor Covenant 2.1) |
 | G0.2 | **Name clearance.** Trademark search (USPTO, EUIPO, WIPO, Indian Trade Marks Registry); domain; npm scope; Maven Central namespace (verified domain); NuGet prefix reservation; ohpm and ropm names. Rename before the first publish if any check fails. |
 | G0.3 | ADR 001–011 under `docs/adr/`; RFC process (`rfcs/`); spec site (Docusaurus) publishing Part III |
 | G0.4 | **DRM system-ID confirmation** against the DASH-IF system-ID registry (ChinaDRM/WisePlay, Marlin and the rest) plus key-system strings per platform → `schemas/drm/keysystems.json` |
@@ -3403,7 +3404,7 @@ Runners:
 | Name or trademark conflict (OpenPlayerJS) | medium / low | G0.2 before the first publish |
 | Licence contamination (GPL) | low / high | licence scanning in CI; ADR 010; Mahimahi used only as an external tool |
 | Parser vulnerabilities | medium / high | fuzzing, bounds-checked readers, security reviews |
-| The client is open source, so attackers can study it | certain / medium | server-side enforcement (principle 3); signed commands; covert-mark keys kept server-side |
+| The client's source is public, so attackers can study it | certain / medium | server-side enforcement (principle 3); signed commands; covert-mark keys kept server-side |
 | Codec patents | low / medium | platform decoders only; no bundled codecs |
 | Store-policy changes (remote code, tracking) | medium / medium | no remote code; host-supplied identifiers |
 | Maintainer burnout and funding | medium / high | governance, sponsors, a paid-support ecosystem |
@@ -3632,6 +3633,7 @@ Changes made to the approved Draft 1.0 during G0, before the schemas and the fir
 | C26 | §S1, §S2.1, §S4.2, §S4.4, §S13.1, §S19.1, §S19.2 | G1 (Kotlin port, 52-vector parity with the TS reference): JSON member order carries no meaning — lists built from member names use JCS order (replaces "patch order" for `configure()` results and "code-point order" for experiment variants); packages treat schema `format` as an annotation; an error that rejects a call carries the session in which the call was made; `engine.emit` batch semantics; `clock: virtual` for vectors that observe create-time work; `java.util.regex` joins the portable regex subset, which also governs `net.mock` patterns; the plain-JVM reference agent. vector `errors.api.rejection-session.001` pins the session of rejected calls with the `$sameAs` matcher (C27) | G1 |
 | C27 | §S2.1, §S3, §S4.5, §S5, §S13.3, §S19.1–§S19.4, WEB track | G1 (browser agent, 24 real-playback vectors in Chromium, Firefox and WebKit): `local:` strings in vectors and fault selection by path; the media server's request log joins `capture.requests`; real-media capability names; `$result` call arguments and the `$sameAs` matcher; screenshots answered `-32005` are skipped; product matrices cover every browser with per-runtime floors in the run script; track IDs stable per source; forced subtitles follow audio switches until the user picks a text track; the end of a VOD goes `playing` → `ended`; `constraint` reason for cap-driven switches; only network errors, timeouts, 408, 429 and 5xx are retried; `device.model` unknown on desktop browsers; the native engine claims HLS only where it exposes tracks | G1 |
 | C28 | §S2.1, §S5, §S19.2, WEB track | G1 (fixes for the defects the browser vectors found): video track IDs name the video stream and keep the audio; track change events whatever their cause; `constraint` only when new caps exclude the playing variant; Shaka retry policy and start-position handling; one URL space per vector on the media server. Open: `Retry-After` through Shaka; `capToViewport` and `minSwitchIntervalSec` applied only at `load()`; the Shaka rows of C25 in `schemas/errors/platform-mappings.json` | G1 |
+| C29 | §3 (ADR 012), principle 3, §S16.9, Part IV G0.1, Appendix T | Licence change chosen by the owner: the MIT + NO CLAUDE License 1.0 replaces Apache-2.0 (code) and CC-BY-4.0 (documentation) for all OpenPlayer work; the project is source-available; the CRA steward question goes to counsel (G4.6) | G1 |
 
 New configuration keys introduced by these changes: `playback.resume.headers`, `liveTv.headers`, `commands.transports[].headers` (all transport types), `overlays.fingerprint.schedule.initialDelaySec`, `analytics.sinks[].purpose`, `analytics.sinks[].queue.maxCriticalEvents`, `drm.keySystems.wiseplay.securityLevel`, `identity.salt`, `parental.pin.headers`, `logging.remote.format`, `logging.remote.headers`, `logging.crash.headers`, `ui.theme.base`, `ui.tv.markerKeys`, `ui.tv.statsKeySequence`, `drm.compat.ignoreCloseErrors`, `drm.casBridge.options`, `drm.keySystems.<system>.response.overlaysPath`, and the shapes of the §S14.6 schema-only keys and of `security.tls.pins[]` (all defined with defaults in `schemas/config.schema.json`). New error codes: `6107`, `9009`, `9010`. New end-user message key: `error.protected-playback`.
 
@@ -3668,7 +3670,7 @@ Every item of the original request, and where it is specified and built.
 | Artifacts on the playback bar (goal symbol) | §S8.1–S8.3; `markers.*` commands §S12.3; BE-8 live marker tool | P5; BE-8 |
 | Pre-, mid- and post-roll ads (plus SSAI, SGAI, pause ads) | §S9 | P6 |
 | One config file; every endpoint a URL; logs dumped to URLs | §S4, §S4.5, §S10.2, §S11 | P1, P4 |
-| Open source | ADR 010; Part VI governance | G0 |
+| Open source (now source-available under MITNC-1.0) | ADR 010, ADR 012; Part VI governance | G0 |
 | Top research papers; paid and open-source players | R1, R2, R3 | — |
 | "Anything else": accessibility, security, privacy, offline, live TV, conformance, versioning | §S15–S17, §S19, §S20, P8 | all tracks |
 

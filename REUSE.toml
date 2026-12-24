@@ -1,27 +1,32 @@
 # REUSE specification 3.3 (https://reuse.software): licence of every path.
-# Check with `reuse lint` (CI: .github/workflows/repo-hygiene.yml).
+# Check with `reuse lint` (CI: .github/workflows/repo-hygiene.yml). Licence choice: docs/adr/0012-licence-mitnc.md.
 version = 1
 
+# OpenPlayer's own work (code, build files, schemas, generated code, specification, documentation, original
+# icons): the MIT + NO CLAUDE License 1.0 (LICENSE, LICENSES/LicenseRef-MITNC-1.0.txt).
 [[annotations]]
 path = "**"
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 The OpenPlayer Authors"
-SPDX-License-Identifier = "Apache-2.0"
+SPDX-FileCopyrightText = "2026 OpenPlayer contributors"
+SPDX-License-Identifier = "LicenseRef-MITNC-1.0"
 
-[[annotations]]
-path = ["plan.md", "plan-audit.md", "spec/**", "rfcs/**", "**/*.md", "**/*.mdx"]
-precedence = "override"
-SPDX-FileCopyrightText = "2026 The OpenPlayer Authors"
-SPDX-License-Identifier = "CC-BY-4.0"
-
+# Third party: Material Symbols icons, copied unmodified (schemas/icons/NOTICE).
 [[annotations]]
 path = "schemas/icons/default/**"
 precedence = "override"
 SPDX-FileCopyrightText = "Google LLC"
 SPDX-License-Identifier = "Apache-2.0"
 
+# Original OpenPlayer icons inside the icon set.
 [[annotations]]
 path = ["schemas/icons/default/icon-airplay.svg", "schemas/icons/default/marker-goal-net.svg", "schemas/icons/default/marker-card-yellow.svg", "schemas/icons/default/marker-card-red.svg"]
 precedence = "override"
-SPDX-FileCopyrightText = "2026 The OpenPlayer Authors"
+SPDX-FileCopyrightText = "2026 OpenPlayer contributors"
+SPDX-License-Identifier = "LicenseRef-MITNC-1.0"
+
+# Third party: the Gradle wrapper (scripts carry their own Apache-2.0 header; the jar is Gradle's).
+[[annotations]]
+path = ["packages/android/gradlew", "packages/android/gradlew.bat", "packages/android/gradle/wrapper/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Gradle, Inc. and the original authors"
 SPDX-License-Identifier = "Apache-2.0"

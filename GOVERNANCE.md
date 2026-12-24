@@ -35,7 +35,7 @@ The release train, versioning, LTS and deprecation rules are those of §S20 and 
 
 ## Neutral home
 
-The project intends to move its trademarks, domains and accounts to a neutral open-source foundation after 1.0. Until then the project owner holds them in trust for the project and transfers them on the TSC's request.
+The project intends to move its trademarks, domains and accounts to a neutral foundation after 1.0. Until then the project owner holds them in trust for the project and transfers them on the TSC's request.
 
 ## Contacts
 

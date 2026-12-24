@@ -17,6 +17,7 @@ Decisions of the project owner (acting as the TSC until it is formed, [GOVERNANC
 | 2026-12-23 | WEB-1 engine contract, format detection, track selection, retry and logging details, as built in the reference web player. | plan.md Appendix C (C25) |
 | 2026-12-24 | JSON member order carries no meaning anywhere: lists built from member names (`configure()` results, `7006` warnings, experiment variants) use JCS order (UTF-16 code units), refining the 2026-12-22 experiment-order decision. Packages treat schema `format` as an annotation. An error that rejects a call carries the session in which the call was made. | plan.md Appendix C (C26) |
 | 2026-12-24 | Real-media conformance rules (fault selection by URL path, merged request logs, per-browser capability floors) and the player behaviour the browser vectors pinned (end of VOD, `constraint` switches, forced subtitles following audio, no retry of 4xx other than 408/429, `device.model` unknown on desktop browsers). | plan.md Appendix C (C27) |
+| 2026-12-24 | Licence: the MIT + NO CLAUDE License 1.0 (MITNC-1.0, copyright "OpenPlayer contributors") replaces Apache-2.0 and CC-BY-4.0 for all of OpenPlayer's own work; third-party files keep their licences. The project is source-available. | [ADR 0012](../adr/0012-licence-mitnc.md); plan.md Appendix C (C29) |
 
 ## Open decisions (owner)
 

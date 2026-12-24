@@ -23,7 +23,7 @@ This is the normative OpenPlayer specification: Part III ("Shared Specification"
 |---|---|
 | Document status | Draft 1.1 |
 | Date | 2026-12-20 — Draft 1.0 (approved 2026-12-18) plus the G0 clarifications listed in Appendix C |
-| Licence | Proposed licence for this document: CC-BY-4.0 · Code licence: Apache-2.0 |
+| Licence | Licence: MIT + NO CLAUDE License 1.0 (MITNC-1.0, `LicenseRef-MITNC-1.0`) for this document and the code, ADR 012 |
 | Specification version | Pre-release draft. Spec 1.0-beta is frozen at G1.5 and tagged `spec-1.0-beta` at the end of G1; `specVersion` is MAJOR.MINOR ([§S20](S20-versioning.md)). |
 | Source of truth | `plan.md`, Part III, until spec 1.0-beta; see [How this specification changes](#how-this-specification-changes). |
 

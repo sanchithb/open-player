@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Unit tests for extract-spec.mjs. Run: node --test tools/spec-tools/
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

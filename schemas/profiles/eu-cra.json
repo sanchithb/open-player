@@ -86,7 +86,7 @@
   "tests": ["conformance/vectors/compliance/eu-cra/*"],
   "evidence": ["sbom", "vex", "conformance-report"],
   "notes": [
-    "The OpenPlayer project acts as an open-source software steward; integrators that place products on the EU market are manufacturers and use the SBOMs, VEX statements and LTS periods (§S16.9, §S20) for their duties.",
+    "OpenPlayer's licence is source-available (MITNC-1.0, ADR 0012), so whether the project qualifies as an open-source software steward needs counsel's review (G4.6); integrators that place products on the EU market are manufacturers and use the SBOMs, VEX statements and LTS periods (§S16.9, §S20) for their duties.",
     "Vulnerability reporting applies from 11 Sep 2026 and the main obligations from 11 Dec 2027."
   ]
 }

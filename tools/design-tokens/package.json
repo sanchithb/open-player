@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Design-token build (Style Dictionary) and default icon import (G0.8).",
-  "license": "Apache-2.0",
+  "license": "LicenseRef-MITNC-1.0",
   "type": "module",
   "scripts": {
     "build": "node src/build.mjs",

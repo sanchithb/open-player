@@ -1,6 +1,6 @@
 # OpenPlayer
 
-OpenPlayer is an open-source video player project: **one specification, one configuration file and one analytics schema, implemented as a native package for every platform** — web browsers, Samsung Tizen, LG webOS and other web TVs, Android and Android TV, Apple platforms, Linux and RDK set-top boxes, Windows and Xbox, Roku, HarmonyOS, and the common cross-platform frameworks.
+OpenPlayer is a source-available video player project: **one specification, one configuration file and one analytics schema, implemented as a native package for every platform** — web browsers, Samsung Tizen, LG webOS and other web TVs, Android and Android TV, Apple platforms, Linux and RDK set-top boxes, Windows and Xbox, Roku, HarmonyOS, and the common cross-platform frameworks.
 
 It targets operators and streaming services that need the same behaviour on every screen: multi-DRM (Widevine, PlayReady, FairPlay, OpenCDM, ClearKey), operator on-screen messages and ECM/EMM-class fingerprinting, regulatory compliance profiles (India TRAI, US FCC, Korea, EU and others), detailed analytics sent to any URL, client- and server-side ads, and a fully themeable UI.
 
@@ -39,4 +39,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request: every com
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability privately.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1.
 - [TRADEMARKS.md](TRADEMARKS.md) — use of the project name and logo.
-- Code is licensed under the [Apache License 2.0](LICENSE). The specification and documentation are licensed under [CC BY 4.0](LICENSES/CC-BY-4.0.txt). [REUSE.toml](REUSE.toml) records the licence of every path, and [NOTICE](NOTICE) lists third-party material.
+- Licence: the [MIT + NO CLAUDE License, version 1.0](LICENSE) (MITNC-1.0, SPDX `LicenseRef-MITNC-1.0`) for OpenPlayer's code, specification and documentation: MIT terms for everyone except Anthropic, PBC and its affiliates, products and automated systems. It is source-available, not an OSI-approved open-source licence. Third-party files keep their own licences: [REUSE.toml](REUSE.toml) records the licence of every path and [NOTICE](NOTICE) lists third-party material. [ADR 0012](docs/adr/0012-licence-mitnc.md) records the choice.

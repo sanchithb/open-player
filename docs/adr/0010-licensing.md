@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR 0012
 date: 2026-12-18
 decision-makers: Project owner
 title: "ADR 0010: Licensing"
@@ -8,7 +8,7 @@ sidebar_label: "0010 Licensing"
 
 # ADR 0010: Licensing
 
-**Status:** Accepted · **Date:** 2026-12-18 · **Decision-makers:** project owner
+**Status:** Superseded by [ADR 0012](0012-licence-mitnc.md) on 2026-12-24 (the licence choice; the rules on third-party licences, contributions and codecs still apply) · **Date:** 2026-12-18 · **Decision-makers:** project owner
 
 ## Context and Problem Statement
 

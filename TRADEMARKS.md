@@ -1,6 +1,6 @@
 # Trademark and logo policy
 
-The code and documentation of OpenPlayer are open source, but the project's name and logo identify the project and its conformance claims, so their use has rules. This policy implements plan.md task G0.12.
+The code and documentation of OpenPlayer are source-available under the MIT + NO CLAUDE License ([LICENSE](LICENSE)), but the project's name and logo identify the project and its conformance claims, so their use has rules. This policy implements plan.md task G0.12.
 
 > **Name clearance is pending (task G0.2).** "OpenPlayer" is a working name: an unrelated MIT-licensed web player named OpenPlayerJS already exists. If the clearance fails, the project is renamed before its first release and this policy then applies to the new name. No trademark has been registered yet.
 

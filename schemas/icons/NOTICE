@@ -9,8 +9,8 @@ This set contains icons from Material Symbols:
 schemas/icons/icons.json names the source glyph of every file.
 
 icon-airplay.svg, marker-goal-net.svg, marker-card-yellow.svg and marker-card-red.svg
-are original artwork by the OpenPlayer contributors, licensed under the Apache License,
-Version 2.0.
+are original artwork by the OpenPlayer contributors, licensed under the MIT + NO CLAUDE
+License, version 1.0 (LicenseRef-MITNC-1.0; see LICENSE at the repository root).
 
 AirPlay is a trademark of Apple Inc. icon-airplay.svg is a generic drawing of a screen
 with a triangle and is not Apple's AirPlay icon.

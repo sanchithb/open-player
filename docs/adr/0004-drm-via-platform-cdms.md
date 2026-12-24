@@ -18,7 +18,7 @@ Operators need Widevine, PlayReady, FairPlay, OpenCDM, ClearKey, OMA DRM and, wh
 
 - Licensing: Widevine and PlayReady CDMs and porting kits are licensed to device makers, not to open-source projects. Shipping proprietary CDMs or porting kits is a non-goal ([§2](../../spec/plan-context.md#2-goals-non-goals-and-success-metrics)).
 - Security: studios require a hardware root of trust for premium content (for example MovieLabs ECP, [§S18.11](../../spec/S18-compliance-profiles.md#s1811-industry-and-other-regions)); content keys must not be extractable on the client ([§S16.1](../../spec/S16-security.md#s161-threat-model)).
-- The repository must stay redistributable under Apache-2.0 ([ADR 0010](0010-licensing.md)).
+- The repository must stay redistributable under the project licence ([ADR 0012](0012-licence-mitnc.md)).
 - Operator STBs carry vendor CDMs and CAS that the player must use, not replace.
 - Open CI needs protected playback that anyone can run.
 

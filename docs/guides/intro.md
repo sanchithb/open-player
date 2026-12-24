@@ -6,7 +6,7 @@ sidebar_position: 1
 
 # Getting started
 
-OpenPlayer is an open-source video player project for broadcasters, IPTV, DTH and cable operators and OTT services. It is built around one normative specification, one JSON configuration format and one conformance suite. Each platform gets a native package in its own language, built on that platform's strongest media engine, and the shared conformance vectors prove that the packages behave the same.
+OpenPlayer is a source-available video player project for broadcasters, IPTV, DTH and cable operators and OTT services. It is built around one normative specification, one JSON configuration format and one conformance suite. Each platform gets a native package in its own language, built on that platform's strongest media engine, and the shared conformance vectors prove that the packages behave the same.
 
 ## Current status
 
@@ -41,4 +41,4 @@ node tools/spec-tools/extract-spec.mjs      # regenerate spec/ only
 
 ## Licences
 
-The specification and the documentation are licensed under CC-BY-4.0; code is licensed under Apache-2.0 ([ADR 010](../adr/0010-licensing.md)).
+The code, the specification and the documentation are licensed under the MIT + NO CLAUDE License, version 1.0 (MITNC-1.0): MIT terms for everyone except Anthropic, PBC and its affiliates, products and automated systems. It is source-available, not an OSI-approved open-source licence; third-party files keep their own licences ([ADR 0012](../adr/0012-licence-mitnc.md)).

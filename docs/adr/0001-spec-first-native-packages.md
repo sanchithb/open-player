@@ -40,7 +40,7 @@ Chosen option: **"Spec-first, native packages"**, because it is the only option 
 
 - Good, because each integrator uses a native package with the platform's own conventions ([§S2.3](../../spec/S02-public-api.md#s23-language-mapping) maps async calls, events, errors, complex types and threading per language).
 - Good, because each package runs on the platform's strongest media engine and DRM ([ADR 0003](0003-engine-strategy.md), [ADR 0004](0004-drm-via-platform-cdms.md)).
-- Good, because the specification is the single place where behaviour is decided, and it is public (CC-BY-4.0, [ADR 0010](0010-licensing.md)).
+- Good, because the specification is the single place where behaviour is decided, and it is public (under the project licence, [ADR 0012](0012-licence-mitnc.md)).
 - Bad, because several implementations must be built and maintained; [ADR 0002](0002-four-main-implementations.md) limits them to four main languages plus BrightScript and ArkTS, and the plan sizes the team at about 30 people.
 - Bad, because behaviour can drift between implementations; drift is caught by the conformance suite ([ADR 0011](0011-shared-conformance-testing.md)) and every ambiguity becomes a spec change with a vector.
 - Bad, because the specification must be precise enough that two teams cannot read it differently; this is why spec changes go through an [RFC](../../rfcs/README.md) after spec 1.0-beta.
@@ -68,7 +68,7 @@ Chosen option: **"Spec-first, native packages"**, because it is the only option 
 ### Wrap a commercial player SDK
 
 - Good, because playback works on day one on the SDK's platforms.
-- Bad, because commercial SDKs are proprietary, which conflicts with an Apache-2.0 open-source project, and each has its own API and configuration.
+- Bad, because commercial SDKs are proprietary, which conflicts with a project whose source is public, and each has its own API and configuration.
 - Bad, because none offers the operator features the project exists for (CAS-grade fingerprinting and OSD, compliance evidence) across browsers, TVs, STBs and mobile ([Plan context §1](../../spec/plan-context.md#1-context)).
 
 ### One TypeScript implementation everywhere

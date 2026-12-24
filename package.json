@@ -2,7 +2,7 @@
   "name": "openplayer-monorepo",
   "private": true,
   "description": "OpenPlayer: one specification, a native player package for every platform.",
-  "license": "Apache-2.0",
+  "license": "LicenseRef-MITNC-1.0",
   "packageManager": "pnpm@9.15.4",
   "engines": {
     "node": ">=22.12"

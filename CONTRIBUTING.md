@@ -85,7 +85,7 @@ By making a contribution to this project, I certify that:
 
 The sign-off must use your real name and an email address you control. The DCO check runs on every pull request; a missing sign-off can be fixed with `git commit --amend -s` or `git rebase --signoff`.
 
-Code you contribute is licensed under the Apache License 2.0; documentation and specification text under CC BY 4.0 ([REUSE.toml](REUSE.toml) says which applies to each path). Do not copy code from projects under incompatible licences (GPL, AGPL, SSPL, "non-commercial" licences) — see [docs/legal/licence-policy.md](docs/legal/licence-policy.md).
+What you contribute is licensed under the licence [REUSE.toml](REUSE.toml) records for its path: for OpenPlayer's own files — code, specification and documentation — the project licence, the MIT + NO CLAUDE License 1.0 ([LICENSE](LICENSE), `LicenseRef-MITNC-1.0`; [ADR 0012](docs/adr/0012-licence-mitnc.md)). In the DCO above, "the open source license indicated in the file" means that licence. It is source-available rather than OSI open source: it grants MIT terms to everyone except Anthropic, PBC and its affiliates, products and automated systems. Do not copy code from projects under incompatible licences (GPL, AGPL, SSPL, "non-commercial" licences) — see [docs/legal/licence-policy.md](docs/legal/licence-policy.md).
 
 ## 5. AI-assisted contributions
 

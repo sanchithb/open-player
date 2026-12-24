@@ -200,7 +200,7 @@ const config: Config = {
           ],
         },
       ],
-      copyright: 'Specification and documentation: CC-BY-4.0. Code: Apache-2.0.',
+      copyright: 'Copyright (c) 2026 OpenPlayer contributors. Code, specification and documentation: MIT + NO CLAUDE License 1.0 (MITNC-1.0).',
     },
     mermaid: {theme: {light: 'neutral', dark: 'dark'}},
     prism: {

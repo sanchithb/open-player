@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Reference test streams, local media server and ClearKey licence fixture (BE-7 minimal, G1).",
-  "license": "Apache-2.0",
+  "license": "LicenseRef-MITNC-1.0",
   "type": "module",
   "exports": {
     "./server": "./server.mjs",

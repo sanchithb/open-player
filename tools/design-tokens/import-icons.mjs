@@ -26,7 +26,7 @@ export const MANIFEST = path.join(ICONS_DIR, "icons.json");
 const PACKAGE = "@material-symbols/svg-400";
 const STYLE = "outlined";
 
-const ORIGINAL = { kind: "original", author: "OpenPlayer contributors", license: "Apache-2.0" };
+const ORIGINAL = { kind: "original", author: "OpenPlayer contributors", license: "LicenseRef-MITNC-1.0" };
 
 /**
  * key → [material name, FILL axis, description, options] or ["original", note, description, options].
@@ -143,8 +143,8 @@ export function plan() {
   const manifest = {
     $schema: "https://openplayer.dev/schemas/icon-manifest/v1.json",
     set: "default",
-    license: "Apache-2.0",
-    attribution: "Material Symbols by Google LLC, Apache License 2.0 (see schemas/icons/NOTICE); original artwork by OpenPlayer contributors, Apache License 2.0.",
+    license: "Apache-2.0 AND LicenseRef-MITNC-1.0",
+    attribution: "Material Symbols by Google LLC, Apache License 2.0 (see schemas/icons/NOTICE); original artwork by OpenPlayer contributors, MIT + NO CLAUDE License 1.0 (LICENSE).",
     icons,
   };
   return { files, manifest: formatJson(manifest), version };

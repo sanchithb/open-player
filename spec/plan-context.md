@@ -81,14 +81,15 @@ Each ADR becomes a file under `docs/adr/` in phase G0.
 | 007 | **Analytics** are event-sourced with a versioned schema, multiple sinks, persistent offline queue, sampling and privacy controls; the backend reference uses ClickHouse + Grafana. | Owner requirement (logs to URLs); group analytics need columnar aggregation. |
 | 008 | **Reference backend** services in Go; admin console in TypeScript/React. | Single static binaries for operators; one web stack for the console. |
 | 009 | **Design tokens** in W3C DTCG format compiled by Style Dictionary into CSS variables, Kotlin, Swift, C++ and BrightScript constants. | One theme drives every default UI. |
-| 010 | **Licensing:** code Apache-2.0 with DCO sign-off (no CLA); spec and docs CC-BY-4.0; no GPL/AGPL code linked into packages (LGPL only as dynamically linked system libraries such as GStreamer). | Patent grant, enterprise friendliness, TV-store compatibility. |
+| 010 | **Licensing** (licence choice superseded by 012): code Apache-2.0 with DCO sign-off (no CLA); spec and docs CC-BY-4.0; no GPL/AGPL code linked into packages (LGPL only as dynamically linked system libraries such as GStreamer). | Patent grant, enterprise friendliness, TV-store compatibility. |
 | 011 | **Testing** is shared: test vectors and expected outputs live once in `conformance/`; every platform has a harness, and TVs run a "conformance agent" app driven remotely. | Proves parity instead of hoping for it. |
+| 012 | **Licence:** all of OpenPlayer's own work (code, schemas, specification, documentation, original icons) is under the MIT + NO CLAUDE License 1.0 (MITNC-1.0, `LicenseRef-MITNC-1.0`, copyright "OpenPlayer contributors"): MIT terms for everyone except Anthropic, PBC and its affiliates, products and automated systems. Source-available, not OSI open source. Third-party files keep their licences; DCO sign-off and the rules of 010 on third-party code stay. | Owner's choice (2026-12-24). |
 
 ### 4. Principles
 
 1. **One contract, many implementations.** If two platforms behave differently for the same vector, it is a bug in one of them or in the spec.
 2. **Native where it counts.** Decoding, decryption, rendering and accessibility use platform facilities; we never fight the platform.
-3. **The server enforces, the client reports.** The client is open source and therefore untrusted for security decisions; entitlement, concurrency, geo-rules and forensic watermarking are enforced server-side; the client adds defence in depth (signed config and commands, tamper detection, proof logs).
+3. **The server enforces, the client reports.** The client's source is public and therefore untrusted for security decisions; entitlement, concurrency, geo-rules and forensic watermarking are enforced server-side; the client adds defence in depth (signed config and commands, tamper detection, proof logs).
 4. **Compliance is code.** A regulation becomes a profile (config preset + locks + runtime guards + tests + audit evidence).
 5. **Privacy by default.** Pseudonymous IDs, consent gating, data minimisation, no PII in URLs.
 6. **Everything observable.** Every failure has an error code ([§S13](S13-errors.md)), a log record ([§S11](S11-logging-and-diagnostics.md)) and an analytics event ([§S10](S10-analytics.md)).

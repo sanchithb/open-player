@@ -42,6 +42,12 @@ tasks:
       - task: tokens:check
       - task: docs:spec:check
       - task: plan:check
+      - task: licence:check
+
+  licence:check:
+    desc: Fail if LICENSE, its REUSE copy, a published package's LICENSE or a package.json licence field disagree (ADR 0012)
+    cmds:
+      - node tools/scripts/check-licence.mjs
 
   test:
     desc: Run every test suite available on this machine (Swift runs only on macOS)

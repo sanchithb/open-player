@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 /**
  * extract-spec.mjs: generates spec/ (the normative OpenPlayer specification) from plan.md.
  *

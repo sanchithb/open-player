@@ -107,7 +107,7 @@ Detection (BE-4/BE-5): concurrency anomalies, many networks per account, hosting
 - OSS-Fuzz for every parser (MPD, M3U8, ISO-BMFF, MPEG-TS/PES/sections, SCTE-35, ID3, emsg, VAST/VMAP, WebVTT, TTML, CEA-608/708, overlay/command JSON, config, thumbnail maps, BIF) with libFuzzer (C++), Jazzer (JVM), Jazzer.js and Swift `-sanitize=fuzzer`.
 - Static analysis for every language: CodeQL for JavaScript/TypeScript, Java/Kotlin, Swift, C/C++, C# and Go; BrightScript and ArkTS have no CodeQL support, so they get their linters (bslint, ArkTS linter) with security rules enabled plus a mandatory second-reviewer security checklist on every pull request that touches them (`docs/security/static-analysis.md`); OpenSSF Scorecard ≥ 8; Renovate with lockfiles and a 7-day cool-down; hardware-key 2FA for maintainers; protected branches with required reviews.
 - `SECURITY.md`: GitHub private vulnerability reporting, 90-day disclosure, CVEs through the GitHub CNA.
-- EU Cyber Resilience Act: the project acts as an open-source software steward; integrators who place products on the EU market are manufacturers and use the SBOMs, VEX and LTS periods ([§S20](S20-versioning.md)) for their duties (vulnerability reporting from 11 Sep 2026; main obligations from 11 Dec 2027).
+- EU Cyber Resilience Act: the licence is source-available (ADR 012), so whether the project qualifies as an open-source software steward needs counsel's review (G4.6); integrators who place products on the EU market are manufacturers and use the SBOMs, VEX and LTS periods ([§S20](S20-versioning.md)) for their duties (vulnerability reporting from 11 Sep 2026; main obligations from 11 Dec 2027).
 
 ## S16.10 Secure coding rules
 

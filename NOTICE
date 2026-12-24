@@ -1,14 +1,14 @@
 OpenPlayer
-Copyright 2026 The OpenPlayer Authors
+Copyright (c) 2026 OpenPlayer contributors
 
-This product includes software and documentation developed by
-The OpenPlayer Authors (see the version-control history for the
-list of contributors).
+This product includes software and documentation developed by the
+OpenPlayer contributors (see the version-control history for the list).
 
-Source code is licensed under the Apache License, Version 2.0
-(LICENSE). The specification and documentation (plan.md, spec/,
-docs/, rfcs/ and Markdown files) are licensed under the Creative
-Commons Attribution 4.0 International licence (LICENSES/CC-BY-4.0.txt).
+OpenPlayer's own work -- source code, build files, schemas, generated
+code, the specification (plan.md, spec/), documentation and the original
+icons -- is licensed under the MIT + NO CLAUDE License, version 1.0
+(MITNC-1.0, SPDX identifier LicenseRef-MITNC-1.0; see LICENSE). It is a
+source-available licence, not an OSI-approved open-source licence.
 REUSE.toml records the licence of every path.
 
 Third-party material included in this repository is listed below
@@ -23,4 +23,10 @@ licensed under the Apache License, Version 2.0
 from the npm package @material-symbols/svg-400 0.51.0 into
 schemas/icons/default/ (see schemas/icons/NOTICE). The icons
 icon-airplay, marker-goal-net, marker-card-yellow and marker-card-red
-are original OpenPlayer artwork.
+are original OpenPlayer artwork under LICENSE (MITNC-1.0).
+
+----------------------------------------------------------------------
+Gradle wrapper (packages/android/gradlew, gradlew.bat, gradle/wrapper/)
+
+Copyright Gradle, Inc. and the original authors, licensed under the
+Apache License, Version 2.0 (LICENSES/Apache-2.0.txt).

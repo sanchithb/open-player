@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Browser conformance agent for the WEB track, driven by Playwright (§S19.2).",
-  "license": "Apache-2.0",
+  "license": "LicenseRef-MITNC-1.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
