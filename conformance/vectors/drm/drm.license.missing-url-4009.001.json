@@ -1,0 +1,114 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.missing-url-4009.001",
+  "title": "No license URL in Source.drm, drm.keySystems or the content: fatal 4009 DRM_LICENSE_URL_MISSING, nothing is sent",
+  "spec": [
+    "S6.2",
+    "S13.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {}
+      }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 0
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "urlPattern": ".",
+        "absent": true
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "drm:error",
+            "match": {
+              "code": 4009
+            }
+          },
+          {
+            "type": "error",
+            "match": {
+              "code": 4009,
+              "name": "DRM_LICENSE_URL_MISSING",
+              "severity": "fatal"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/load1/error/code",
+        "match": 4009
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "errors": [
+      4009
+    ]
+  },
+  "notes": [
+    "§S6.2: none of the three sources gives a URL (the scripted challenge carries no content URL)."
+  ]
+}

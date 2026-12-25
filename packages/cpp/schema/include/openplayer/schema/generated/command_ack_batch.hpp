@@ -10,16 +10,6 @@ struct CommandAckBatch;
 struct CommandAck;
 struct CommandAckDetails;
 
-/// Batch of command acknowledgements (§S12.4): the body of POST commands.ackUrl (reference backend /v1/acks, BE-2), the acks member of a WebSocket ack message, or the payload of an MQTT message on op/v1/acks/{deviceIdHash}. At most 20 acks per batch; acks are persisted and retried with the analytics backoff (§S10.7 rule 3) until the server accepts the batch (HTTP 2xx, WebSocket acked, MQTT PUBACK).
-///
-/// Spec: §S12.4. Since: 1.0.
-struct CommandAckBatch {
-    /// Acknowledgements in the order the statuses were reached (§S12.4).
-    std::vector<CommandAck> acks{};
-
-    bool operator==(const CommandAckBatch&) const = default;
-};
-
 /// Acknowledgement status (§S12.4).
 enum class CommandAckStatus {
     kReceived, ///< Passed verification steps 1–7 (§S12.2), or held until notBefore.
@@ -71,6 +61,16 @@ struct CommandAck {
     std::optional<CommandAckDetails> details;
 
     bool operator==(const CommandAck&) const = default;
+};
+
+/// Batch of command acknowledgements (§S12.4): the body of POST commands.ackUrl (reference backend /v1/acks, BE-2), the acks member of a WebSocket ack message, or the payload of an MQTT message on op/v1/acks/{deviceIdHash}. At most 20 acks per batch; acks are persisted and retried with the analytics backoff (§S10.7 rule 3) until the server accepts the batch (HTTP 2xx, WebSocket acked, MQTT PUBACK).
+///
+/// Spec: §S12.4. Since: 1.0.
+struct CommandAckBatch {
+    /// Acknowledgements in the order the statuses were reached (§S12.4).
+    std::vector<CommandAck> acks{};
+
+    bool operator==(const CommandAckBatch&) const = default;
 };
 
 void to_json(nlohmann::json& j, const CommandAckBatch& x);

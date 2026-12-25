@@ -16,8 +16,10 @@
  *
  * Side effect: the registration is global to the shaka namespace, so other players of the page built on the same
  * namespace get the same policy. Requests of other types (license, server certificate, timing, …) are untouched:
- * the DRM path (§S6.4) has its own retry rules.
+ * the DRM path (§S6.4) has its own retry rules. The same plugin answers the requests an engine routed through the
+ * license pipeline (drm.ts): licences, server certificates and HLS AES-128 keys.
  */
+import { routeOf } from "./drm.js";
 import { RequestTypeCodes, isShakaError } from "./error-map.js";
 import type { ShakaNamespace } from "./shaka-types.js";
 
@@ -57,9 +59,31 @@ export interface AbortableLike<T> {
 /** shaka.extern.SchemePlugin, loosely typed. */
 export type SchemePluginLike = (uri: string, request: unknown, requestType: number, progressUpdated: unknown, headersReceived: unknown, config: unknown) => AbortableLike<unknown>;
 
-/** Wraps a scheme plugin with the policy; `Op` is shaka.util.AbortableOperation. */
-export function retryPolicyPlugin(inner: SchemePluginLike, Op: new (promise: Promise<unknown>, onAbort: () => unknown) => AbortableLike<unknown>): SchemePluginLike {
+/**
+ * Wraps a scheme plugin with the policy; `Op` is shaka.util.AbortableOperation. A request object the engine routed
+ * through the license pipeline (drm.ts routeRequest: licences, server certificates, HLS AES-128 keys) is answered by
+ * its route instead of the network: status 200 with the pipeline's body, or the route's rejection. An abort rejects
+ * with `aborted()` (Shaka's OPERATION_ABORTED) when given.
+ */
+export function retryPolicyPlugin(inner: SchemePluginLike, Op: new (promise: Promise<unknown>, onAbort: () => unknown) => AbortableLike<unknown>, aborted?: () => unknown): SchemePluginLike {
   return (uri, request, requestType, progressUpdated, headersReceived, config) => {
+    const route = routeOf(request);
+    if (route) {
+      const started = Date.now();
+      const ctl: { abort?: (e: unknown) => void } = {};
+      const abortP = new Promise<never>((_, rej) => {
+        ctl.abort = rej;
+      });
+      const promise = Promise.race([
+        route(uri, requestType).then((data) => ({ uri, originalUri: uri, data, headers: {}, status: 200, timeMs: Date.now() - started, fromCache: false, originalRequest: request })),
+        abortP,
+      ]);
+      promise.catch(() => undefined);
+      return new Op(promise, () => {
+        ctl.abort?.(aborted ? aborted() : new Error("aborted"));
+        return Promise.resolve();
+      });
+    }
     const op = inner(uri, request, requestType, progressUpdated, headersReceived, config);
     const promise = op.promise.catch((e: unknown) => {
       throw applyRetryPolicy(e, requestType);
@@ -74,7 +98,10 @@ interface ShakaNetLike {
     HttpFetchPlugin?: { isSupported(): boolean; parse: SchemePluginLike };
     HttpXHRPlugin?: { parse: SchemePluginLike };
   };
-  util: { AbortableOperation: new (promise: Promise<unknown>, onAbort: () => unknown) => AbortableLike<unknown> };
+  util: {
+    AbortableOperation: new (promise: Promise<unknown>, onAbort: () => unknown) => AbortableLike<unknown>;
+    Error?: (new (severity: number, category: number, code: number, ...data: unknown[]) => unknown) & { Severity?: Record<string, number>; Category?: Record<string, number>; Code?: Record<string, number> };
+  };
 }
 
 const installed = new WeakSet<object>();
@@ -92,7 +119,9 @@ export function installRetryPolicy(shaka: ShakaNamespace): void {
   }
   const inner = fetchSupported ? ns.net.HttpFetchPlugin!.parse : ns.net.HttpXHRPlugin?.parse;
   if (!inner) return;
-  const plugin = retryPolicyPlugin(inner, ns.util.AbortableOperation);
+  const E = ns.util.Error;
+  const aborted = E ? () => new E(E.Severity?.CRITICAL ?? 2, E.Category?.PLAYER ?? 7, E.Code?.OPERATION_ABORTED ?? 7001) : undefined;
+  const plugin = retryPolicyPlugin(inner, ns.util.AbortableOperation, aborted);
   const NE = ns.net.NetworkingEngine;
   for (const scheme of ["http", "https"]) NE.registerScheme(scheme, plugin, NE.PluginPriority.APPLICATION, true);
 }

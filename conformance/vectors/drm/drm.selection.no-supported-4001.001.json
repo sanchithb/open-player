@@ -1,0 +1,96 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.selection.no-supported-4001.001",
+  "title": "No configured key system is signalled by the content (preferred widevine, configured widevine, content ClearKey): fatal 4001 and no licence request",
+  "spec": [
+    "S6.3",
+    "S13.3",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "local:/license/clearkey"
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "local:/streams/dash-clearkey-cenc/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clearkey-cenc"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "waitFor": {
+        "event": "error"
+      },
+      "timeoutMs": 20000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "error",
+            "match": {
+              "code": 4001,
+              "name": "DRM_NO_SUPPORTED_KEY_SYSTEM",
+              "severity": "fatal"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "urlPattern": "/license/clearkey$",
+        "absent": true
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "errors": {
+      "includes": [
+        4001
+      ]
+    }
+  },
+  "notes": [
+    "Stream dash-clearkey-cenc (tools/test-streams): DASH CMAF cenc (AES-CTR), one key for audio and video, KID 6f70656e-706c-6179-6572-2d6b69643031 (b3BlbnBsYXllci1raWQwMQ), DASH-IF ClearKey ContentProtection with dashif:Laurl {{server}}/license/clearkey and the W3C common PSSH; the media server's licence fixture answers the W3C Clear Key exchange (§S6.12).",
+    "§S6.3: M = {clearkey} (the content signals ClearKey per system, so the generic cenc element does not stand for every configured system), C = {widevine}, P = (widevine): M ∩ C is empty, so the order is empty and 4001 is raised whatever the browser's CDMs are. ClearKey is not configured, so it is never used even though the manifest names a licence URL for it."
+  ]
+}

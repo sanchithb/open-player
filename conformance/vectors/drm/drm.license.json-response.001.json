@@ -1,0 +1,115 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.json-response.001",
+  "title": "response.format json: the license is read at the dot path and decoded with the encoding",
+  "spec": [
+    "S6.4",
+    "S10.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture",
+    "analyticsCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv",
+          "response": {
+            "format": "json",
+            "path": "result.license",
+            "encoding": "hex"
+          }
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "json": {
+              "result": {
+                "license": "00112233445566778899"
+              },
+              "op": {
+                "fingerprintToken": "wm-1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 0
+    }
+  ],
+  "expect": {
+    "analytics": [
+      {
+        "event": "drm_license_received",
+        "count": 1,
+        "data": {
+          "key_system": "widevine",
+          "bytes": 10,
+          "attempts": 1
+        }
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S6.4 step 6: path result.license, encoding hex → 10 bytes handed to the CDM (drm_license_received.bytes). op.fingerprintToken is kept for ${wm.token} (§S6.11)."
+  ]
+}

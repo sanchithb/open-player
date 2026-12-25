@@ -19,7 +19,7 @@ import type { Plugin } from "@openplayer/core";
 import { nativeEngine } from "@openplayer/engine-native";
 import { shakaEngine } from "@openplayer/engine-shaka";
 import { WebAgent, type AgentEnv } from "./agent.js";
-import { mediaCapabilities, probeMedia } from "./env.js";
+import { keySystemCapabilities, mediaCapabilities, probeMedia } from "./env.js";
 
 declare global {
   interface Window {
@@ -105,5 +105,9 @@ function connect(): void {
   };
 }
 
-status("connecting", runnerUrl);
-connect();
+status("probing", "key systems");
+void keySystemCapabilities(support, plugins()).then((ks) => {
+  env.mediaCapabilities = [...env.mediaCapabilities, ...ks];
+  status("connecting", runnerUrl);
+  connect();
+});

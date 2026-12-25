@@ -36,27 +36,32 @@ export function emitCpp(ir, target, meta) {
   const fileOf = (schema) => snake(schema);
   for (const s of ir.schemas) if (RESERVED_FILES.has(fileOf(s.name))) throw new Error(`schema name ${s.name} collides with the generated C++ support header ${fileOf(s.name)}.hpp`);
 
-  /** Declarations that must be complete before a type can hold a value of type t. */
-  const strongDeps = (t, out = new Set(), inVector = false) => {
+  /**
+   * Declarations that must be complete before the type `self` can hold a value of type t. Vector element types
+   * count too: the standard allows std::vector<Incomplete> as a member, but clang with libstdc++ 15 (C++20, constexpr
+   * vector) instantiates the vector's members where the holder's definition ends and rejects an element type that is
+   * still incomplete there, so element types are declared first. The one exception is a vector of the holder itself
+   * (a tree node's children): the holder is complete where its own definition ends. Recursion is therefore supported
+   * only as a type holding a vector of itself; anything else is a cycle that topoSort reports.
+   */
+  const strongDeps = (t, self, out = new Set(), inArray = false) => {
     if (!t) return out;
     if (t.k === "ref") {
-      const d = ir.decls.get(t.name);
-      const forwardOk = inVector && (d.kind === "object" || d.kind === "union");
-      if (!forwardOk) out.add(t.name);
+      if (!(inArray && t.name === self)) out.add(t.name);
       return out;
     }
-    if (t.k === "array") return strongDeps(t.items, out, true);
-    if (t.k === "map") return strongDeps(t.values, out, false);
-    if (t.k === "nullable") return strongDeps(t.inner, out, inVector);
+    if (t.k === "array") return strongDeps(t.items, self, out, true);
+    if (t.k === "map") return strongDeps(t.values, self, out, false);
+    if (t.k === "nullable") return strongDeps(t.inner, self, out, inArray);
     return out;
   };
   const declDeps = (d) => {
     const out = new Set();
     if (d.kind === "object") {
-      for (const p of d.properties) strongDeps(p.type, out);
-      strongDeps(d.additional, out);
-    } else if (d.kind === "union") for (const m of d.members) strongDeps(m.type, out);
-    else if (d.kind === "alias") strongDeps(d.target, out);
+      for (const p of d.properties) strongDeps(p.type, d.name, out);
+      strongDeps(d.additional, d.name, out);
+    } else if (d.kind === "union") for (const m of d.members) strongDeps(m.type, d.name, out);
+    else if (d.kind === "alias") strongDeps(d.target, d.name, out);
     return out;
   };
 

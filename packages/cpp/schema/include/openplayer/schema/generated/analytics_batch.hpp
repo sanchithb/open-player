@@ -245,30 +245,6 @@ struct AnalyticsContext {
     bool operator==(const AnalyticsContext&) const = default;
 };
 
-/// Analytics batch of the JSON sink format (§S10.2), POSTed to a sink with Content-Type application/json and the headers X-OpenPlayer-Schema (the schema member) and X-OpenPlayer-Batch (batch_id) (§S10.7 rule 1). Field names are snake_case (§S1). Routing, consent and delivery rules: schemas/analytics/README.md.
-///
-/// Spec: §S10.2.
-struct AnalyticsBatch {
-    /// Analytics schema version openplayer.analytics/1.<minor>; this schema describes 1.0. Minor versions are additive and collectors accept unknown members (§S20).
-    std::string schema{};
-    /// Identifies the assembled batch; a re-send of the same batch keeps it (§S10.7 rule 2).
-    UuidV7 batch_id{};
-    /// Device wall-clock time of this transmission attempt (updated on every re-send).
-    UtcDateTime sent_at{};
-    /// Non-critical events of this sink's queue dropped by overflow since the previous batch was assembled (§S10.7 rule 4); every drop is counted in exactly one batch.
-    std::int64_t dropped_events{};
-    /// Critical events dropped by overflow of queue.maxCriticalEvents since the previous batch was assembled (§S10.7 rule 4); absent means 0.
-    ///
-    /// Default: `0`.
-    std::optional<std::int64_t> dropped_critical_events;
-    /// Context shared by every event of the batch.
-    AnalyticsContext context{};
-    /// Events in capture order (seq ascending per session).
-    std::vector<AnalyticsEvent> events{};
-
-    bool operator==(const AnalyticsBatch&) const = default;
-};
-
 /// Event name from the catalogue (schemas/analytics/event-catalogue.json).
 enum class AnalyticsEventEvent {
     kPlayerInit,
@@ -504,6 +480,30 @@ struct AnalyticsEvent {
     nlohmann::json data{};
 
     bool operator==(const AnalyticsEvent&) const = default;
+};
+
+/// Analytics batch of the JSON sink format (§S10.2), POSTed to a sink with Content-Type application/json and the headers X-OpenPlayer-Schema (the schema member) and X-OpenPlayer-Batch (batch_id) (§S10.7 rule 1). Field names are snake_case (§S1). Routing, consent and delivery rules: schemas/analytics/README.md.
+///
+/// Spec: §S10.2.
+struct AnalyticsBatch {
+    /// Analytics schema version openplayer.analytics/1.<minor>; this schema describes 1.0. Minor versions are additive and collectors accept unknown members (§S20).
+    std::string schema{};
+    /// Identifies the assembled batch; a re-send of the same batch keeps it (§S10.7 rule 2).
+    UuidV7 batch_id{};
+    /// Device wall-clock time of this transmission attempt (updated on every re-send).
+    UtcDateTime sent_at{};
+    /// Non-critical events of this sink's queue dropped by overflow since the previous batch was assembled (§S10.7 rule 4); every drop is counted in exactly one batch.
+    std::int64_t dropped_events{};
+    /// Critical events dropped by overflow of queue.maxCriticalEvents since the previous batch was assembled (§S10.7 rule 4); absent means 0.
+    ///
+    /// Default: `0`.
+    std::optional<std::int64_t> dropped_critical_events;
+    /// Context shared by every event of the batch.
+    AnalyticsContext context{};
+    /// Events in capture order (seq ascending per session).
+    std::vector<AnalyticsEvent> events{};
+
+    bool operator==(const AnalyticsBatch&) const = default;
 };
 
 /// Input method of a viewer action (§S10.3 ui_interaction).

@@ -12,20 +12,6 @@ struct StreamsCatalogueCodecs;
 struct StreamsCatalogueProtection;
 struct StreamsCatalogueLicence;
 
-/// Reference stream catalogue, conformance/streams.json (§S19.3): every stream a vector can name as source "stream:<id>", with its URL, format, codecs, protection, features and licence. BE-7 generates the project's streams from openly licensed films; public test assets are listed under their own terms. A stream stays status planned (url null) until its recipe has run and the result is published.
-///
-/// Spec: §S19.3. Since: 1.0.
-struct StreamsCatalogue {
-    /// This schema's $id.
-    std::optional<std::string> schema;
-    /// Spec version of the catalogue.
-    std::optional<SpecVersion> spec_version;
-    /// Streams; ids are unique.
-    std::vector<StreamsCatalogueEntry> streams{};
-
-    bool operator==(const StreamsCatalogue&) const = default;
-};
-
 /// Production status.
 enum class StreamsCatalogueEntryStatus {
     kPlanned, ///< Specified, not yet produced: url is null; vectors with a real engine that name it end as error.
@@ -79,6 +65,28 @@ enum class StreamsCatalogueEntryHdrItem {
     kHlg,
     kDolbyVision5,
     kDolbyVision8_1,
+};
+
+/// Encryption scheme.
+enum class StreamsCatalogueProtectionScheme {
+    kCenc,
+    kCbcs,
+    kCbc1,
+    kCens,
+    kAes128,
+    kSampleAes,
+};
+
+/// One protection of a stream.
+struct StreamsCatalogueProtection {
+    /// Key system.
+    KeySystemName system{};
+    /// Encryption scheme.
+    StreamsCatalogueProtectionScheme scheme{};
+    /// Lab license service URL (§S6.12), or local:/<path> on the local media server (resolved as url is); null while planned.
+    std::optional<std::string> license_url;
+
+    bool operator==(const StreamsCatalogueProtection&) const = default;
 };
 
 /// Licence of the content.
@@ -139,26 +147,18 @@ struct StreamsCatalogueEntry {
     bool operator==(const StreamsCatalogueEntry&) const = default;
 };
 
-/// Encryption scheme.
-enum class StreamsCatalogueProtectionScheme {
-    kCenc,
-    kCbcs,
-    kCbc1,
-    kCens,
-    kAes128,
-    kSampleAes,
-};
+/// Reference stream catalogue, conformance/streams.json (§S19.3): every stream a vector can name as source "stream:<id>", with its URL, format, codecs, protection, features and licence. BE-7 generates the project's streams from openly licensed films; public test assets are listed under their own terms. A stream stays status planned (url null) until its recipe has run and the result is published.
+///
+/// Spec: §S19.3. Since: 1.0.
+struct StreamsCatalogue {
+    /// This schema's $id.
+    std::optional<std::string> schema;
+    /// Spec version of the catalogue.
+    std::optional<SpecVersion> spec_version;
+    /// Streams; ids are unique.
+    std::vector<StreamsCatalogueEntry> streams{};
 
-/// One protection of a stream.
-struct StreamsCatalogueProtection {
-    /// Key system.
-    KeySystemName system{};
-    /// Encryption scheme.
-    StreamsCatalogueProtectionScheme scheme{};
-    /// Lab license service URL (§S6.12), or local:/<path> on the local media server (resolved as url is); null while planned.
-    std::optional<std::string> license_url;
-
-    bool operator==(const StreamsCatalogueProtection&) const = default;
+    bool operator==(const StreamsCatalogue&) const = default;
 };
 
 void to_json(nlohmann::json& j, const StreamsCatalogue& x);

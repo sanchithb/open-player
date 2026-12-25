@@ -32,7 +32,7 @@ import {
   type PlayerInternals,
   type ScalingMode,
 } from "@openplayer/core";
-import { HarnessDisplay, MockHttp, ScriptedEngine, harnessTokenProviders, scriptedEngineFactory } from "@openplayer/core/testing";
+import { HarnessDisplay, MockHttp, ScriptedEngine, harnessTokenProviders, scriptedEngineFactory, testDrmFiltersPlugin } from "@openplayer/core/testing";
 import type { Resources } from "./resources.js";
 
 export const STUB_VERSION = "0.0.0";
@@ -174,6 +174,7 @@ export class HarnessPlayer {
     const createOptions: Parameters<typeof createPlayer>[0] = {
       config: isPlainObject(params.config) ? params.config : {},
       tokenProviders: harnessTokenProviders(h.tokenProviders, () => clock),
+      plugins: [testDrmFiltersPlugin()],
     };
     if (isPlainObject(params.configOverrides)) createOptions.configOverrides = params.configOverrides;
     if (isPlainObject(params.host)) createOptions.host = params.host;

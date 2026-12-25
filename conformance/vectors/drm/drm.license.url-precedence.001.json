@@ -1,0 +1,119 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.url-precedence.001",
+  "title": "License URL precedence: Source.drm over drm.keySystems (§S6.2)",
+  "spec": [
+    "S6.2",
+    "S6.4"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv"
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb",
+    "drm": {
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://per-source.example.com/wv"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://per-source.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 0
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://per-source.example.com/wv",
+        "count": 1
+      },
+      {
+        "url": "https://license.example.com/wv",
+        "absent": true
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S6.2: Source.drm › drm.keySystems › manifest. Source.drm deep-merges over the drm section for the load (§S4.2 merge rules)."
+  ]
+}

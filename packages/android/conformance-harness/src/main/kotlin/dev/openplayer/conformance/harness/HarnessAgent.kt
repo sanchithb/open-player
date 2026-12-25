@@ -1,21 +1,13 @@
-package dev.openplayer.conformance.agent
+package dev.openplayer.conformance.harness
 
-import dev.openplayer.core.clock.EventLoop
+import dev.openplayer.core.clock.PlayerLoop
+import dev.openplayer.core.errors.ErrorRuntime
 import dev.openplayer.core.errors.MapContext
 import dev.openplayer.core.errors.MapInput
-import dev.openplayer.core.errors.ErrorRuntime
 import dev.openplayer.core.errors.OpenPlayerException
-import dev.openplayer.core.player.CreateParams
-import dev.openplayer.core.player.DeviceInfo
-import dev.openplayer.core.player.EngineFactory
-import dev.openplayer.core.player.HarnessOptions
-import dev.openplayer.core.player.HarnessTokenProvider
-import dev.openplayer.core.player.HarnessView
-import dev.openplayer.core.player.NotSupportedException
-import dev.openplayer.core.player.PlayerServices
-import dev.openplayer.core.player.ReferencePlayer
-import dev.openplayer.core.player.UnknownMethodException
 import dev.openplayer.core.policy.ComplianceProfile
+import dev.openplayer.core.testing.HarnessTokenProvider
+import dev.openplayer.core.testing.MockHttp
 import dev.openplayer.core.util.Encoding
 import dev.openplayer.core.util.Ids
 import dev.openplayer.core.util.JsonUtil
@@ -36,7 +28,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.io.File
 
 /** JSON-RPC error codes of the harness protocol (§S19.2, conformance/README.md "How an agent connects"). */
 public object Rpc {
@@ -56,32 +47,39 @@ public object Rpc {
 
 public class RpcException(public val code: Int, message: String, public val data: JsonElement? = null) : Exception(message)
 
+internal fun capabilityData(name: String): JsonObject = JsonObject(mapOf("capability" to JsonPrimitive(name)))
+
 /**
- * Harness protocol server side (§S19.2, schemas/conformance/harness-protocol.schema.json; port of the Node stub's
- * agent.ts): answers the runner's JSON-RPC requests on one connection with a [ReferencePlayer].
+ * Harness protocol server side (§S19.2; port of conformance/agents/stub-node/src/agent.ts): answers the runner's
+ * JSON-RPC requests on one connection with [HarnessPlayer]s. Shared by the JVM reference agent and the Android product
+ * agent; the transport (java.net.http or OkHttp WebSockets) stays in the agents.
  *
- * Every request is handled on the agent's [EventLoop]; notifications caused by a request are sent before its
+ * Every request is handled on the agent's [PlayerLoop]; notifications caused by a request are sent before its
  * response (the handler flushes the player first).
  */
 public class HarnessAgent(
     private val resources: AgentResources,
     private val send: (JsonObject) -> Unit,
-    private val loop: EventLoop,
+    private val loop: PlayerLoop,
+    private val platform: AgentPlatform,
     private val verbose: Boolean = false,
+    private val diagnostics: (String) -> Unit = { System.err.println(it) },
+    /** The agent's network service (the mock; a subclass may pass media-server requests to the network). */
+    private val http: MockHttp = MockHttp(),
 ) {
-    private var player: ReferencePlayer? = null
-    private val http = MockHttp()
+    private var player: HarnessPlayer? = null
     private var subscribed: Set<String>? = null
     private var eventSeq = 0
     private val analytics = mutableListOf<JsonObject>()
     private val logs = mutableListOf<JsonObject>()
-    private var logSeq = 0
     private val scope = CoroutineScope(loop + SupervisorJob())
 
-    public val capabilities: List<String> = listOf(
-        "scriptedEngine", "virtualClock", "seededRandom", "fixedTextMetrics", "netMock", "overlayRects", "stateCapture",
-        "analyticsCapture", "logCapture", "viewResize", "tokenProviders", "platformDefaults", "profileInjection",
-    ) + resources.core.mapper.sourceIds().map { "errorMapping:$it" }
+    public val capabilities: List<String> = (
+        listOf(
+            "scriptedEngine", "virtualClock", "seededRandom", "fixedTextMetrics", "netMock", "overlayRects", "stateCapture",
+            "analyticsCapture", "logCapture", "viewResize", "tokenProviders", "platformDefaults", "profileInjection", "testPlugins",
+        ) + resources.mapper.sourceIds().map { "errorMapping:$it" } + platform.productCapabilities
+        ).distinct()
 
     // ------------------------------------------------------------------ transport
 
@@ -113,7 +111,7 @@ public class HarnessAgent(
         } catch (e: Throwable) {
             if (idEl == null) return
             val err = toRpcError(e)
-            if (verbose || err.code == Rpc.INTERNAL) System.err.println("[agent] $method → ${err.code} ${err.message}")
+            if (verbose || err.code == Rpc.INTERNAL) diagnostics("[agent] $method → ${err.code} ${err.message}")
             val error = jsonObjectOf("code" to JsonPrimitive(err.code), "message" to JsonPrimitive(err.message ?: "error"), "data" to err.data)
             send(jsonObjectOf("jsonrpc" to JsonPrimitive("2.0"), "id" to idEl, "error" to error))
         }
@@ -148,42 +146,39 @@ public class HarnessAgent(
                 ),
             )
         }
-        if (verbose) System.err.println("[agent] event $type $data")
+        if (verbose) diagnostics("[agent] event $type $data")
     }
 
-    private fun log(level: String, cat: String, msg: String, data: JsonObject?) {
-        val clock = player?.clock
-        logs.add(
-            jsonObjectOf(
-                "ts" to JsonPrimitive(Time.isoMs(clock?.wallNow() ?: System.currentTimeMillis().toDouble())),
-                "mono_ms" to jsonNum(clock?.now() ?: 0.0),
-                "level" to JsonPrimitive(level),
-                "cat" to JsonPrimitive(cat),
-                "msg" to JsonPrimitive(msg),
-                "seq" to JsonPrimitive(++logSeq),
-                "session_id" to JsonNull,
-                "data" to data,
-            ),
-        )
-    }
+    private fun requirePlayer(): HarnessPlayer = player ?: throw RpcException(Rpc.NO_PLAYER, "no player: call player.create first")
 
-    private fun requirePlayer(): ReferencePlayer = player ?: throw RpcException(Rpc.NO_PLAYER, "no player: call player.create first")
+    private suspend fun destroyPlayer() {
+        val pl = player ?: return
+        try {
+            pl.destroy()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+        pl.flush()
+        pl.release()
+        player = null
+    }
 
     // ------------------------------------------------------------------ methods
 
     private suspend fun dispatch(method: String, p: JsonObject): JsonElement {
         when (method) {
             "agent.hello" -> return jsonObjectOf(
-                "kind" to JsonPrimitive("reference"),
-                "package" to JsonPrimitive(AGENT_PACKAGE),
-                "version" to JsonPrimitive(AGENT_VERSION),
+                "kind" to JsonPrimitive(platform.kind),
+                "package" to JsonPrimitive(platform.packageName),
+                "version" to JsonPrimitive(platform.version),
                 "specVersion" to JsonPrimitive(SPEC_VERSION),
-                "platform" to JsonPrimitive(DEVICE.platform),
-                "family" to JsonPrimitive(DEVICE.family),
-                "formFactor" to JsonPrimitive(DEVICE.formFactor),
-                "model" to JsonPrimitive(DEVICE.model),
-                "osVersion" to JsonPrimitive("jvm-" + DEVICE.osVersion),
-                "engines" to JsonArray(listOf(JsonPrimitive("scripted"))),
+                "platform" to JsonPrimitive(platform.device.platform),
+                "family" to JsonPrimitive(platform.device.family),
+                "formFactor" to JsonPrimitive(platform.device.formFactor),
+                "model" to JsonPrimitive(platform.model),
+                "osVersion" to JsonPrimitive(platform.osVersion),
+                "engines" to JsonArray((platform.productEngines + "scripted").map { JsonPrimitive(it) }),
                 "capabilities" to JsonArray(capabilities.map { JsonPrimitive(it) }),
             )
             "player.create" -> return create(p)
@@ -239,7 +234,7 @@ public class HarnessAgent(
             "engine.emit" -> {
                 val pl = requirePlayer()
                 val events = p["events"].asArray() ?: throw RpcException(Rpc.INVALID_PARAMS, "events must be an array")
-                val (accepted, discarded) = pl.handleEngineEvents(events.filterIsInstance<JsonObject>())
+                val (accepted, discarded) = pl.emitEngine(events.filterIsInstance<JsonObject>())
                 pl.flush()
                 return jsonObjectOf("accepted" to JsonPrimitive(accepted), "discarded" to JsonPrimitive(discarded))
             }
@@ -260,15 +255,7 @@ public class HarnessAgent(
             }
             "errors.map" -> return mapError(p)
             "reset" -> {
-                player?.let {
-                    try {
-                        it.destroy()
-                    } catch (_: Exception) {
-                    }
-                    it.flush()
-                    it.release()
-                }
-                player = null
+                destroyPlayer()
                 http.reset()
                 analytics.clear()
                 logs.clear()
@@ -283,20 +270,16 @@ public class HarnessAgent(
         val source = p["source"].asString()
         val platformCode = p["platformCode"].asString()
         if (source == null || platformCode == null) throw RpcException(Rpc.INVALID_PARAMS, "source and platformCode are required")
-        if ("errorMapping:$source" !in capabilities) {
-            throw RpcException(Rpc.CAPABILITY_MISSING, "errorMapping:$source is not supported", jsonObjectOf("capability" to JsonPrimitive("errorMapping:$source")))
-        }
+        if ("errorMapping:$source" !in capabilities) throw RpcException(Rpc.CAPABILITY_MISSING, "errorMapping:$source is not supported", capabilityData("errorMapping:$source"))
         val c = p["context"] as? JsonObject
         val input = MapInput(
             source = source,
             platformCode = platformCode,
             httpStatus = p["httpStatus"].asNumber()?.toInt(),
-            context = c?.let {
-                MapContext(it["requestType"].asString(), it["fatal"].asBoolean(), it["online"].asBoolean(), it["codecSupported"].asBoolean(), it["reasonHeader"].asString())
-            },
+            context = c?.let { MapContext(it["requestType"].asString(), it["fatal"].asBoolean(), it["online"].asBoolean(), it["codecSupported"].asBoolean(), it["reasonHeader"].asString()) },
         )
         val wall = player?.clock?.wallNow() ?: System.currentTimeMillis().toDouble()
-        val out = resources.core.mapper.map(input, resources.core.catalogue, ErrorRuntime(ts = Time.isoMs(wall), sessionId = null, supportSuffix = null, position = null))
+        val out = resources.mapper.map(input, resources.catalogue, ErrorRuntime(ts = Time.isoMs(wall), sessionId = null, supportSuffix = null, position = null))
         if (out.via == "unknown-source" || out.via == "namespace-mismatch") throw RpcException(Rpc.INVALID_PARAMS, "${out.via}: $source / $platformCode")
         return jsonObjectOf(
             "error" to (out.error?.toJson() ?: JsonNull),
@@ -332,34 +315,22 @@ public class HarnessAgent(
         val config = p["config"] as? JsonObject ?: throw RpcException(Rpc.INVALID_PARAMS, "config must be an object")
         val h = p.section("harness")
         val engineReq = h["engine"]
-        if (engineReq != null && engineReq.asString() != "scripted") {
-            throw RpcException(Rpc.CAPABILITY_MISSING, "engine ${(engineReq as? JsonPrimitive)?.content ?: engineReq} is not available", jsonObjectOf("capability" to JsonPrimitive("scriptedEngine")))
+        if (engineReq != null && engineReq.asString() != "scripted" && engineReq.asString() !in platform.productEngines) {
+            throw RpcException(Rpc.CAPABILITY_MISSING, "engine ${(engineReq as? JsonPrimitive)?.content ?: engineReq} is not available", capabilityData("scriptedEngine"))
         }
-        val params = CreateParams(
-            config = config,
-            configOverrides = p["configOverrides"] as? JsonObject,
-            host = p["host"] as? JsonObject,
-            harness = harnessOptions(h),
-        )
-        val bundleDir = File(resources.repoRoot, "conformance/bundle")
-        val services = PlayerServices(
-            resources = resources.core,
-            http = http,
-            engine = EngineFactory { ctx -> ScriptedEngine(ctx) },
+        val params = CreateParams(config = config, configOverrides = p["configOverrides"] as? JsonObject, host = p["host"] as? JsonObject, harness = harnessOptions(h))
+        val pl = HarnessPlayer.create(
+            params, platform, resources, http, loop,
             emit = { type, data -> emitEvent(type, data) },
-            log = { level, cat, msg, data -> log(level, cat, msg, data) },
+            log = { record ->
+                logs.add(record.toJson())
+                if (verbose) diagnostics("[agent] log ${record.level} ${record.cat} ${record.msg}")
+            },
             analytics = { sink, purpose, event -> analytics.add(jsonObjectOf("sink" to JsonPrimitive(sink), "purpose" to JsonPrimitive(purpose), "event" to event)) },
-            readBundle = { rel -> File(bundleDir, rel).takeIf { it.isFile }?.readText(Charsets.UTF_8) },
-            platformDefaults = JsonObject(emptyMap()),
-            device = DEVICE,
-            loop = loop,
-            packageVersion = AGENT_VERSION,
-            specVersion = SPEC_VERSION,
         )
-        val pl = ReferencePlayer.create(params, services)
         player = pl
         pl.flush()
-        return jsonObjectOf("playerId" to JsonPrimitive(pl.id), "state" to JsonPrimitive(pl.state))
+        return jsonObjectOf("playerId" to JsonPrimitive(pl.id), "state" to JsonPrimitive(pl.player.state))
     }
 
     private suspend fun call(p: JsonObject): JsonElement {
@@ -371,53 +342,39 @@ public class HarnessAgent(
             // Runs synchronously until the call first suspends, like a JavaScript async call.
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
-                    val value = pl.call(method, args)
+                    val value = PlayerCalls.invoke(pl.player, pl.internals, method, args)
                     notify("call.settled", jsonObjectOf("callId" to JsonPrimitive(callId), "status" to JsonPrimitive("fulfilled"), "value" to value))
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Throwable) {
                     val err = toRpcError(e)
-                    val error = if (err.code == Rpc.PLAYER_ERROR && err.data is JsonObject) err.data else harnessError(err.message ?: "error", pl)
+                    val error = if (err.code == Rpc.PLAYER_ERROR && err.data is JsonObject) err.data else harnessError(err.message ?: "error")
                     notify("call.settled", jsonObjectOf("callId" to JsonPrimitive(callId), "status" to JsonPrimitive("rejected"), "error" to error))
                 }
             }
             pl.flush()
             return jsonObjectOf("status" to JsonPrimitive("pending"), "callId" to JsonPrimitive(callId))
         }
-        val value = pl.call(method, args)
+        val value = PlayerCalls.invoke(pl.player, pl.internals, method, args)
         pl.flush()
         return jsonObjectOf("status" to JsonPrimitive("fulfilled"), "value" to value)
     }
 
     /** Error object for a deferred call that failed in the harness rather than in the player. */
-    private fun harnessError(message: String, pl: ReferencePlayer): JsonObject = jsonObjectOf(
+    private fun harnessError(message: String): JsonObject = jsonObjectOf(
         "code" to JsonPrimitive(9999), "name" to JsonPrimitive("HARNESS_ERROR"), "category" to JsonPrimitive("platform"),
         "severity" to JsonPrimitive("warning"), "message" to JsonPrimitive(message), "retryable" to JsonPrimitive(false),
         "attempts" to JsonPrimitive(0), "sessionId" to JsonNull, "position" to JsonNull,
-        "ts" to JsonPrimitive(Time.isoMs(pl.clock.wallNow())), "supportCode" to JsonPrimitive("OP-9999"), "userMessageKey" to JsonPrimitive("error.generic"),
+        "ts" to JsonPrimitive(Time.isoMs(System.currentTimeMillis().toDouble())), "supportCode" to JsonPrimitive("OP-9999"), "userMessageKey" to JsonPrimitive("error.generic"),
     )
 
+    /** Destroys the current player (the runner closed the connection). */
+    public suspend fun shutdown() {
+        destroyPlayer()
+    }
+
     public companion object {
-        /** Package coordinate reported by agent.hello; selects conformance/capabilities/jvm-reference.json. */
-        public const val AGENT_PACKAGE: String = "dev.openplayer:conformance-agent-jvm"
-        public const val AGENT_VERSION: String = "0.0.0"
         public const val SPEC_VERSION: String = "1.0"
-
-        /**
-         * The device this reference agent emulates: platform android, family android (the Kotlin package family),
-         * form factor mobile. A JVM is not an Android device, so os/model say so.
-         */
-        public val DEVICE: DeviceInfo = DeviceInfo(
-            platform = "android",
-            family = "android",
-            formFactor = "mobile",
-            deviceClass = "mid",
-            model = "jvm-reference",
-            manufacturer = "OpenPlayer",
-            os = "jvm",
-            osVersion = System.getProperty("java.version") ?: "0",
-        )
-
         private val EMPTY = JsonObject(emptyMap())
     }
 }

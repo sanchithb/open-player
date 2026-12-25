@@ -10,24 +10,6 @@ struct AnalyticsEventCatalogue;
 struct AnalyticsEventGroup;
 struct AnalyticsEventCatalogueEntry;
 
-/// The analytics event catalogue (§S10.3) as data: per event its group, classes (§S10.7 rule 0), consent category per class (§S10.10 rule 1), criticality, sampling and data type. Its normative instance is schemas/analytics/event-catalogue.json; schemas/analytics/check-analytics.mjs checks it against plan.md and the analytics schemas.
-///
-/// Spec: §S10.3.
-struct AnalyticsEventCatalogue {
-    /// Identifies the schema of this data file (schemas/README.md rule 11).
-    std::string schema{};
-    /// Spec version the catalogue describes (§S20).
-    SpecVersion spec_version{};
-    /// Analytics schema version the events belong to (AnalyticsBatch.schema).
-    std::string schema_2{};
-    /// Event groups in §S10.3 order.
-    std::vector<AnalyticsEventGroup> groups{};
-    /// Every event, in group order; names are unique.
-    std::vector<AnalyticsEventCatalogueEntry> events{};
-
-    bool operator==(const AnalyticsEventCatalogue&) const = default;
-};
-
 /// Group of §S10.3.
 enum class AnalyticsEventGroupId {
     kSession,
@@ -86,6 +68,24 @@ struct AnalyticsEventCatalogueEntry {
     std::string description{};
 
     bool operator==(const AnalyticsEventCatalogueEntry&) const = default;
+};
+
+/// The analytics event catalogue (§S10.3) as data: per event its group, classes (§S10.7 rule 0), consent category per class (§S10.10 rule 1), criticality, sampling and data type. Its normative instance is schemas/analytics/event-catalogue.json; schemas/analytics/check-analytics.mjs checks it against plan.md and the analytics schemas.
+///
+/// Spec: §S10.3.
+struct AnalyticsEventCatalogue {
+    /// Identifies the schema of this data file (schemas/README.md rule 11).
+    std::string schema{};
+    /// Spec version the catalogue describes (§S20).
+    SpecVersion spec_version{};
+    /// Analytics schema version the events belong to (AnalyticsBatch.schema).
+    std::string schema_2{};
+    /// Event groups in §S10.3 order.
+    std::vector<AnalyticsEventGroup> groups{};
+    /// Every event, in group order; names are unique.
+    std::vector<AnalyticsEventCatalogueEntry> events{};
+
+    bool operator==(const AnalyticsEventCatalogue&) const = default;
 };
 
 void to_json(nlohmann::json& j, const AnalyticsEventCatalogue& x);

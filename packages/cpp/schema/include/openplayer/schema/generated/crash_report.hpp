@@ -52,60 +52,6 @@ struct CrashReportSignal {
     bool operator==(const CrashReportSignal&) const = default;
 };
 
-/// Crash report (§S11), POSTed to logging.crash.url as application/json: web error/unhandledrejection filtered to OpenPlayer frames; Android UncaughtExceptionHandler and ApplicationExitInfo (native crashes, ANRs, API 30+); Apple MetricKit MXCrashDiagnostic and MXHangDiagnostic; Crashpad minidumps (Linux, Windows); HarmonyOS hiAppEvent crash events; Roku: last-session error only. Reports of a crash that killed the process are sent at the next start. Diagnostics data: sent only with diagnostics consent (§S17.1).
-///
-/// Spec: §S11.
-struct CrashReport {
-    /// Crash format version openplayer.crash/1.<minor>; this schema describes 1.0.
-    std::string schema{};
-    /// Unique report ID; the collector de-duplicates by it.
-    UuidV7 report_id{};
-    /// What happened.
-    CrashReportKind kind{};
-    /// Time of the crash when the platform reports it, else the time it was detected.
-    UtcDateTime ts{};
-    /// Time the report was built (the next start for crashes that killed the process).
-    UtcDateTime detected_at{};
-    /// Platform (§S1).
-    PlatformId platform{};
-    /// The device; device.id is the analytics ID (§S17.2).
-    AnalyticsContextDevice device{};
-    /// app.id.
-    std::string app_id{};
-    /// Versions at the time of the crash.
-    DiagnosticsVersions versions{};
-    /// Analytics session active at the crash; null when none.
-    std::optional<UuidV7> session_id;
-    /// Player active at the crash; null when none or unknown.
-    std::optional<UuidV7> player_id;
-    /// State-machine state at the crash; null when unknown.
-    std::optional<AnalyticsPlayerState> player_state;
-    /// Content position at the crash; null when unknown.
-    ///
-    /// Unit: s.
-    std::optional<double> position_s;
-    /// Managed exception; present for kinds crash and exception.
-    ///
-    /// Spec: §S11.
-    std::optional<CrashReportException> exception;
-    /// Native signal; present for kind native.
-    ///
-    /// Spec: §S11.
-    std::optional<CrashReportSignal> signal;
-    /// Platform description of the termination where one exists: ApplicationExitInfo reason and description, MetricKit exception type and code, Roku last-session error.
-    std::optional<std::string> exit_reason;
-    /// Stack of the crashing (or hung) thread, innermost frame first; empty when the platform gives none.
-    std::vector<CrashReportStackFrame> frames{};
-    /// Other threads, when the platform reports them (native crashes, hangs).
-    std::optional<std::vector<CrashReportThread>> threads;
-    /// The last log records before the crash, oldest first: at most 200 (§S11).
-    std::vector<LogRecord> logs{};
-    /// Binary diagnostics such as a Crashpad minidump.
-    std::optional<std::vector<CrashReportAttachment>> attachments;
-
-    bool operator==(const CrashReport&) const = default;
-};
-
 /// One stack frame, innermost first (§S11).
 ///
 /// Spec: §S11.
@@ -160,6 +106,60 @@ struct CrashReportAttachment {
     std::optional<Base64Url> data;
 
     bool operator==(const CrashReportAttachment&) const = default;
+};
+
+/// Crash report (§S11), POSTed to logging.crash.url as application/json: web error/unhandledrejection filtered to OpenPlayer frames; Android UncaughtExceptionHandler and ApplicationExitInfo (native crashes, ANRs, API 30+); Apple MetricKit MXCrashDiagnostic and MXHangDiagnostic; Crashpad minidumps (Linux, Windows); HarmonyOS hiAppEvent crash events; Roku: last-session error only. Reports of a crash that killed the process are sent at the next start. Diagnostics data: sent only with diagnostics consent (§S17.1).
+///
+/// Spec: §S11.
+struct CrashReport {
+    /// Crash format version openplayer.crash/1.<minor>; this schema describes 1.0.
+    std::string schema{};
+    /// Unique report ID; the collector de-duplicates by it.
+    UuidV7 report_id{};
+    /// What happened.
+    CrashReportKind kind{};
+    /// Time of the crash when the platform reports it, else the time it was detected.
+    UtcDateTime ts{};
+    /// Time the report was built (the next start for crashes that killed the process).
+    UtcDateTime detected_at{};
+    /// Platform (§S1).
+    PlatformId platform{};
+    /// The device; device.id is the analytics ID (§S17.2).
+    AnalyticsContextDevice device{};
+    /// app.id.
+    std::string app_id{};
+    /// Versions at the time of the crash.
+    DiagnosticsVersions versions{};
+    /// Analytics session active at the crash; null when none.
+    std::optional<UuidV7> session_id;
+    /// Player active at the crash; null when none or unknown.
+    std::optional<UuidV7> player_id;
+    /// State-machine state at the crash; null when unknown.
+    std::optional<AnalyticsPlayerState> player_state;
+    /// Content position at the crash; null when unknown.
+    ///
+    /// Unit: s.
+    std::optional<double> position_s;
+    /// Managed exception; present for kinds crash and exception.
+    ///
+    /// Spec: §S11.
+    std::optional<CrashReportException> exception;
+    /// Native signal; present for kind native.
+    ///
+    /// Spec: §S11.
+    std::optional<CrashReportSignal> signal;
+    /// Platform description of the termination where one exists: ApplicationExitInfo reason and description, MetricKit exception type and code, Roku last-session error.
+    std::optional<std::string> exit_reason;
+    /// Stack of the crashing (or hung) thread, innermost frame first; empty when the platform gives none.
+    std::vector<CrashReportStackFrame> frames{};
+    /// Other threads, when the platform reports them (native crashes, hangs).
+    std::optional<std::vector<CrashReportThread>> threads;
+    /// The last log records before the crash, oldest first: at most 200 (§S11).
+    std::vector<LogRecord> logs{};
+    /// Binary diagnostics such as a Crashpad minidump.
+    std::optional<std::vector<CrashReportAttachment>> attachments;
+
+    bool operator==(const CrashReport&) const = default;
 };
 
 void to_json(nlohmann::json& j, const CrashReport& x);

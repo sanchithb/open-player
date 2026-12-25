@@ -1,0 +1,144 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.token-refresh-401.001",
+  "title": "A 401 makes the player ask the token provider again and retry once; the retry succeeds",
+  "spec": [
+    "S6.4",
+    "S4.5"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture",
+    "tokenProviders"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "tokenProviders": {
+      "drm": {
+        "value": "tok-1"
+      }
+    }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv",
+          "headers": {
+            "Authorization": "Bearer ${token:drm}"
+          }
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 401,
+            "headers": {
+              "WWW-Authenticate": "Bearer"
+            }
+          },
+          "times": 1
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 0
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://license.example.com/wv",
+        "count": 2,
+        "headers": {
+          "Authorization": "Bearer tok-1"
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "exact",
+        "items": [
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 1,
+              "status": 401
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 2,
+              "status": 200
+            }
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S6.4 step 5: 401/403 → refresh the token provider once and retry once, without waiting. The harness provider answers tok-1 every time, so both requests carry Bearer tok-1; the provider is called again for the retry (ctx.refresh true, WEB-2 proposal for §S2.1 TokenProvider)."
+  ]
+}

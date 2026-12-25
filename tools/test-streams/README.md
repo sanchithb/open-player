@@ -182,8 +182,9 @@ Put `/fault/<spec>` in front of any route: `/fault/<spec>/streams/…`, `/fault/
 | `match=<substring>` | Apply only to requests whose path after the prefix contains the substring; others pass through untouched |
 | `times=<n>` | Apply only to the first *n* matching requests with this exact spec; later ones pass through. Counters are reset by `DELETE /_log` |
 | `id=<label>` | No effect; makes a spec unique, so its `times` counter is its own |
+| `no-laurl` | MPD responses lose their licence URLs (`dashif:Laurl`, `ms:laurl`, `clearkey:Laurl`), so a player has no licence URL unless its configuration gives one (§S6.2, `4009`) |
 
-Order: `delay`, then `reset`, `token`, `status`, then the real response with `stall`, `rate` and `truncate`. An unknown key or a bad value answers 400 (`invalid fault spec: …`), so typos are never silent. `delay` and `stall` are limited to 600000 ms.
+Order: `delay`, then `reset`, `token`, `status`, then the real response (with `no-laurl` applied to MPDs) with `stall`, `rate` and `truncate`. An unknown key or a bad value answers 400 (`invalid fault spec: …`), so typos are never silent. `delay` and `stall` are limited to 600000 ms.
 
 Examples:
 

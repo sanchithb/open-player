@@ -18,9 +18,10 @@ import type {
   SourceType, TimeRange, Unsubscribe, VariantChangeReason,
 } from "../engine/types.js";
 import type { LogLevel, LogRecord, OverlayHostScope } from "../platform/services.js";
+import type { DrmRequest, DrmRequestFilter, DrmResponse, DrmResponseFilter } from "../drm/pipeline.js";
 import type { JsonObject, JsonValue, PlayerState } from "../types.js";
 
-export type { AbrConstraints, EngineId, Rect, SideloadedTextTrack, SourceType, TimeRange, TokenProvider, Unsubscribe };
+export type { AbrConstraints, DrmRequest, DrmRequestFilter, DrmResponse, DrmResponseFilter, EngineId, Rect, SideloadedTextTrack, SourceType, TimeRange, TokenProvider, Unsubscribe };
 export type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
 
 export type SeekMethod = "scrub" | "skip-button" | "key" | "gesture" | "marker" | "chapter" | "thumbnail" | "resume" | "live-edge" | "api" | "ad-snapback";
@@ -97,6 +98,14 @@ export interface PluginContext {
   /** `id` of that entry, or the plugin name. */
   readonly id: string;
   log(level: LogLevel, message: string, data?: JsonObject): void;
+  /**
+   * License-pipeline filters of the plugin (§S6.4 step 4): request filters of plugins run in registration order
+   * before drm.setRequestFilter's; response filters of plugins run after drm.setResponseFilter's.
+   */
+  readonly drm: {
+    addRequestFilter(fn: DrmRequestFilter): void;
+    addResponseFilter(fn: DrmResponseFilter): void;
+  };
 }
 
 /** §S2.1 CreateOptions. */
@@ -209,14 +218,19 @@ export interface ConfigApi {
   getLocks(): string[];
 }
 
-/** P2 (WEB-2): every method rejects or throws 9002 in WEB-1. */
+/**
+ * §S2.1 DrmApi (P2, WEB-2). getKeySystem/getSecurityLevel: the selection of the current load (null without a
+ * protected load); getHdcpLevel: the strongest HDCP version the output reaches ("none"), or null when the platform
+ * cannot tell; prefetchLicense: see DrmManager; filters: §S6.4 step 4 (null removes); offline licenses: 9002 where
+ * the platform has none (§S6.8: every web browser).
+ */
 export interface DrmApi {
   getKeySystem(): string | null;
-  getSecurityLevel(): string | null;
+  getSecurityLevel(): "hardware" | "hardware-crypto" | "software" | "unknown" | string | null;
   getHdcpLevel(): Promise<string | null>;
   prefetchLicense(source: Source): Promise<void>;
-  setRequestFilter(fn: ((r: JsonObject) => JsonObject | Promise<JsonObject>) | null): void;
-  setResponseFilter(fn: ((r: JsonObject) => JsonObject | Promise<JsonObject>) | null): void;
+  setRequestFilter(fn: DrmRequestFilter | null): void;
+  setResponseFilter(fn: DrmResponseFilter | null): void;
   listOfflineLicenses(): Promise<JsonObject[]>;
   removeOfflineLicense(id: string): Promise<void>;
 }
@@ -364,10 +378,10 @@ export interface PlayerEvents {
   resize: { width: number; height: number };
   visibilitychange: { visible: boolean };
   // DRM (P2)
-  "drm:keysystem": { id: string; robustness: string | null };
-  "drm:licenserequest": { keySystem: string };
-  "drm:licenseresponse": { latencyMs: number; status: number };
-  "drm:keystatus": { kid: string; status: string };
+  "drm:keysystem": { id: string; robustness: string | null; keySystemString: string; securityLevel: string; encryptionScheme: string | null };
+  "drm:licenserequest": { keySystem: string; messageType: string | null; attempt: number };
+  "drm:licenseresponse": { keySystem: string; messageType: string | null; attempt: number; status: number; latencyMs: number };
+  "drm:keystatus": { kid: string; status: string; keySystem: string };
   "drm:error": OpenPlayerErrorJson;
   // overlays and commands
   "overlay:shown": JsonObject;

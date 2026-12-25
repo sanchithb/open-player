@@ -1,0 +1,160 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.retry-after-429.001",
+  "title": "A 429 with Retry-After: 2 is retried exactly 2 s later (Retry-After replaces the backoff, ≤ 30 s)",
+  "spec": [
+    "S6.4",
+    "S2.2"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv"
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 429,
+            "headers": {
+              "Retry-After": "2"
+            }
+          },
+          "times": 1
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 1999
+    },
+    {
+      "assert": {
+        "requests": [
+          {
+            "method": "POST",
+            "url": "https://license.example.com/wv",
+            "count": 1
+          }
+        ]
+      },
+      "comment": "Retry-After 2 s: nothing before 2000 ms"
+    },
+    {
+      "advanceMs": 1
+    },
+    {
+      "assert": {
+        "requests": [
+          {
+            "method": "POST",
+            "url": "https://license.example.com/wv",
+            "count": 2
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://license.example.com/wv",
+        "count": 2
+      }
+    ],
+    "events": [
+      {
+        "mode": "exact",
+        "items": [
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 1,
+              "status": 429,
+              "latencyMs": 0
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 2,
+              "status": 200,
+              "latencyMs": 2000
+            }
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S6.4 step 5: 429 is retried honouring Retry-After (delta-seconds or HTTP-date, at most 30 s; WEB-2 proposal: the Retry-After delay replaces the backoff and larger values are capped at 30 s)."
+  ]
+}

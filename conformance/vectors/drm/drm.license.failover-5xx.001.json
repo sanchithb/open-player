@@ -1,0 +1,146 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.failover-5xx.001",
+  "title": "After drm.retry.maxAttempts 5xx answers the next drm.failoverLicenseUrls entry is used",
+  "spec": [
+    "S6.4"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv"
+        }
+      },
+      "retry": {
+        "maxAttempts": 2,
+        "baseDelayMs": 100
+      },
+      "failoverLicenseUrls": [
+        "https://backup.example.com/wv"
+      ]
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 500
+          }
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://backup.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 120
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://license.example.com/wv",
+        "count": 2
+      },
+      {
+        "method": "POST",
+        "url": "https://backup.example.com/wv",
+        "count": 1
+      }
+    ],
+    "events": [
+      {
+        "mode": "exact",
+        "items": [
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 1,
+              "status": 500
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 2,
+              "status": 500
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 3,
+              "status": 200
+            }
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S6.4 step 5: maxAttempts 2 per URL (first attempt included); the retry waits 100 ms ± 20 % (≤ 120 ms); the failover URL is tried at once after the last attempt of the primary URL."
+  ]
+}

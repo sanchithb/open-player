@@ -1,22 +1,24 @@
-// :conformance-agent-jvm — JVM conformance agent (G1.2, plan.md §S19.2). Connects to the conformance runner
-// over WebSocket (java.net.http), answers the harness protocol (schemas/conformance/harness-protocol.schema.json)
-// with the :core reference modules, a scripted engine and a mocked network service. kind "reference",
-// platform "android" (see conformance/capabilities/jvm-reference.json).
+// :conformance-agent-jvm — JVM conformance agent (G1.2, ANDROID-1, plan.md §S19.2). Connects to the conformance runner
+// over WebSocket (java.net.http) and answers the harness protocol (schemas/conformance/harness-protocol.schema.json)
+// with the shared harness (:conformance-harness) over the :core player facade, its scripted engine and its mocked
+// network service. kind "reference", platform "android" (see conformance/capabilities/jvm-reference.json).
 //
 //   sh ./gradlew :conformance-agent-jvm:run --args="--runner ws://127.0.0.1:7711/agent"
 //   sh ./gradlew :conformance-agent-jvm:installDist   (then build/install/conformance-agent-jvm/bin/…)
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.serialization)
     application
 }
 
 kotlin {
     jvmToolchain(17)
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":conformance-harness"))
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

@@ -10,20 +10,6 @@ namespace openplayer::schema {
 struct ErrorCatalogue;
 struct ErrorCatalogueEntry;
 
-/// The OpenPlayer error catalogue (§S13.3–§S13.5) as data: one entry per code. Its normative instance is schemas/errors/catalogue.json, from which every package generates its error tables; schemas/errors/check-errors.mjs checks it against plan.md.
-///
-/// Spec: §S13.3.
-struct ErrorCatalogue {
-    /// Identifies the schema of this data file (schemas/README.md rule 11).
-    std::string schema{};
-    /// Spec version the catalogue describes (§S20).
-    SpecVersion spec_version{};
-    /// Entries in ascending code order; codes and names are unique.
-    std::vector<ErrorCatalogueEntry> errors{};
-
-    bool operator==(const ErrorCatalogue&) const = default;
-};
-
 /// One error code (§S13.3).
 struct ErrorCatalogueEntry {
     /// The error code (§S13.3). Codes are never reused; a retired code keeps its entry with retired true (§S20).
@@ -64,6 +50,20 @@ struct ErrorCatalogueEntry {
     std::optional<bool> retired;
 
     bool operator==(const ErrorCatalogueEntry&) const = default;
+};
+
+/// The OpenPlayer error catalogue (§S13.3–§S13.5) as data: one entry per code. Its normative instance is schemas/errors/catalogue.json, from which every package generates its error tables; schemas/errors/check-errors.mjs checks it against plan.md.
+///
+/// Spec: §S13.3.
+struct ErrorCatalogue {
+    /// Identifies the schema of this data file (schemas/README.md rule 11).
+    std::string schema{};
+    /// Spec version the catalogue describes (§S20).
+    SpecVersion spec_version{};
+    /// Entries in ascending code order; codes and names are unique.
+    std::vector<ErrorCatalogueEntry> errors{};
+
+    bool operator==(const ErrorCatalogue&) const = default;
 };
 
 void to_json(nlohmann::json& j, const ErrorCatalogue& x);

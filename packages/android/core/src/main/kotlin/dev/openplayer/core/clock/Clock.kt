@@ -142,12 +142,29 @@ public class VirtualClock(private val wallStartMs: Double, monoStart: Double = 0
 }
 
 /**
+ * The single thread a player runs on (§S2.3 threading): the dispatcher of its coroutines and the executor of its
+ * timers and engine callbacks. [EventLoop] is a plain-JVM implementation; Android packages use a Looper-backed one
+ * (the main looper in production, so the player shares the Media3 application looper).
+ */
+public abstract class PlayerLoop : CoroutineDispatcher(), Executor {
+    /** True on the loop's own thread. */
+    public abstract val isLoopThread: Boolean
+
+    /**
+     * The analogue of awaiting `setImmediate` in the TypeScript reference: returns once every task queued so far,
+     * and every task those tasks queued, has run (timers that are not yet due excepted). Call it from a coroutine
+     * running on this loop. Used by the conformance harness to send notifications before responses.
+     */
+    public abstract suspend fun settle()
+}
+
+/**
  * A single-threaded event loop used as the coroutine dispatcher of a player: every player callback, timer and
  * continuation runs on its thread, one after the other, like the JavaScript event loop the reference was
  * written for. [settle] is the analogue of awaiting `setImmediate`: it returns once every task queued so far,
  * and every task those tasks queued, has run.
  */
-public class EventLoop(name: String = "openplayer-loop") : CoroutineDispatcher(), Executor {
+public class EventLoop(name: String = "openplayer-loop") : PlayerLoop() {
     private val queue = LinkedBlockingDeque<Runnable>()
     private val thread: Thread = Thread({ loop() }, name).apply {
         isDaemon = true
@@ -168,7 +185,7 @@ public class EventLoop(name: String = "openplayer-loop") : CoroutineDispatcher()
         queue.add(command)
     }
 
-    public val isLoopThread: Boolean get() = Thread.currentThread() === thread
+    override val isLoopThread: Boolean get() = Thread.currentThread() === thread
 
     /** Tasks waiting to run. */
     public fun pending(): Int = queue.size
@@ -189,7 +206,7 @@ public class EventLoop(name: String = "openplayer-loop") : CoroutineDispatcher()
     }
 
     /** Lets every queued task (and what it queues) run; must be called from a coroutine on this loop. */
-    public suspend fun settle() {
+    override suspend fun settle() {
         var rounds = 0
         do {
             yield()

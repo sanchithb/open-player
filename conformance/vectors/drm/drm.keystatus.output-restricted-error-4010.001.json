@@ -1,0 +1,136 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.keystatus.output-restricted-error-4010.001",
+  "title": "Key statuses reach the API as drm:keystatus (one per change); output-restricted with onOutputRestricted error is fatal 4010",
+  "spec": [
+    "S6.5",
+    "S2.2",
+    "S13.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv"
+        }
+      },
+      "outputPolicy": {
+        "onOutputRestricted": "error"
+      }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": [
+        {
+          "type": "drm",
+          "kind": "keystatus",
+          "kid": "00112233445566778899aabbccddeeff",
+          "status": "usable"
+        },
+        {
+          "type": "drm",
+          "kind": "keystatus",
+          "kid": "00112233445566778899aabbccddeeff",
+          "status": "usable"
+        },
+        {
+          "type": "drm",
+          "kind": "keystatus",
+          "kid": "00112233445566778899aabbccddeeff",
+          "status": "output-restricted"
+        }
+      ]
+    },
+    {
+      "advanceMs": 0
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "exact",
+        "types": [
+          "drm:keystatus"
+        ],
+        "items": [
+          {
+            "type": "drm:keystatus",
+            "match": {
+              "kid": "00112233445566778899aabbccddeeff",
+              "status": "usable"
+            }
+          },
+          {
+            "type": "drm:keystatus",
+            "match": {
+              "kid": "00112233445566778899aabbccddeeff",
+              "status": "output-restricted"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "error",
+            "match": {
+              "code": 4010,
+              "name": "DRM_OUTPUT_RESTRICTED",
+              "severity": "fatal"
+            }
+          }
+        ]
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "errors": [
+      4010
+    ]
+  },
+  "notes": [
+    "§S6.5: output-restricted with drm.outputPolicy.onOutputRestricted error → 4010 fatal. A repeated status is not reported again (one drm:keystatus per change, WEB-2 proposal)."
+  ]
+}

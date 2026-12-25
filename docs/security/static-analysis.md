@@ -7,7 +7,7 @@ Every language in the repository has an automated analyser in CI. CodeQL covers 
 | Language / files | Automated analysis (CI) | Extra rules |
 |---|---|---|
 | TypeScript / JavaScript | CodeQL `security-extended` (`.github/workflows/codeql.yml`); ESLint with `typescript-eslint` strict type-checked rules | No `eval`, `new Function`, `innerHTML` with operator text (§S16.10); Trusted Types test page (WEB-7) |
-| Kotlin / Java | CodeQL `java-kotlin`; detekt; Android Lint (security category as errors) | `SurfaceView` only for L1 (§S6.9); no cleartext traffic (Network Security Config) |
+| Kotlin / Java | CodeQL `java-kotlin` (paused: in December 2026 CodeQL's Kotlin extractor accepts only Kotlin below 2.4.30, and the project uses Kotlin 2.5.0; `.github/workflows/codeql.yml` keeps the line to re-enable); detekt; Android Lint (security category as errors) | `SurfaceView` only for L1 (§S6.9); no cleartext traffic (Network Security Config) |
 | Swift | CodeQL `swift` (macOS runner); SwiftLint | ATS stays on; Keychain access classes per §S16.5 |
 | C / C++ | CodeQL `c-cpp`; clang-tidy (`bugprone-*`, `cert-*`, `cppcoreguidelines-*`, `clang-analyzer-*`); ASan and UBSan test runs; libFuzzer targets for every parser (OSS-Fuzz) | `-fstack-protector-strong`, `_FORTIFY_SOURCE=3`, bounds-checked readers (§S16.10) |
 | C# (Windows projection) | CodeQL `csharp` (added when `packages/windows` gains code in WINDOWS-1) | — |

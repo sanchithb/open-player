@@ -1,0 +1,119 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.clearkey.4xx-4004.001",
+  "title": "A licence request answered 404 fails at once with fatal 4004 DRM_LICENSE_REJECTED",
+  "spec": [
+    "S6.4",
+    "S13.3",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "keySystem:clearkey",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "clearkey"
+        ]
+      },
+      "keySystems": {
+        "clearkey": {
+          "licenseUrl": "local:/fault/status=404/license/clearkey"
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "local:/streams/dash-clearkey-cenc/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clearkey-cenc"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "waitFor": {
+        "event": "error"
+      },
+      "timeoutMs": 20000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 1,
+              "status": 404
+            }
+          },
+          {
+            "type": "drm:error",
+            "match": {
+              "code": 4004,
+              "httpStatus": 404,
+              "keySystem": "clearkey"
+            }
+          },
+          {
+            "type": "error",
+            "match": {
+              "code": 4004,
+              "name": "DRM_LICENSE_REJECTED",
+              "severity": "fatal",
+              "category": "drm",
+              "httpStatus": 404
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "urlPattern": ";status=404/license/clearkey$",
+        "count": 1
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "errors": {
+      "includes": [
+        4004
+      ],
+      "excludes": [
+        4003,
+        4001,
+        1002
+      ]
+    }
+  },
+  "notes": [
+    "Stream dash-clearkey-cenc (tools/test-streams): DASH CMAF cenc (AES-CTR), one key for audio and video, KID 6f70656e-706c-6179-6572-2d6b69643031 (b3BlbnBsYXllci1raWQwMQ), DASH-IF ClearKey ContentProtection with dashif:Laurl {{server}}/license/clearkey and the W3C common PSSH; the media server's licence fixture answers the W3C Clear Key exchange (§S6.12).",
+    "Fault status=404 on the licence URL: §S6.4 retries only network errors, timeouts, 408, 429 and 5xx (and 401/403 once with a fresh token); any other 4xx is 4004 at once (§S6.4 step 8). The engine reports the pipeline's code, not its own mapping of the failed request."
+  ]
+}

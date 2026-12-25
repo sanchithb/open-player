@@ -209,6 +209,44 @@ enum class HarnessEngineManifestLoadedFormat {
     kLocal,
 };
 
+/// Video variant/track in engine events (§S5 manifestloaded variants, tracks video, variantchange from/to).
+struct HarnessVideoTrack {
+    /// Track id.
+    std::string id{};
+    /// Natural width.
+    ///
+    /// Unit: px.
+    std::optional<std::int64_t> width;
+    /// Natural height.
+    ///
+    /// Unit: px.
+    std::optional<std::int64_t> height;
+    /// Bitrate.
+    ///
+    /// Unit: kbps.
+    std::optional<double> bitrate_kbps;
+    /// RFC 6381 codecs string.
+    std::optional<std::string> codecs;
+    /// Frames per second.
+    std::optional<double> frame_rate;
+
+    bool operator==(const HarnessVideoTrack&) const = default;
+};
+
+/// Audio or text track in engine events (§S5).
+struct HarnessMediaTrack {
+    /// Track id.
+    std::string id{};
+    /// BCP-47 language.
+    std::optional<std::string> language;
+    /// Track kind (main, description, captions, subtitles, forced …).
+    std::optional<std::string> kind;
+    /// Codecs string.
+    std::optional<std::string> codecs;
+
+    bool operator==(const HarnessMediaTrack&) const = default;
+};
+
 /// Request and parse time.
 struct HarnessEngineManifestTiming {
     /// Request time.
@@ -275,30 +313,6 @@ struct HarnessEngineTracks {
     std::optional<std::vector<HarnessMediaTrack>> text;
 
     bool operator==(const HarnessEngineTracks&) const = default;
-};
-
-/// Video variant/track in engine events (§S5 manifestloaded variants, tracks video, variantchange from/to).
-struct HarnessVideoTrack {
-    /// Track id.
-    std::string id{};
-    /// Natural width.
-    ///
-    /// Unit: px.
-    std::optional<std::int64_t> width;
-    /// Natural height.
-    ///
-    /// Unit: px.
-    std::optional<std::int64_t> height;
-    /// Bitrate.
-    ///
-    /// Unit: kbps.
-    std::optional<double> bitrate_kbps;
-    /// RFC 6381 codecs string.
-    std::optional<std::string> codecs;
-    /// Frames per second.
-    std::optional<double> frame_rate;
-
-    bool operator==(const HarnessVideoTrack&) const = default;
 };
 
 /// Why it changed.
@@ -632,20 +646,6 @@ struct HarnessEngineEvent {
     std::variant<HarnessEngineManifestLoaded, HarnessEngineTracks, HarnessEngineVariantChange, HarnessEngineFirstFrame, HarnessEnginePlaying, HarnessEnginePaused, HarnessEngineWaiting, HarnessEngineEnded, HarnessEngineRateChange, HarnessEngineVolumeChange, HarnessEngineSeeking, HarnessEngineSeeked, HarnessEngineTimeUpdate, HarnessEngineRequest, HarnessEngineMetadata, HarnessEngineCues, HarnessEngineDrm, HarnessEngineBandwidth, HarnessEngineLatency, HarnessEngineError> value;
 
     bool operator==(const HarnessEngineEvent&) const = default;
-};
-
-/// Audio or text track in engine events (§S5).
-struct HarnessMediaTrack {
-    /// Track id.
-    std::string id{};
-    /// BCP-47 language.
-    std::optional<std::string> language;
-    /// Track kind (main, description, captions, subtitles, forced …).
-    std::optional<std::string> kind;
-    /// Codecs string.
-    std::optional<std::string> codecs;
-
-    bool operator==(const HarnessMediaTrack&) const = default;
 };
 
 /// Which requests a route answers. Exactly one of url and urlPattern.

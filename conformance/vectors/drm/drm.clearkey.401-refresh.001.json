@@ -1,0 +1,142 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.clearkey.401-refresh.001",
+  "title": "A licence request answered 401 is retried once after the token provider is asked again; playback starts",
+  "spec": [
+    "S6.4",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "keySystem:clearkey",
+    "stateCapture",
+    "tokenProviders"
+  ],
+  "harness": {
+    "tokenProviders": {
+      "drm": {
+        "value": "t1"
+      }
+    }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "clearkey"
+        ]
+      },
+      "keySystems": {
+        "clearkey": {
+          "licenseUrl": "local:/fault/status=401;times=1/license/clearkey",
+          "headers": {
+            "Authorization": "Bearer ${token:drm}"
+          }
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "local:/streams/dash-clearkey-cenc/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clearkey-cenc"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 2
+          }
+        }
+      },
+      "timeoutMs": 15000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 1,
+              "status": 401
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 2,
+              "status": 200
+            }
+          },
+          "firstframe"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "urlPattern": ";status=401;times=1/license/clearkey$",
+        "count": 2,
+        "headers": {
+          "Authorization": "Bearer t1"
+        }
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clearkey-cenc (tools/test-streams): DASH CMAF cenc (AES-CTR), one key for audio and video, KID 6f70656e-706c-6179-6572-2d6b69643031 (b3BlbnBsYXllci1raWQwMQ), DASH-IF ClearKey ContentProtection with dashif:Laurl {{server}}/license/clearkey and the W3C common PSSH; the media server's licence fixture answers the W3C Clear Key exchange (§S6.12).",
+    "Fault status=401;times=1 on the licence URL: the first licence request is answered 401, the next one is served.",
+    "§S6.4 step 5: 401/403 → refresh the token provider once (ctx.refresh true) and retry once, without delay; the licence request is sent exactly twice."
+  ]
+}

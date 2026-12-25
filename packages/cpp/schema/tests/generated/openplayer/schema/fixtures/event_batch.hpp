@@ -53,19 +53,6 @@ struct BatchContext {
     bool operator==(const BatchContext&) const = default;
 };
 
-/// FIXTURE modelled on the analytics batch (§S10.2): snake_case members, a tagged union whose variants are composed with allOf, nullable members written as explicit null, and an open data map on the fallback variant.
-struct EventBatch {
-    std::string schema{};
-    std::string batch_id{};
-    UtcDateTime sent_at{};
-    /// Default: `0`.
-    std::optional<std::int64_t> dropped_events;
-    BatchContext context{};
-    std::vector<AnalyticsEvent> events{};
-
-    bool operator==(const EventBatch&) const = default;
-};
-
 enum class PauseEventDataReason {
     kUser,
     kApi,
@@ -153,6 +140,19 @@ struct AnalyticsEvent {
     std::variant<PauseEvent, SessionEndEvent, ErrorEvent> value;
 
     bool operator==(const AnalyticsEvent&) const = default;
+};
+
+/// FIXTURE modelled on the analytics batch (§S10.2): snake_case members, a tagged union whose variants are composed with allOf, nullable members written as explicit null, and an open data map on the fallback variant.
+struct EventBatch {
+    std::string schema{};
+    std::string batch_id{};
+    UtcDateTime sent_at{};
+    /// Default: `0`.
+    std::optional<std::int64_t> dropped_events;
+    BatchContext context{};
+    std::vector<AnalyticsEvent> events{};
+
+    bool operator==(const EventBatch&) const = default;
 };
 
 /// Members shared by every event.

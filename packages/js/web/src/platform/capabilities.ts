@@ -1,9 +1,10 @@
 /**
  * Capability probe (§8 F1 step 2, §S2.1 isSupported): MediaSource / ManagedMediaSource type support,
  * MediaCapabilities.decodingInfo, native HLS, EME presence, HDR display and codecs, fullscreen and PiP.
- * Key-system probing (§S6.3) is P2 (WEB-2): `keySystems` stays empty until then.
+ * Key systems (§S6.3, WEB-2): the EME platform's probe per key-system string and robustness level (3 s per probe).
  */
 import { emptyCapabilityReport, type CapabilityProbe, type CapabilityReport } from "@openplayer/core";
+import { probeKeySystems, webDrmPlatform } from "../drm/eme-platform.js";
 
 /** MIME types probed for the report (RFC 6381 codecs). */
 export const PROBED_TYPES: readonly string[] = [
@@ -49,6 +50,8 @@ export function createCapabilityProbe(win: (Window & typeof globalThis) | undefi
     r.managedMediaSource = typeof w.ManagedMediaSource === "function";
     r.mse = mseCtor(w) !== null;
     r.eme = typeof win.navigator?.requestMediaKeySystemAccess === "function";
+    const drm = webDrmPlatform();
+    if (drm && (r.eme || typeof (w as { WebKitMediaKeys?: unknown }).WebKitMediaKeys === "function")) r.keySystems = await probeKeySystems(drm);
     let video: HTMLVideoElement | null = null;
     try {
       video = win.document.createElement("video");

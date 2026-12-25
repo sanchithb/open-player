@@ -1,6 +1,13 @@
 package dev.openplayer.conformance.agent
 
+import dev.openplayer.conformance.harness.AgentPlatform
+import dev.openplayer.conformance.harness.AgentResources
+import dev.openplayer.conformance.harness.FileTree
+import dev.openplayer.conformance.harness.HarnessAgent
 import dev.openplayer.core.clock.EventLoop
+import dev.openplayer.core.platform.CryptoService
+import dev.openplayer.core.platform.DeviceInfo
+import dev.openplayer.core.platform.JdkCrypto
 import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.net.URI
@@ -13,12 +20,51 @@ import java.util.concurrent.CountDownLatch
 import kotlin.system.exitProcess
 
 /**
+ * The JVM reference agent's platform (§S19.2): platform android, family android (the Kotlin package family), form factor
+ * mobile; a JVM is not an Android device, so os and model say so. Scripted engine only (no product engines).
+ */
+public class JvmPlatform(private val bundleDir: File? = null) : AgentPlatform {
+    override val kind: String = "reference"
+    override val packageName: String = AGENT_PACKAGE
+    override val version: String = AGENT_VERSION
+    override val model: String = DEVICE.model ?: "jvm-reference"
+    override val osVersion: String = "jvm-" + DEVICE.osVersion
+    override val device: DeviceInfo = DEVICE
+    override val productEngines: List<String> = emptyList()
+    override val productCapabilities: List<String> = emptyList()
+    override val crypto: CryptoService = JdkCrypto()
+
+    override fun bundle(path: String): String? = bundleDir?.let { File(it, path) }?.takeIf { it.isFile }?.readText(Charsets.UTF_8)
+
+    public companion object {
+        /** Package coordinate reported by agent.hello; selects conformance/capabilities/jvm-reference.json. */
+        public const val AGENT_PACKAGE: String = "dev.openplayer:conformance-agent-jvm"
+        public const val AGENT_VERSION: String = "0.0.0"
+
+        public val DEVICE: DeviceInfo = DeviceInfo(
+            platform = "android",
+            family = "android",
+            formFactor = "mobile",
+            deviceClass = "mid",
+            os = "jvm",
+            osVersion = System.getProperty("java.version") ?: "0",
+            model = "jvm-reference",
+            manufacturer = "OpenPlayer",
+            locale = "en-US",
+            timezone = "UTC",
+            runtime = "jvm-" + (System.getProperty("java.version") ?: "0"),
+        )
+    }
+}
+
+/**
  * conformance-agent-jvm — JVM conformance agent (§S19.2).
  *
  *   conformance-agent-jvm --runner ws://127.0.0.1:7711/agent [--schemas <dir>] [--once] [--verbose]
  *
- * Connects to the runner as a WebSocket client (java.net.http), answers the harness protocol with the :core
- * reference modules, and reconnects with a 1 s → 10 s backoff when the connection drops (unless --once).
+ * Connects to the runner as a WebSocket client (java.net.http), answers the harness protocol with the shared harness
+ * (:conformance-harness) over the :core player facade, and reconnects with a 1 s → 10 s backoff when the connection
+ * drops (unless --once).
  */
 public fun main(args: Array<String>) {
     fun arg(name: String): String? {
@@ -36,7 +82,8 @@ public fun main(args: Array<String>) {
     val once = "--once" in flags
     val verbose = "--verbose" in flags
 
-    val resources = AgentResources.load(schemasDir)
+    val platform = JvmPlatform(File(schemasDir.parentFile, "conformance/bundle"))
+    val resources = AgentResources.load(FileTree(schemasDir)) { rel -> platform.bundle(rel) }
     for (p in resources.problems) System.err.println("[agent] warning: $p")
 
     val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
@@ -44,7 +91,7 @@ public fun main(args: Array<String>) {
     while (true) {
         val closed = CountDownLatch(1)
         val connected = try {
-            connect(client, runnerUrl, resources, verbose) { closed.countDown() }
+            connect(client, runnerUrl, resources, platform, verbose) { closed.countDown() }
         } catch (e: Exception) {
             if (verbose) System.err.println("[agent] ${e.message}")
             null
@@ -76,14 +123,14 @@ private fun findRepoRoot(): String {
     return File(".").absolutePath
 }
 
-private fun connect(client: HttpClient, url: String, resources: AgentResources, verbose: Boolean, onClose: () -> Unit): WebSocket {
+private fun connect(client: HttpClient, url: String, resources: AgentResources, platform: JvmPlatform, verbose: Boolean, onClose: () -> Unit): WebSocket {
     val loop = EventLoop("openplayer-agent")
     loop.onFailure { t ->
         System.err.println("[agent] internal failure: $t")
         if (verbose) t.printStackTrace()
     }
     val sender = Sender()
-    val agent = HarnessAgent(resources, { m -> sender.send(m) }, loop, verbose)
+    val agent = HarnessAgent(resources, { m -> sender.send(m) }, loop, platform, verbose)
     val listener = object : WebSocket.Listener {
         private val buffer = StringBuilder()
 

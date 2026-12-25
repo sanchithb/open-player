@@ -56,7 +56,7 @@ export class StubAgent {
     this.http = new MockHttp();
     this.capabilities = [
       "scriptedEngine", "virtualClock", "seededRandom", "fixedTextMetrics", "netMock", "overlayRects", "stateCapture",
-      "analyticsCapture", "logCapture", "viewResize", "tokenProviders", "platformDefaults", "profileInjection",
+      "analyticsCapture", "logCapture", "viewResize", "tokenProviders", "platformDefaults", "profileInjection", "testPlugins",
       ...resources.mapper.sourceIds().map((s) => `errorMapping:${s}`),
     ];
   }

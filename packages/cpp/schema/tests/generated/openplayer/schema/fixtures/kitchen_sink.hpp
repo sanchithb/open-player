@@ -171,6 +171,68 @@ struct VendorExtensible {
     bool operator==(const VendorExtensible&) const = default;
 };
 
+struct Item {
+    std::string name{};
+    std::int64_t qty{};
+    std::optional<double> price;
+    std::optional<std::vector<std::string>> tags;
+
+    bool operator==(const Item&) const = default;
+};
+
+struct WebSocketTransport {
+    std::string type{};
+    UrlTemplate url{};
+    std::optional<HttpHeaders> headers;
+
+    bool operator==(const WebSocketTransport&) const = default;
+};
+
+struct PollTransport {
+    std::string type{};
+    UrlTemplate url{};
+    /// Default: `60`.
+    std::optional<std::int64_t> interval_sec;
+
+    bool operator==(const PollTransport&) const = default;
+};
+
+enum class SseTransportType {
+    kSse,
+};
+
+struct SseTransport {
+    SseTransportType type{};
+    UrlTemplate url{};
+
+    bool operator==(const SseTransport&) const = default;
+};
+
+/// Tagged union: the member type selects the variant.
+///
+/// Tagged union: the member "type" selects the variant.
+struct Transport {
+    std::variant<WebSocketTransport, PollTransport, SseTransport> value;
+
+    bool operator==(const Transport&) const = default;
+};
+
+/// Alternatives by JSON kind: string -> std::string; integer/number -> double.
+struct BreakEntryOffset {
+    std::variant<std::string, double> value;
+
+    bool operator==(const BreakEntryOffset&) const = default;
+};
+
+/// Element of a keyed array; {"id": "x", "$delete": true} removes an entry.
+struct BreakEntry {
+    std::string id{};
+    std::optional<bool> delete_;
+    std::optional<BreakEntryOffset> offset;
+
+    bool operator==(const BreakEntry&) const = default;
+};
+
 /// Member names that are keywords or special names in TypeScript, Kotlin, Swift or C++, and names that differ only in case style.
 struct Reserved {
     std::optional<std::string> default_;
@@ -398,68 +460,6 @@ struct KitchenSink {
     std::optional<nlohmann::json> patch;
 
     bool operator==(const KitchenSink&) const = default;
-};
-
-struct Item {
-    std::string name{};
-    std::int64_t qty{};
-    std::optional<double> price;
-    std::optional<std::vector<std::string>> tags;
-
-    bool operator==(const Item&) const = default;
-};
-
-struct WebSocketTransport {
-    std::string type{};
-    UrlTemplate url{};
-    std::optional<HttpHeaders> headers;
-
-    bool operator==(const WebSocketTransport&) const = default;
-};
-
-struct PollTransport {
-    std::string type{};
-    UrlTemplate url{};
-    /// Default: `60`.
-    std::optional<std::int64_t> interval_sec;
-
-    bool operator==(const PollTransport&) const = default;
-};
-
-enum class SseTransportType {
-    kSse,
-};
-
-struct SseTransport {
-    SseTransportType type{};
-    UrlTemplate url{};
-
-    bool operator==(const SseTransport&) const = default;
-};
-
-/// Tagged union: the member type selects the variant.
-///
-/// Tagged union: the member "type" selects the variant.
-struct Transport {
-    std::variant<WebSocketTransport, PollTransport, SseTransport> value;
-
-    bool operator==(const Transport&) const = default;
-};
-
-/// Alternatives by JSON kind: string -> std::string; integer/number -> double.
-struct BreakEntryOffset {
-    std::variant<std::string, double> value;
-
-    bool operator==(const BreakEntryOffset&) const = default;
-};
-
-/// Element of a keyed array; {"id": "x", "$delete": true} removes an entry.
-struct BreakEntry {
-    std::string id{};
-    std::optional<bool> delete_;
-    std::optional<BreakEntryOffset> offset;
-
-    bool operator==(const BreakEntry&) const = default;
 };
 
 struct Base {

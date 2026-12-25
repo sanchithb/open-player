@@ -22,6 +22,7 @@
             "platformDefaults",
             "profileInjection",
             "logCapture",
+            "testPlugins",
             "errorMapping:web-mediaerror",
             "errorMapping:web-mse-eme",
             "errorMapping:media3",
@@ -44,11 +45,13 @@
             "engineFormat:shaka.dash",
             "engineFormat:shaka.hls",
             "engineFormat:native.hls",
-            "engineFormat:native.progressive"
+            "engineFormat:native.progressive",
+            "keySystem:clearkey",
+            "keySystem:hls-aes-128"
           ]
         }
       }
     }
   },
-  "notes": "Reference agent (conformance/agents/stub-node, kind reference). It has no renderer, no input and no network shaping, so screenshot, inputKeys, netProfile and ackCapture are optional: vectors that need them are not-applicable on this agent. It plays no real media (scripted engine only), so realMedia, format:<format> and engineFormat:<engine>.<format> are optional too: the real-playback vectors of G1 are not-applicable here. It runs the shared error-mapping table, so every errorMapping:<source> is required."
+  "notes": "Reference agent (conformance/agents/stub-node, kind reference). It has no renderer, no input and no network shaping, so screenshot, inputKeys, netProfile and ackCapture are optional: vectors that need them are not-applicable on this agent. It plays no real media (scripted engine only), so realMedia, format:<format> and engineFormat:<engine>.<format> are optional too: the real-playback vectors of G1 are not-applicable here. It runs the shared error-mapping table, so every errorMapping:<source> is required. WEB-2: testPlugins (the test-drm-filters plugin of conformance/README.md) is required; keySystem:clearkey and keySystem:hls-aes-128 are optional (no CDM, no real media)."
 }

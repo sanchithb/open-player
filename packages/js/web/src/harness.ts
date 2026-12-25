@@ -26,7 +26,7 @@ import {
   OpenPlayerError, VirtualClock, createPlayer, getPlayerInternals, isPlainObject, type Clock, type ComplianceProfile, type CreateOptions,
   type DisplayService, type HttpService, type JsonObject, type LogRecord, type Player, type PlayerInternals, type Plugin, type ScalingMode,
 } from "@openplayer/core";
-import { HarnessDisplay, ScriptedEngine, harnessTokenProviders, scriptedEngineFactory } from "@openplayer/core/testing";
+import { HarnessDisplay, ScriptedDrmPlatform, ScriptedEngine, harnessTokenProviders, scriptedEngineFactory } from "@openplayer/core/testing";
 import { attachPageBehaviour, mergePlugins } from "./open-player.js";
 import { createWebClock, createWebServices } from "./platform/web-services.js";
 import { webResources } from "./resources.js";
@@ -62,6 +62,8 @@ export interface HarnessCreateParams {
   http?: HttpService;
   /** Engine plugins (shaka, native) for runs with real media. */
   plugins?: Plugin[];
+  /** Test plugins registered in every player (scripted or real), e.g. test-drm-filters (capability testPlugins). */
+  testPlugins?: Plugin[];
 }
 
 export interface HarnessPlayerHandle {
@@ -87,7 +89,8 @@ export async function createHarnessPlayer(p: HarnessCreateParams): Promise<Harne
   const display: DisplayService = settable ?? host!;
   const http = p.http;
   if (http && typeof (http as { setClock?: unknown }).setClock === "function") (http as unknown as { setClock(c: Clock): void }).setClock(clock);
-  const services = createWebServices({ display, clock, ...(http ? { http } : {}) });
+  // The scripted engine has no CDM: its key-system probes all succeed, as on the reference agents (§S19.2).
+  const services = createWebServices({ display, clock, ...(http ? { http } : {}), ...(scripted ? { drm: new ScriptedDrmPlatform() } : {}) });
   const opts: CreateOptions = {
     config: isPlainObject(p.config) ? p.config : { version: 1 },
     tokenProviders: harnessTokenProviders(h.tokenProviders, () => clock),
@@ -106,13 +109,14 @@ export async function createHarnessPlayer(p: HarnessCreateParams): Promise<Harne
   let player: Player;
   try {
     let engines = scripted ? [scriptedEngineFactory(scripted)] : [];
-    if (scripted) opts.plugins = [];
+    if (scripted) opts.plugins = [...(p.testPlugins ?? [])];
     else if (h.engine) {
       // harness.engine names the engine under test: only that engine is offered to the SourceResolver.
       const all = opts.plugins ?? [];
       engines = all.flatMap((pl) => [...(pl.engines ?? [])]).filter((f) => f.id === h.engine);
       opts.plugins = all.map((pl) => ({ ...pl, engines: [] }));
     }
+    if (!scripted) opts.plugins = [...(opts.plugins ?? []), ...(p.testPlugins ?? [])];
     player = await createPlayer(opts, services, engines, { resources: webResources(), hooks, packageVersion: VERSION, packageName: "@openplayer/web" });
   } catch (e) {
     host?.release();
@@ -134,4 +138,4 @@ export async function createHarnessPlayer(p: HarnessCreateParams): Promise<Harne
   };
 }
 
-export { MockHttp, ScriptedEngine } from "@openplayer/core/testing";
+export { MockHttp, ScriptedEngine, testDrmFiltersPlugin } from "@openplayer/core/testing";

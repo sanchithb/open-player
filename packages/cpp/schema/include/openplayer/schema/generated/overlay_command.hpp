@@ -146,6 +146,23 @@ enum class OverlayTextDirection {
     kRtl,
 };
 
+/// Font weight 100–900 in steps of 100 (400 regular, 700 bold); platforms without the exact weight use the nearest one (§S7.3).
+using OverlayFontWeight = std::int64_t;
+
+/// One run of rich text (§S7.3 content.spans); unset members inherit style.font and style.color.
+struct OverlaySpan {
+    /// Text of the run; accepts macros like content.text and is never interpreted as markup (§S7.3).
+    std::string text{};
+    /// Text colour of the run (§S7.3).
+    std::optional<Color> color;
+    /// Font weight of the run (§S7.3).
+    std::optional<OverlayFontWeight> weight;
+    /// Italic run (§S7.3).
+    std::optional<bool> italic;
+
+    bool operator==(const OverlaySpan&) const = default;
+};
+
 /// Scaling of an image into its box (§S7.10).
 enum class OverlayImageFit {
     kContain, ///< Scale to fit inside the box, keeping the aspect ratio.
@@ -267,6 +284,18 @@ struct OverlayCountdown {
     bool operator==(const OverlayCountdown&) const = default;
 };
 
+/// One dot of a covert dot-pattern fingerprint (§S7.11): the payload (48-bit device-ID hash + 16-bit time slot, BCH(127,64)) is encoded server-side, each codeword bit drawn at ≥ 3 positions per frame as a 2–3 px dot at alpha overlays.fingerprint.covert.alpha.
+struct OverlayCovertPoint {
+    /// Horizontal centre of the dot as a fraction of the anchor box (videoContentRect for anchor video, §S7.8).
+    Fraction x{};
+    /// Vertical centre of the dot as a fraction of the anchor box (§S7.11).
+    Fraction y{};
+    /// Codeword bit carried by the dot: 1 draws a light dot (#FFFFFF), 0 a dark dot (#000000) (§S7.11).
+    std::int64_t bit{};
+
+    bool operator==(const OverlayCovertPoint&) const = default;
+};
+
 /// What an overlay draws (§S7.3). When several of image, sprite, qr and text are present they share one box and are laid out in that order along the reading direction, each centred vertically and separated by style.background.padding.
 struct OverlayContent {
     /// Text of at most 512 characters (Unicode code points) both as delivered and after macro substitution (§S7.4 rule 7), never interpreted as markup (§S16.10). Accepts the macros of §S4.5 including subscriber.*, overlay.id, overlay.instance and, for countdowns, overlay.remaining; a fingerprint's resolved text needs at least overlays.fingerprint.minChars characters (6006).
@@ -308,9 +337,6 @@ struct OverlayContent {
 
     bool operator==(const OverlayContent&) const = default;
 };
-
-/// Font weight 100–900 in steps of 100 (400 regular, 700 bold); platforms without the exact weight use the nearest one (§S7.3).
-using OverlayFontWeight = std::int64_t;
 
 /// Font of overlay text (§S7.3); absent family, size and weight take overlays.defaults.font.
 struct OverlayFont {
@@ -772,32 +798,6 @@ struct OverlayCommand {
     std::optional<JwsCompact> sig;
 
     bool operator==(const OverlayCommand&) const = default;
-};
-
-/// One run of rich text (§S7.3 content.spans); unset members inherit style.font and style.color.
-struct OverlaySpan {
-    /// Text of the run; accepts macros like content.text and is never interpreted as markup (§S7.3).
-    std::string text{};
-    /// Text colour of the run (§S7.3).
-    std::optional<Color> color;
-    /// Font weight of the run (§S7.3).
-    std::optional<OverlayFontWeight> weight;
-    /// Italic run (§S7.3).
-    std::optional<bool> italic;
-
-    bool operator==(const OverlaySpan&) const = default;
-};
-
-/// One dot of a covert dot-pattern fingerprint (§S7.11): the payload (48-bit device-ID hash + 16-bit time slot, BCH(127,64)) is encoded server-side, each codeword bit drawn at ≥ 3 positions per frame as a 2–3 px dot at alpha overlays.fingerprint.covert.alpha.
-struct OverlayCovertPoint {
-    /// Horizontal centre of the dot as a fraction of the anchor box (videoContentRect for anchor video, §S7.8).
-    Fraction x{};
-    /// Vertical centre of the dot as a fraction of the anchor box (§S7.11).
-    Fraction y{};
-    /// Codeword bit carried by the dot: 1 draws a light dot (#FFFFFF), 0 a dark dot (#000000) (§S7.11).
-    std::int64_t bit{};
-
-    bool operator==(const OverlayCovertPoint&) const = default;
 };
 
 void to_json(nlohmann::json& j, const OverlayCommand& x);

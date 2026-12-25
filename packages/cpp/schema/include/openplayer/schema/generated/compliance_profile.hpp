@@ -22,6 +22,34 @@ enum class ComplianceProfileBindsItem {
 /// RFC 6901 JSON Pointer into the configuration, with at least one reference token, e.g. /overlays/fingerprint/enabled.
 using ComplianceJsonPointer = std::string;
 
+/// Document the rule reads.
+enum class ComplianceGuardTarget {
+    kConfig, ///< The merged configuration.
+    kRuntime, ///< Configuration plus platform, family, formFactor, overlayScope, capabilities and plugins.
+    kOverlay, ///< An overlay instance: command and placed rectangle.
+};
+
+/// Guard expression (§S18.0 Guard language), evaluated by a small interpreter; no other syntax exists. Literals: numbers, strings, booleans, null and arrays of those. An operator is an object with exactly one member: {"ptr": P} reads JSON Pointer P from the target document (a missing value is undefined); {"exists": P} is true when P resolves to any value, null included; add, mul, min, max take a list of numbers (sum, product, minimum, maximum); sub takes [a, b] (a − b); eq and ne compare [a, b] by deep JSON equality (numbers by value, object member order ignored); lt, lte, gt, gte compare [a, b] as numbers; and is true when every operand is true; or is true when at least one operand is true; not takes one operand (not wrapped in a list) and inverts a boolean; in takes [value, array]; contains takes [array, value]; subset takes [array, array] and is true when every element of the first deep-equals an element of the second; count takes [array or object] and yields the number of elements or members (objects are counted so that maps such as drm.keySystems.clearkey.keys can be checked for emptiness, since object literals do not exist). An operand that is undefined or of the wrong type makes a comparison, in, contains, subset and not false, and arithmetic and count undefined; or ignores such operands and and fails on them, so a guard over a missing or mistyped value fails closed.
+using GuardExpr = nlohmann::json;
+
+/// A guard (§S18.0): { id, target, rule, when?, platforms?, message }. The guard passes only when rule evaluates to the boolean true. target config: the merged configuration, checked at create() and after every change (§S4.2). target runtime: {"config": <merged config>, "platform", "family", "formFactor", "overlayScope": <scope achieved>, "capabilities": [<capability flags, §S5>], "plugins": [<registered plugin IDs>]}, checked at create() after the capability probe and whenever one of these values changes. target overlay: {"command": <overlay command>, "placed": <placed rectangle {x, y, w, h, anchor}, normalised as in §S7.8>}, checked for every instance after placement; a failure rejects the instance with 6004 OVERLAY_INVALID (reason = guard id) under compliance.strict, else logs a warning. Under compliance.strict a config or runtime failure at create() is fatal (7001) and a later change that would fail is rejected; otherwise failures are warnings.
+struct ComplianceGuard {
+    /// Guard ID, unique within the profile; reported as the reason of 7001 and 6004.
+    std::string id{};
+    /// Document the rule reads.
+    ComplianceGuardTarget target{};
+    /// Expression that must evaluate to true.
+    GuardExpr rule{};
+    /// overlay target only: the guard applies to an instance only when this evaluates to true.
+    std::optional<GuardExpr> when;
+    /// The guard applies only on these platforms; absent: on every platform.
+    std::optional<std::vector<PlatformId>> platforms;
+    /// English explanation with the legal reference, logged and shown in config:error.
+    std::string message{};
+
+    bool operator==(const ComplianceGuard&) const = default;
+};
+
 enum class ComplianceProfileEvidenceItem {
     kProofs, ///< Proof-of-display records of overlays (§S7.13), kept by BE-4 in append-only, hash-chained storage.
     kScheduleReport, ///< Fingerprint schedule and coverage report per device and channel (BE-4; TRAI Schedule X Table 3 #14).
@@ -71,34 +99,6 @@ struct ComplianceProfile {
     std::optional<std::vector<std::string>> notes;
 
     bool operator==(const ComplianceProfile&) const = default;
-};
-
-/// Document the rule reads.
-enum class ComplianceGuardTarget {
-    kConfig, ///< The merged configuration.
-    kRuntime, ///< Configuration plus platform, family, formFactor, overlayScope, capabilities and plugins.
-    kOverlay, ///< An overlay instance: command and placed rectangle.
-};
-
-/// Guard expression (§S18.0 Guard language), evaluated by a small interpreter; no other syntax exists. Literals: numbers, strings, booleans, null and arrays of those. An operator is an object with exactly one member: {"ptr": P} reads JSON Pointer P from the target document (a missing value is undefined); {"exists": P} is true when P resolves to any value, null included; add, mul, min, max take a list of numbers (sum, product, minimum, maximum); sub takes [a, b] (a − b); eq and ne compare [a, b] by deep JSON equality (numbers by value, object member order ignored); lt, lte, gt, gte compare [a, b] as numbers; and is true when every operand is true; or is true when at least one operand is true; not takes one operand (not wrapped in a list) and inverts a boolean; in takes [value, array]; contains takes [array, value]; subset takes [array, array] and is true when every element of the first deep-equals an element of the second; count takes [array or object] and yields the number of elements or members (objects are counted so that maps such as drm.keySystems.clearkey.keys can be checked for emptiness, since object literals do not exist). An operand that is undefined or of the wrong type makes a comparison, in, contains, subset and not false, and arithmetic and count undefined; or ignores such operands and and fails on them, so a guard over a missing or mistyped value fails closed.
-using GuardExpr = nlohmann::json;
-
-/// A guard (§S18.0): { id, target, rule, when?, platforms?, message }. The guard passes only when rule evaluates to the boolean true. target config: the merged configuration, checked at create() and after every change (§S4.2). target runtime: {"config": <merged config>, "platform", "family", "formFactor", "overlayScope": <scope achieved>, "capabilities": [<capability flags, §S5>], "plugins": [<registered plugin IDs>]}, checked at create() after the capability probe and whenever one of these values changes. target overlay: {"command": <overlay command>, "placed": <placed rectangle {x, y, w, h, anchor}, normalised as in §S7.8>}, checked for every instance after placement; a failure rejects the instance with 6004 OVERLAY_INVALID (reason = guard id) under compliance.strict, else logs a warning. Under compliance.strict a config or runtime failure at create() is fatal (7001) and a later change that would fail is rejected; otherwise failures are warnings.
-struct ComplianceGuard {
-    /// Guard ID, unique within the profile; reported as the reason of 7001 and 6004.
-    std::string id{};
-    /// Document the rule reads.
-    ComplianceGuardTarget target{};
-    /// Expression that must evaluate to true.
-    GuardExpr rule{};
-    /// overlay target only: the guard applies to an instance only when this evaluates to true.
-    std::optional<GuardExpr> when;
-    /// The guard applies only on these platforms; absent: on every platform.
-    std::optional<std::vector<PlatformId>> platforms;
-    /// English explanation with the legal reference, logged and shown in config:error.
-    std::string message{};
-
-    bool operator==(const ComplianceGuard&) const = default;
 };
 
 /// Operand list of add, mul, min, max, and, or: one or more expressions.

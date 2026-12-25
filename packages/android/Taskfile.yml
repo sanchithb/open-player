@@ -2,6 +2,8 @@
 # from TASKFILE_DIR, so the file can also be included from the root Taskfile.
 # On Windows gradlew.bat is written .\\gradlew.bat: go-task's shell does not search the current directory, cmd.exe
 # reads a leading ./ as a switch, and the shell turns the doubled backslash into one.
+# The Android modules (:engine-media3, :conformance-agent-android) need an Android SDK (local.properties sdk.dir,
+# ANDROID_HOME or ANDROID_SDK_ROOT); without one settings.gradle.kts leaves them out and the android:* tasks fail.
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: "3"
 
@@ -10,12 +12,21 @@ vars:
 
 tasks:
   test:
-    desc: Unit tests of :schema (round trip), :core (Kotlin reference core) and :conformance-agent-jvm (JDK 17)
+    desc: Unit tests of :schema (round trip), :core (Kotlin core and player facade), :conformance-harness and :conformance-agent-jvm (JDK 17)
     dir: "{{.TASKFILE_DIR}}"
     cmds:
-      - cmd: sh ./gradlew --console=plain :schema:test :core:test :conformance-agent-jvm:test
+      - cmd: sh ./gradlew --console=plain :schema:test :core:test :conformance-harness:test :conformance-agent-jvm:test
         platforms: [linux, darwin]
-      - cmd: .\\gradlew.bat --console=plain :schema:test :core:test :conformance-agent-jvm:test
+      - cmd: .\\gradlew.bat --console=plain :schema:test :core:test :conformance-harness:test :conformance-agent-jvm:test
+        platforms: [windows]
+
+  test:android:
+    desc: Robolectric unit tests of :engine-media3 and the debug build of the Android conformance agent (needs an Android SDK)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - cmd: sh ./gradlew --console=plain :engine-media3:testDebugUnitTest :conformance-agent-android:assembleDebug
+        platforms: [linux, darwin]
+      - cmd: .\\gradlew.bat --console=plain :engine-media3:testDebugUnitTest :conformance-agent-android:assembleDebug
         platforms: [windows]
 
   build:agent:
@@ -26,6 +37,28 @@ tasks:
         platforms: [linux, darwin]
       - cmd: .\\gradlew.bat --console=plain :conformance-agent-jvm:installDist
         platforms: [windows]
+
+  build:android-agent:
+    desc: Build the Android conformance agent APK (conformance-agent-android/build/outputs/apk/debug)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - cmd: sh ./gradlew --console=plain :conformance-agent-android:assembleDebug
+        platforms: [linux, darwin]
+      - cmd: .\\gradlew.bat --console=plain :conformance-agent-android:assembleDebug
+        platforms: [windows]
+
+  agent:android:
+    desc: Install and start the Android agent on the attached emulator/device against a runner on this host (RUNNER_PORT, MEDIA_PORT; adb reverse)
+    dir: "{{.TASKFILE_DIR}}"
+    deps: [build:android-agent]
+    vars:
+      RUNNER_PORT: '{{.RUNNER_PORT | default "7700"}}'
+      MEDIA_PORT: '{{.MEDIA_PORT | default "8700"}}'
+    cmds:
+      - adb reverse tcp:{{.RUNNER_PORT}} tcp:{{.RUNNER_PORT}}
+      - adb reverse tcp:{{.MEDIA_PORT}} tcp:{{.MEDIA_PORT}}
+      - adb install -r conformance-agent-android/build/outputs/apk/debug/conformance-agent-android-debug.apk
+      - adb shell am start -S -n dev.openplayer.conformance.android/.AgentActivity -e runner ws://127.0.0.1:{{.RUNNER_PORT}}/agent -e media http://127.0.0.1:{{.MEDIA_PORT}}
 
   e2e:jvm:
     desc: Run every conformance vector against the JVM reference agent (exit 0 only when every applicable vector passes)

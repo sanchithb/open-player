@@ -13,24 +13,6 @@ struct PlatformErrorMappingConditions;
 struct PlatformErrorHttpStatusRange;
 struct PlatformErrorMappingRow;
 
-/// Normative platform error mapping (§S13.2) as data: how a native error (source + namespaced platformCode + context) becomes an OpenPlayer code. Its instance schemas/errors/platform-mappings.json holds every example row of §S13.2 (normative: true), the rows that decide the alternatives the table leaves open, and rules derived from §S13.3. The conformance harness method errors.map (§S19.2) and the error-mapping vectors evaluate exactly this file with the algorithm in schemas/errors/README.md; each platform's P1 extends it into its complete table.
-///
-/// Spec: §S13.2.
-struct PlatformErrorMappings {
-    /// Identifies the schema of this data file (schemas/README.md rule 11).
-    std::string schema{};
-    /// Spec version the mappings describe (§S20).
-    SpecVersion spec_version{};
-    /// Every error source, once (§S13.2 rows).
-    std::vector<PlatformErrorMappingSource> sources{};
-    /// Rules from §S13.3 that apply to every source; evaluated in order before the rows of the source.
-    std::vector<PlatformErrorCommonRule> common{};
-    /// Mapping rows; for one source they are evaluated in array order and the first match wins.
-    std::vector<PlatformErrorMappingRow> rows{};
-
-    bool operator==(const PlatformErrorMappings&) const = default;
-};
-
 /// Error source of §S13.2; also the <source> of the harness capability errorMapping:<source> (§S19.2).
 enum class PlatformErrorSourceId {
     kWebMediaerror, ///< HTMLMediaElement.error (MediaError.code) on web and TV web runtimes.
@@ -149,6 +131,24 @@ struct PlatformErrorMappingRow {
     std::optional<std::string> notes;
 
     bool operator==(const PlatformErrorMappingRow&) const = default;
+};
+
+/// Normative platform error mapping (§S13.2) as data: how a native error (source + namespaced platformCode + context) becomes an OpenPlayer code. Its instance schemas/errors/platform-mappings.json holds every example row of §S13.2 (normative: true), the rows that decide the alternatives the table leaves open, and rules derived from §S13.3. The conformance harness method errors.map (§S19.2) and the error-mapping vectors evaluate exactly this file with the algorithm in schemas/errors/README.md; each platform's P1 extends it into its complete table.
+///
+/// Spec: §S13.2.
+struct PlatformErrorMappings {
+    /// Identifies the schema of this data file (schemas/README.md rule 11).
+    std::string schema{};
+    /// Spec version the mappings describe (§S20).
+    SpecVersion spec_version{};
+    /// Every error source, once (§S13.2 rows).
+    std::vector<PlatformErrorMappingSource> sources{};
+    /// Rules from §S13.3 that apply to every source; evaluated in order before the rows of the source.
+    std::vector<PlatformErrorCommonRule> common{};
+    /// Mapping rows; for one source they are evaluated in array order and the first match wins.
+    std::vector<PlatformErrorMappingRow> rows{};
+
+    bool operator==(const PlatformErrorMappings&) const = default;
 };
 
 void to_json(nlohmann::json& j, const PlatformErrorMappings& x);

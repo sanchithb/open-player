@@ -1,0 +1,163 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.concurrency.denied-stop.001",
+  "title": "Concurrency heartbeat (real playback): sent when playback starts and after min(intervalSec, ttlSec); allow false with onDenied stop-with-message is fatal 4020 and concurrency_denied",
+  "spec": [
+    "S6.7",
+    "S10.3",
+    "S13.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:progressive",
+    "netMock",
+    "analyticsCapture",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "concurrency": {
+        "heartbeatUrl": "https://hb.example.com/v1/heartbeat",
+        "intervalSec": 5,
+        "onDenied": "stop-with-message"
+      }
+    }
+  },
+  "host": {
+    "userId": "user-42",
+    "subscriberId": "SUB-9001"
+  },
+  "source": {
+    "url": "local:/streams/progressive-mp4/progressive.mp4",
+    "type": "progressive",
+    "contentId": "progressive-mp4"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://hb.example.com/v1/heartbeat"
+          },
+          "respond": {
+            "json": {
+              "allow": true,
+              "ttlSec": 1
+            }
+          },
+          "times": 1
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://hb.example.com/v1/heartbeat"
+          },
+          "respond": {
+            "json": {
+              "allow": false,
+              "ttlSec": 60,
+              "message": "Too many screens"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "await": false
+    },
+    {
+      "waitFor": {
+        "event": "error"
+      },
+      "timeoutMs": 20000
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://hb.example.com/v1/heartbeat",
+        "count": 2,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "device_id": {
+            "$type": "string"
+          },
+          "content_id": "progressive-mp4",
+          "user_id": {
+            "$regex": "^[0-9a-f]{64}$"
+          },
+          "state": "playing",
+          "position_s": {
+            "$type": "number"
+          },
+          "ts": {
+            "$type": "string"
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          "playing",
+          {
+            "type": "error",
+            "match": {
+              "code": 4020,
+              "name": "DRM_CONCURRENCY_LIMIT",
+              "severity": "fatal"
+            }
+          }
+        ]
+      }
+    ],
+    "analytics": [
+      {
+        "event": "concurrency_denied",
+        "count": 1,
+        "data": {
+          "action": "stop-with-message",
+          "subscriber_id_hash": {
+            "$regex": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "errors": [
+      4020
+    ]
+  },
+  "notes": [
+    "§S6.7 (WEB-2 proposal for the open details): the first heartbeat is sent when playback starts (first playing of the load), the next after min(intervalSec 5, ttlSec 1) = 1 s. The body carries session_id, device_id, user_id (identity.hash client: sha256 hex of the user ID, no salt), content_id, state, position_s and ts.",
+    "allow: false with onDenied stop-with-message → concurrency_denied (compliance class, subscriber_id_hash = sha256 hex of SUB-9001) and fatal 4020 DRM_CONCURRENCY_LIMIT.",
+    "Clear progressive content: the heartbeat does not depend on DRM; the heartbeat endpoint is mocked (net.mock), the media comes from the local media server."
+  ]
+}

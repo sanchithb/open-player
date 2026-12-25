@@ -9,23 +9,6 @@ struct Keyset;
 struct KeysetKey;
 struct KeyAuthorisation;
 
-/// Seconds since 1970-01-01T00:00:00Z, ignoring leap seconds (RFC 7519 NumericDate) (§S16.2).
-///
-/// Unit: s.
-using NumericDate = std::int64_t;
-
-/// Payload of keyset.jws (§S16.2, G0 clarification C8): the JWKS of operational signing keys. keyset.jws is a JWS compact serialisation with an attached payload (this JSON) signed by a root key of security.trustedKeys (protected header {alg: EdDSA | ES256, kid: <root kid>}), served at security.keysetUrl. A keyset whose signature fails, or that holds two keys with the same kid, is ignored and the last verified keyset stays in use. Rotation needs no app release; revocation removes a key from the keyset or lists its kid in security.revokedKids.
-///
-/// Spec: §S16.2. Since: 1.0.
-struct Keyset {
-    /// Operational keys (§S16.2); kid values are unique.
-    std::vector<KeysetKey> keys{};
-    /// Issue time of this keyset. A client keeps the newest verified keyset and ignores one whose iat is older than the iat it holds (rollback protection); absent counts as 0 (§S16.2).
-    std::optional<NumericDate> iat;
-
-    bool operator==(const Keyset&) const = default;
-};
-
 /// JWK key type: OKP for Ed25519, EC for P-256 (§S16.2).
 enum class KeysetKeyKty {
     kOKP,
@@ -43,6 +26,11 @@ enum class KeysetKeyAlg {
     kEdDSA, ///< Ed25519 (RFC 8037).
     kES256, ///< ECDSA P-256 with SHA-256, for operators whose KMS lacks Ed25519.
 };
+
+/// Seconds since 1970-01-01T00:00:00Z, ignoring leap seconds (RFC 7519 NumericDate) (§S16.2).
+///
+/// Unit: s.
+using NumericDate = std::int64_t;
 
 /// Kind of document an operational key may sign (§S16.2).
 enum class KeyPurpose {
@@ -92,6 +80,18 @@ struct KeysetKey {
     KeyAuthorisation op{};
 
     bool operator==(const KeysetKey&) const = default;
+};
+
+/// Payload of keyset.jws (§S16.2, G0 clarification C8): the JWKS of operational signing keys. keyset.jws is a JWS compact serialisation with an attached payload (this JSON) signed by a root key of security.trustedKeys (protected header {alg: EdDSA | ES256, kid: <root kid>}), served at security.keysetUrl. A keyset whose signature fails, or that holds two keys with the same kid, is ignored and the last verified keyset stays in use. Rotation needs no app release; revocation removes a key from the keyset or lists its kid in security.revokedKids.
+///
+/// Spec: §S16.2. Since: 1.0.
+struct Keyset {
+    /// Operational keys (§S16.2); kid values are unique.
+    std::vector<KeysetKey> keys{};
+    /// Issue time of this keyset. A client keeps the newest verified keyset and ignores one whose iat is older than the iat it holds (rollback protection); absent counts as 0 (§S16.2).
+    std::optional<NumericDate> iat;
+
+    bool operator==(const Keyset&) const = default;
 };
 
 void to_json(nlohmann::json& j, const Keyset& x);

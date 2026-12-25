@@ -33,7 +33,7 @@ import { EngineError, isEngineError } from "../engine/emitter.js";
 import {
   capabilityNames, emptySnapshot, emptyStats, type AbrConstraints, type EngineAdapter, type EngineErrorMapping, type EngineEvent,
   type EngineFactory, type EngineLoadRequest, type EngineMappingTable, type EngineServices, type EngineTextTrack, type EngineVideoTrack,
-  type MediaFormat, type NetRequest, type RequestFilter, type SourceInfo,
+  type KeyStatus, type MediaFormat, type NetRequest, type RequestFilter, type SourceInfo,
 } from "../engine/types.js";
 import { AUTO_RETRY_CODES, ErrorCatalogue, OpenPlayerError, type ErrorExtras } from "../errors/error.js";
 import { PlatformErrorMapper, type MapInput } from "../errors/mapping.js";
@@ -56,7 +56,10 @@ import type {
   SeekMethod, SideloadedTextTrack, Source, TextTrack, TimeRange, UiApi, Unsubscribe, VideoTrack,
 } from "./api.js";
 import { ConfigDocuments } from "./config-loader.js";
-import { LicenseBridge, type TemplatedRequest, type TemplatedRequestOptions, type TemplatedResponse } from "./license.js";
+import { DrmManager } from "../drm/manager.js";
+import type { DrmRequest, DrmRequestFilter, DrmResponse, DrmResponseFilter, ExpandOptions } from "../drm/pipeline.js";
+import { HttpError, type HttpResponseData } from "../platform/services.js";
+import type { TemplatedRequest, TemplatedRequestOptions, TemplatedResponse } from "./license.js";
 import { isLogLevel, Logger } from "./logger.js";
 import { detectFormat, engineChoice, orderEngines } from "./source-resolver.js";
 import { TrackManager, toVideoTrack, type TrackPreferences } from "./tracks.js";
@@ -220,7 +223,9 @@ class PlayerImpl implements Player {
   private active: EngineAdapter | null = null;
   private activeFormat: MediaFormat | null = null;
   private loadGen = -1;
-  private readonly license: LicenseBridge;
+  private readonly drmManager: DrmManager;
+  /** ${wm.token}: the latest fingerprint token from a licence or the heartbeat (§S6.11). */
+  private wmToken: string | null = null;
   private readonly engineServices: EngineServices;
   private readonly mapperCache = new WeakMap<EngineMappingTable, PlatformErrorMapper>();
   private accepted = 0;
@@ -367,14 +372,54 @@ class PlayerImpl implements Player {
       }),
     });
 
-    this.license = new LicenseBridge({
-      drm: () => this.drmConfig(),
-      chain: () => this.chain,
-      source: () => this.source,
-      request: (tpl, opts) => this.request(tpl, opts),
-      emit: (type, data) => this.emit(type, data),
+    this.drmManager = new DrmManager({
       clock: this.clock,
+      platform: services.drm ?? null,
+      storage: services.storage,
+      chain: this.chain,
+      randomBytes: (n) => services.crypto.randomBytes(n),
+      baseConfig: () => this.section("drm"),
+      keyedArrays: this.cm.keyed,
+      complianceActive: () => this.profiles.length > 0,
+      expand: (t, o) => this.expandDrm(t, o),
+      send: (r) => this.sendRaw(r),
+      emit: (type, data) => {
+        if (!this.destroyed) this.emit(type, data);
+      },
+      analytics: (name, data, purpose) => this.analyticsRecord(name, data, purpose),
       makeError: (code, extras) => this.makeError(code, extras),
+      raise: (e) => this.emitError(e),
+      fatal: (e) => {
+        if (this.loadGen >= 0 && !this.superseded(this.loadGen)) {
+          this.feedEngineError(this.loadGen, new EngineError(e.code, e.message, { fatal: e.severity === "fatal", ...(e.httpStatus !== undefined ? { httpStatus: e.httpStatus } : {}) }));
+        }
+      },
+      log: (level, message, data) => void this.logger.log(level, "drm", message, data),
+      capsChanged: () => this.pushAbrConstraints(),
+      onFingerprintToken: (t) => {
+        this.wmToken = t;
+      },
+      onLicenseOverlays: (cmds) => {
+        for (const c of cmds) {
+          if (!isPlainObject(c)) continue;
+          try {
+            this.scheduler.show(c, "license");
+          } catch (e) {
+            const code = typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 6004;
+            this.raise(code, { message: `license overlay rejected: ${(e as Error).message}` });
+          }
+        }
+      },
+      heartbeatFacts: () => this.heartbeatFacts(),
+      pausePlayback: () => {
+        try {
+          this.sm.pause();
+        } catch {
+          // destroyed
+        }
+      },
+      isLive: () => this.sm.isLive(),
+      subscriberIdHash: () => (typeof this.host.subscriberId === "string" ? sha256SyncHex(this.host.subscriberId) : null),
     });
 
     this.engineServices = {
@@ -387,7 +432,34 @@ class PlayerImpl implements Player {
 
     const raise9002 = (message: string): OpenPlayerError => this.callError(9002, message);
     const stubs = unsupportedApis(raise9002);
-    this.drm = stubs.drm;
+    this.drm = {
+      getKeySystem: () => {
+        this.assertAlive("drm.getKeySystem");
+        return this.drmManager.keySystem();
+      },
+      getSecurityLevel: () => {
+        this.assertAlive("drm.getSecurityLevel");
+        return this.drmManager.securityLevel();
+      },
+      getHdcpLevel: () => (this.destroyed ? Promise.reject(this.callError(9010, "drm.getHdcpLevel() on a destroyed player")) : this.drmManager.hdcpLevel()),
+      prefetchLicense: async (source) => {
+        if (this.destroyed) throw this.callError(9010, "drm.prefetchLicense() on a destroyed player");
+        if (!isPlainObject(source)) throw this.callError(9010, "drm.prefetchLicense() needs a Source");
+        await this.drmManager.prefetch(source as unknown as Record<string, unknown>);
+      },
+      setRequestFilter: (fn) => {
+        this.assertAlive("drm.setRequestFilter");
+        if (fn !== null && typeof fn !== "function") throw this.callError(9010, "drm.setRequestFilter() needs a function or null");
+        this.drmManager.setRequestFilter(fn as DrmRequestFilter | null);
+      },
+      setResponseFilter: (fn) => {
+        this.assertAlive("drm.setResponseFilter");
+        if (fn !== null && typeof fn !== "function") throw this.callError(9010, "drm.setResponseFilter() needs a function or null");
+        this.drmManager.setResponseFilter(fn as DrmResponseFilter | null);
+      },
+      listOfflineLicenses: () => Promise.reject(this.callError(9002, `drm.listOfflineLicenses(): offline licenses are not available on this platform (§S6.8)`)),
+      removeOfflineLicense: () => Promise.reject(this.callError(9002, `drm.removeOfflineLicense(): offline licenses are not available on this platform (§S6.8)`)),
+    };
     this.commands = stubs.commands;
     this.timeline = stubs.timeline;
     this.thumbnails = stubs.thumbnails;
@@ -652,12 +724,6 @@ class PlayerImpl implements Player {
     return sectionOf(this.cfg, name);
   }
 
-  private drmConfig(): Record<string, unknown> {
-    const base = this.section("drm");
-    const per = this.source && isPlainObject(this.source.drm) ? this.source.drm : null;
-    return per ? mergeLayer(base, per, this.cm.keyed) : base;
-  }
-
   private runtime(): { ts: string; sessionId: string | null; supportSuffix: string | null; position: number | null } {
     return {
       ts: isoMillis(this.clock.wallNow()),
@@ -752,6 +818,9 @@ class PlayerImpl implements Player {
         break;
       case "statechange":
         if (data.to === "error") this.stateBeforeError = typeof data.from === "string" ? data.from : null;
+        // §S6.7: the heartbeat runs from the first `playing` of a load (and again after `ended` or a denial pause).
+        if (data.to === "playing") this.drmManager.onPlaybackStarted();
+        if (data.to === "error" || data.to === "ended" || data.to === "stopped") this.drmManager.onPlaybackStopped();
         break;
       default:
         break;
@@ -805,6 +874,7 @@ class PlayerImpl implements Player {
       player: { version: this.packageVersion, specVersion: PLAYER_SPEC_VERSION, engine: this.active?.id ?? null },
       geo: isPlainObject(this.host.geo) ? (this.host.geo as Record<string, string>) : {},
       subscriber: { id: this.host.subscriberId as string, vc: attrs.vc as string },
+      wm: { token: this.wmToken ?? undefined },
     };
   }
 
@@ -841,6 +911,65 @@ class PlayerImpl implements Player {
     } catch (e) {
       return { networkError: e instanceof Error ? e.message : String(e) };
     }
+  }
+
+  /** Expands DRM request templates (§S4.5, §S6.4 step 3): challenge.* in licence templates, fresh tokens. */
+  private async expandDrm(t: { url: string; headers: Record<string, string>; texts: string[] }, o: ExpandOptions): Promise<{ url: string; headers: Record<string, string>; texts: string[] }> {
+    const values = this.macroValues();
+    if (o.contentId !== undefined) values.content = { ...(values.content ?? {}), id: o.contentId };
+    if (o.challenge) values.challenge = { base64: base64(o.challenge), base64url: base64url(o.challenge), hex: toHex(o.challenge) };
+    const ro: Parameters<typeof expandRequest>[1] = {
+      purpose: o.purpose,
+      values,
+      tokenProviders: this.tokenProviders,
+      drmTemplate: o.purpose === "license",
+      refresh: o.refresh,
+      timeout: (ms) => new Promise<void>((r) => this.clock.setTimer(r, ms)),
+    };
+    const src = this.source ?? {};
+    const contentId = o.contentId ?? (typeof src.contentId === "string" ? src.contentId : undefined);
+    if (contentId !== undefined) ro.contentId = contentId;
+    if (o.keySystem !== undefined) ro.keySystem = o.keySystem;
+    const ex = await expandRequest({ url: t.url, headers: t.headers, texts: t.texts }, ro, this.rt);
+    return { url: ex.url, headers: ex.headers, texts: ex.texts ?? [] };
+  }
+
+  /** One HTTP request with a timeout on the player clock; rejects for network failures and timeouts. */
+  private async sendRaw(r: { method: string; url: string; headers: Record<string, string>; body: Uint8Array | null; purpose: string; timeoutMs: number }): Promise<HttpResponseData> {
+    let timer: TimerHandle | null = null;
+    const fetching = this.services.http.fetch({ method: r.method, url: r.url, headers: r.headers, body: r.body, purpose: r.purpose });
+    try {
+      return await Promise.race([
+        fetching,
+        new Promise<never>((_, rej) => {
+          timer = this.clock.setTimer(() => rej(new HttpError("timeout", `timeout after ${r.timeoutMs} ms`)), r.timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timer !== null) this.clock.clearTimer(timer);
+      fetching.catch(() => undefined);
+    }
+  }
+
+  /** Fields of a concurrency heartbeat (§S6.7). */
+  private heartbeatFacts(): { sessionId: string | null; deviceId: string; userId: string | null; contentId: string | null; state: string; positionSec: number | null; ts: string } {
+    const st = this.sm.state;
+    const state = st === "playing" || st === "paused" || st === "buffering" || st === "seeking" ? st : "paused";
+    const ident = this.section("identity");
+    const mode = typeof ident.hash === "string" ? ident.hash : "client";
+    const uid = typeof this.host.userId === "string" && this.host.userId.length > 0 ? this.host.userId : null;
+    const salt = typeof ident.salt === "string" && ident.salt.length > 0 ? ident.salt : null;
+    const userId = uid === null ? null : mode === "client" ? sha256SyncHex(salt ? `${salt}:${uid}` : uid) : uid;
+    const src = this.source ?? {};
+    return {
+      sessionId: this.sessionId,
+      deviceId: this.deviceId,
+      userId,
+      contentId: typeof src.contentId === "string" && src.contentId.length > 0 ? src.contentId : null,
+      state,
+      positionSec: this.sm.firstFrameShown ? this.sm.position : null,
+      ts: isoMillis(this.clock.wallNow()),
+    };
   }
 
   /** Analytics record (§S10.2 envelope). P1 produces overlay proofs only; P4 adds sinks and the full catalogue. */
@@ -917,6 +1046,10 @@ class PlayerImpl implements Player {
             options: isPlainObject(e.options) ? (deepClone(e.options) as JsonObject) : {},
             id: typeof e.id === "string" ? e.id : p.name,
             log: (level, message, data) => void this.logger.log(level, "plugin", `${p.name}: ${message}`, data),
+            drm: {
+              addRequestFilter: (fn: (r: DrmRequest) => DrmRequest | Promise<DrmRequest>) => this.drmManager.addPluginFilters(fn, null),
+              addResponseFilter: (fn: (r: DrmResponse) => DrmResponse | Promise<DrmResponse>) => this.drmManager.addPluginFilters(null, fn),
+            },
           });
         } catch (err) {
           this.raise(7008, { message: `plugin ${p.name} failed in setup: ${err instanceof Error ? err.message : String(err)}`, reason: p.name });
@@ -1006,6 +1139,7 @@ class PlayerImpl implements Player {
     this.loadGen = gen;
     this.active = null;
     this.activeFormat = null;
+    this.drmManager.beginLoad(source, gen);
     void this.runEngineLoad(source, startPosition, gen).catch((e) => {
       this.logger.log("error", "engine", "engine pipeline failed", { error: e instanceof Error ? e.message : String(e) });
       if (!this.superseded(gen)) this.feedEngineError(gen, new EngineError(3003, `engine pipeline failed: ${e instanceof Error ? e.message : String(e)}`));
@@ -1071,7 +1205,7 @@ class PlayerImpl implements Player {
         const a = f.create();
         this.adapterSubs.push(a.on((ev) => this.onEngineEvent(a, ev)));
         await a.attach(this.services.display ? this.services.display.mediaView() : null, this.engineServices);
-        a.setDrmBridge(this.license);
+        a.setDrmBridge(this.drmManager.bridge);
         return a;
       })();
       this.adapters.set(f.id, p);
@@ -1081,7 +1215,7 @@ class PlayerImpl implements Player {
   }
 
   private configureAdapter(a: EngineAdapter): void {
-    a.setDrmBridge(this.license);
+    a.setDrmBridge(this.drmManager.bridge);
     if (a.capabilities.networkHooks && typeof a.setRequestFilter === "function") a.setRequestFilter(this.makeRequestFilter());
     a.setAbrConstraints(this.effectiveAbr());
   }
@@ -1169,7 +1303,7 @@ class PlayerImpl implements Player {
       },
       retry: sectionOf(st, "retry"),
       lowLatency: sectionOf(st, "lowLatency"),
-      drm: Object.keys(this.drmConfig()).length > 0 ? this.drmConfig() : null,
+      drm: Object.keys(this.drmManager.config()).length > 0 ? this.drmManager.config() : null,
       textTracks,
       muted: this.muted,
       volume: this.volume,
@@ -1234,6 +1368,7 @@ class PlayerImpl implements Player {
 
   private engineUnload(): void {
     this.loadGen = -1;
+    this.drmManager.endLoad();
     const a = this.active;
     this.active = null;
     if (a) a.unload().catch((e: unknown) => this.logger.log("warn", "engine", "engine unload failed", { error: e instanceof Error ? e.message : String(e) }));
@@ -1371,7 +1506,12 @@ class PlayerImpl implements Player {
         this.logger.log("trace", "net", `${ev.requestType} ${ev.status} ${ev.url}`, { type: ev.requestType, status: ev.status, durationMs: ev.durationMs ?? null, bytes: ev.bytes ?? null });
         break;
       case "drm":
-        if (ev.kind === "keystatus" && typeof ev.kid === "string" && typeof ev.status === "string") this.emit("drm:keystatus", { kid: ev.kid, status: ev.status });
+        if (ev.kind === "keystatus" && typeof ev.kid === "string" && typeof ev.status === "string") {
+          const ks: KeyStatus = { kid: ev.kid, status: ev.status as KeyStatus["status"] };
+          if (ev.keySystem) ks.keySystem = ev.keySystem;
+          if (ev.sessionId) ks.sessionId = ev.sessionId;
+          this.drmManager.onKeyStatuses([ks]);
+        }
         break;
       default:
         break;
@@ -1485,6 +1625,7 @@ class PlayerImpl implements Player {
     this.scheduler.clear("content-change");
     await this.scheduler.idle();
     this.destroyed = true;
+    this.drmManager.destroy();
     await this.sm.destroy();
     for (const u of this.adapterSubs.splice(0)) u();
     for (const p of [...this.adapters.values()]) {
@@ -1674,6 +1815,7 @@ class PlayerImpl implements Player {
     const minOf = (a: number | null, b: number | null | undefined): number | null => (a === null ? (b ?? null) : b === null || b === undefined ? a : Math.min(a, b));
     const maxOf = (a: number | null, b: number | null | undefined): number | null => (a === null ? (b ?? null) : b === null || b === undefined ? a : Math.max(a, b));
     let maxHeight = minOf(num(abr.maxHeight), this.apiAbr.maxHeight);
+    maxHeight = minOf(maxHeight, this.drmManager.maxHeightCap());
     const ds = abr.dataSaver;
     const conn = this.services.device.connection?.() ?? null;
     if (ds === "always" || (ds === "cellular" && conn?.type === "cellular") || (ds === "cellular" && conn?.saveData === true)) maxHeight = minOf(maxHeight, 480);

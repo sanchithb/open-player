@@ -8,22 +8,6 @@ namespace openplayer::schema {
 struct ThumbnailMap;
 struct ThumbnailSprite;
 
-/// JSON sprite map for scrubbing thumbnails (§S8.4). Tile j (0-based, row-major from the top-left) of a sprite covers media time [start + j·interval, start + (j+1)·interval) and is the rectangle (j mod cols)·w, floor(j / cols)·h of size w × h, where w = width / cols and h = height / rows. ThumbnailManager.get(t) picks the last sprite whose start ≤ t and returns its tile when j < cols·rows, otherwise null.
-///
-/// Spec: §S8.4. Since: 1.0.
-struct ThumbnailMap {
-    /// Document format version; 1 in this specification (§S8.4).
-    std::int64_t version{};
-    /// Media time covered by each tile (§S8.4).
-    ///
-    /// Unit: s.
-    double interval{};
-    /// Sprite sheets in ascending order of start (§S8.4).
-    std::vector<ThumbnailSprite> sprites{};
-
-    bool operator==(const ThumbnailMap&) const = default;
-};
-
 /// One sprite sheet of a thumbnail map (§S8.4).
 struct ThumbnailSprite {
     /// Image URL (JPEG, PNG or WebP), absolute or relative to the URL of the map (RFC 3986 reference resolution) (§S8.4).
@@ -46,6 +30,22 @@ struct ThumbnailSprite {
     double start{};
 
     bool operator==(const ThumbnailSprite&) const = default;
+};
+
+/// JSON sprite map for scrubbing thumbnails (§S8.4). Tile j (0-based, row-major from the top-left) of a sprite covers media time [start + j·interval, start + (j+1)·interval) and is the rectangle (j mod cols)·w, floor(j / cols)·h of size w × h, where w = width / cols and h = height / rows. ThumbnailManager.get(t) picks the last sprite whose start ≤ t and returns its tile when j < cols·rows, otherwise null.
+///
+/// Spec: §S8.4. Since: 1.0.
+struct ThumbnailMap {
+    /// Document format version; 1 in this specification (§S8.4).
+    std::int64_t version{};
+    /// Media time covered by each tile (§S8.4).
+    ///
+    /// Unit: s.
+    double interval{};
+    /// Sprite sheets in ascending order of start (§S8.4).
+    std::vector<ThumbnailSprite> sprites{};
+
+    bool operator==(const ThumbnailMap&) const = default;
 };
 
 void to_json(nlohmann::json& j, const ThumbnailMap& x);

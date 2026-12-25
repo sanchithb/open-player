@@ -31,76 +31,10 @@ struct DrmRegistryCheck {
     bool operator==(const DrmRegistryCheck&) const = default;
 };
 
-/// Normative DRM identifier data (§S6.1, G0.4), stored in schemas/drm/keysystems.json and generated into every package: for each configuration name, the DASH system IDs with their DASH-IF registry confirmation, the key-system strings of every platform API, HLS KEYFORMAT values and the mapping of native security levels to hardware | hardware-crypto | software | unknown (§S6.3); plus protection methods that are not key systems (HLS AES-128).
-///
-/// Spec: §S6.1, §S6.2, §S6.3. Since: 1.0.
-struct DrmKeySystems {
-    /// The $id of this schema (schemas/README.md rule 11) (§S6.1).
-    std::optional<std::string> schema;
-    /// Date the data was last changed (YYYY-MM-DD) (§S6.1).
-    std::string updated{};
-    /// The registry the system IDs were confirmed against (G0.4) (§S6.1).
-    DrmRegistryCheck registry{};
-    /// One entry per configuration name of §S6.1, each name once.
-    std::vector<DrmKeySystemEntry> key_systems{};
-    /// Protection methods that are not key systems and are tracked separately in vectors and capability reports (§S6.1).
-    std::optional<std::vector<DrmProtectionMethod>> protection_methods;
-
-    bool operator==(const DrmKeySystems&) const = default;
-};
-
 /// How a key system reaches a package (§S6.1).
 enum class DrmDelivery {
     kBuiltIn, ///< Implemented by the packages of the listed tracks.
     kPlugin, ///< Only through a DrmSystemPlugin supplied by a partner or integrator (§S6.9).
-};
-
-/// Key-system identifiers per platform API (§S6.1, §S6.3 probe table).
-struct DrmPlatformStrings {
-    /// W3C EME key-system strings for navigator.requestMediaKeySystemAccess (web, TV web runtimes, Chromecast, WPE) (§S6.1).
-    std::optional<std::vector<DrmKeySystemString>> eme;
-    /// UUIDs for android.media.MediaDrm (Media3 C.*_UUID constants), without the urn:uuid: prefix (§S6.1).
-    std::optional<std::vector<DrmKeySystemString>> android_media_drm;
-    /// AVFoundation key systems (AVContentKeySession) (§S6.1).
-    std::optional<std::vector<DrmKeySystemString>> apple;
-    /// Windows Media Foundation / WinRT protection system identifiers (§S6.1).
-    std::optional<std::vector<DrmKeySystemString>> windows;
-    /// HarmonyOS DRM Kit names for drm.createMediaKeySystem(name) and drm.isMediaKeySystemSupported() (§S6.1).
-    std::optional<std::vector<DrmKeySystemString>> harmony_drm_kit;
-    /// Key-system strings for RDK/Thunder OpenCDM (opencdm_is_type_supported, opencdm_create_system) (§S6.1).
-    std::optional<std::vector<DrmKeySystemString>> ocdm;
-    /// Roku content-node drmParams.keySystem values (§S6.1).
-    std::optional<std::vector<DrmKeySystemString>> roku;
-
-    bool operator==(const DrmPlatformStrings&) const = default;
-};
-
-/// Identifiers of one key system (§S6.1).
-struct DrmKeySystemEntry {
-    /// Stable configuration name (drm.keySystems.<name>, drm.preferred) (§S6.1).
-    KeySystemName name{};
-    /// Product name (§S6.1).
-    std::string display_name{};
-    /// Owner of the system (§S6.1).
-    std::string vendor{};
-    /// Whether packages implement it or a DrmSystemPlugin must (§S6.9).
-    DrmDelivery delivery{};
-    /// DASH system IDs (ContentProtection@schemeIdUri, PSSH SystemID); empty when the system has none of its own (§S6.1).
-    std::vector<DrmSystemId> system_ids{};
-    /// Identifier of the system on each platform API; absent API: not available there (§S6.1).
-    DrmPlatformStrings key_system_strings{};
-    /// HLS EXT-X-KEY / EXT-X-SESSION-KEY KEYFORMAT values that select this system (§S6.2).
-    std::optional<std::vector<DrmHlsKeyFormat>> hls_key_formats;
-    /// Native security-level values and the uniform level reported for them (§S6.3); values not listed report unknown.
-    std::vector<DrmSecurityLevelMapping> security_levels{};
-    /// Where the system is available (§S6.1).
-    std::string availability{};
-    /// Platform tracks or plugin that implement it (§S6.1).
-    std::vector<std::string> tracks{};
-    /// Further facts implementers need (§S6.1).
-    std::optional<std::vector<std::string>> notes;
-
-    bool operator==(const DrmKeySystemEntry&) const = default;
 };
 
 /// Outcome of a registry check (§S6.1).
@@ -163,6 +97,26 @@ struct DrmKeySystemString {
     bool operator==(const DrmKeySystemString&) const = default;
 };
 
+/// Key-system identifiers per platform API (§S6.1, §S6.3 probe table).
+struct DrmPlatformStrings {
+    /// W3C EME key-system strings for navigator.requestMediaKeySystemAccess (web, TV web runtimes, Chromecast, WPE) (§S6.1).
+    std::optional<std::vector<DrmKeySystemString>> eme;
+    /// UUIDs for android.media.MediaDrm (Media3 C.*_UUID constants), without the urn:uuid: prefix (§S6.1).
+    std::optional<std::vector<DrmKeySystemString>> android_media_drm;
+    /// AVFoundation key systems (AVContentKeySession) (§S6.1).
+    std::optional<std::vector<DrmKeySystemString>> apple;
+    /// Windows Media Foundation / WinRT protection system identifiers (§S6.1).
+    std::optional<std::vector<DrmKeySystemString>> windows;
+    /// HarmonyOS DRM Kit names for drm.createMediaKeySystem(name) and drm.isMediaKeySystemSupported() (§S6.1).
+    std::optional<std::vector<DrmKeySystemString>> harmony_drm_kit;
+    /// Key-system strings for RDK/Thunder OpenCDM (opencdm_is_type_supported, opencdm_create_system) (§S6.1).
+    std::optional<std::vector<DrmKeySystemString>> ocdm;
+    /// Roku content-node drmParams.keySystem values (§S6.1).
+    std::optional<std::vector<DrmKeySystemString>> roku;
+
+    bool operator==(const DrmPlatformStrings&) const = default;
+};
+
 /// HLS KEYFORMAT value of a key system (§S6.2).
 struct DrmHlsKeyFormat {
     /// KEYFORMAT attribute value (§S6.1).
@@ -205,6 +159,34 @@ struct DrmSecurityLevelMapping {
     bool operator==(const DrmSecurityLevelMapping&) const = default;
 };
 
+/// Identifiers of one key system (§S6.1).
+struct DrmKeySystemEntry {
+    /// Stable configuration name (drm.keySystems.<name>, drm.preferred) (§S6.1).
+    KeySystemName name{};
+    /// Product name (§S6.1).
+    std::string display_name{};
+    /// Owner of the system (§S6.1).
+    std::string vendor{};
+    /// Whether packages implement it or a DrmSystemPlugin must (§S6.9).
+    DrmDelivery delivery{};
+    /// DASH system IDs (ContentProtection@schemeIdUri, PSSH SystemID); empty when the system has none of its own (§S6.1).
+    std::vector<DrmSystemId> system_ids{};
+    /// Identifier of the system on each platform API; absent API: not available there (§S6.1).
+    DrmPlatformStrings key_system_strings{};
+    /// HLS EXT-X-KEY / EXT-X-SESSION-KEY KEYFORMAT values that select this system (§S6.2).
+    std::optional<std::vector<DrmHlsKeyFormat>> hls_key_formats;
+    /// Native security-level values and the uniform level reported for them (§S6.3); values not listed report unknown.
+    std::vector<DrmSecurityLevelMapping> security_levels{};
+    /// Where the system is available (§S6.1).
+    std::string availability{};
+    /// Platform tracks or plugin that implement it (§S6.1).
+    std::vector<std::string> tracks{};
+    /// Further facts implementers need (§S6.1).
+    std::optional<std::vector<std::string>> notes;
+
+    bool operator==(const DrmKeySystemEntry&) const = default;
+};
+
 /// Protection method that is not a key system (§S6.1).
 struct DrmProtectionMethod {
     /// Identifier in vectors and capability reports, kebab-case (§S6.1).
@@ -229,6 +211,24 @@ struct DrmProtectionMethod {
     std::optional<std::vector<std::string>> notes;
 
     bool operator==(const DrmProtectionMethod&) const = default;
+};
+
+/// Normative DRM identifier data (§S6.1, G0.4), stored in schemas/drm/keysystems.json and generated into every package: for each configuration name, the DASH system IDs with their DASH-IF registry confirmation, the key-system strings of every platform API, HLS KEYFORMAT values and the mapping of native security levels to hardware | hardware-crypto | software | unknown (§S6.3); plus protection methods that are not key systems (HLS AES-128).
+///
+/// Spec: §S6.1, §S6.2, §S6.3. Since: 1.0.
+struct DrmKeySystems {
+    /// The $id of this schema (schemas/README.md rule 11) (§S6.1).
+    std::optional<std::string> schema;
+    /// Date the data was last changed (YYYY-MM-DD) (§S6.1).
+    std::string updated{};
+    /// The registry the system IDs were confirmed against (G0.4) (§S6.1).
+    DrmRegistryCheck registry{};
+    /// One entry per configuration name of §S6.1, each name once.
+    std::vector<DrmKeySystemEntry> key_systems{};
+    /// Protection methods that are not key systems and are tracked separately in vectors and capability reports (§S6.1).
+    std::optional<std::vector<DrmProtectionMethod>> protection_methods;
+
+    bool operator==(const DrmKeySystems&) const = default;
 };
 
 void to_json(nlohmann::json& j, const DrmKeySystems& x);

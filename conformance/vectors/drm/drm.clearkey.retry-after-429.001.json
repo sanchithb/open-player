@@ -1,0 +1,130 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.clearkey.retry-after-429.001",
+  "title": "A licence request answered 429 with Retry-After: 1 is retried after one second; playback starts",
+  "spec": [
+    "S6.4",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "keySystem:clearkey",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "clearkey"
+        ]
+      },
+      "keySystems": {
+        "clearkey": {
+          "licenseUrl": "local:/fault/status=429;retry-after=1;times=1/license/clearkey"
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "local:/streams/dash-clearkey-cenc/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clearkey-cenc"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 2
+          }
+        }
+      },
+      "timeoutMs": 15000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 1,
+              "status": 429
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 2,
+              "status": 200,
+              "latencyMs": {
+                "$gte": 950
+              }
+            }
+          },
+          "firstframe"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "urlPattern": ";status=429;retry-after=1;times=1/license/clearkey$",
+        "count": 2
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clearkey-cenc (tools/test-streams): DASH CMAF cenc (AES-CTR), one key for audio and video, KID 6f70656e-706c-6179-6572-2d6b69643031 (b3BlbnBsYXllci1raWQwMQ), DASH-IF ClearKey ContentProtection with dashif:Laurl {{server}}/license/clearkey and the W3C common PSSH; the media server's licence fixture answers the W3C Clear Key exchange (§S6.12).",
+    "Fault status=429;retry-after=1;times=1: §S6.4 step 5 honours Retry-After (≤ 30 s) instead of the 500 ms backoff, so the second attempt answers at least 1 s after the CDM message (latencyMs ≥ 950 allows for timer granularity)."
+  ]
+}

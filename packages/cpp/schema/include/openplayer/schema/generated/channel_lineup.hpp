@@ -12,16 +12,6 @@ struct ChannelLineupChannel;
 struct ChannelLineupMulticast;
 struct ChannelLineupCatchup;
 
-/// Channel lineup returned by GET liveTv.channelsUrl with liveTv.headers (§S4.7): 200, application/json, ETag and If-None-Match supported. The lineup is chosen from the subscriber of the token, never from URL parameters (§S4.5). The player passes it to LiveTvApi.setChannels(), ordered by number.
-///
-/// Spec: §S4.7.
-struct ChannelLineup {
-    /// Channels, in any order; ids and numbers are unique.
-    std::vector<ChannelLineupChannel> channels{};
-
-    bool operator==(const ChannelLineup&) const = default;
-};
-
 /// Multicast delivery of a channel (SourceType mpegts-udp or rtp).
 ///
 /// Spec: §S2.1.
@@ -80,6 +70,16 @@ struct ChannelLineupChannel {
     std::optional<bool> start_over;
 
     bool operator==(const ChannelLineupChannel&) const = default;
+};
+
+/// Channel lineup returned by GET liveTv.channelsUrl with liveTv.headers (§S4.7): 200, application/json, ETag and If-None-Match supported. The lineup is chosen from the subscriber of the token, never from URL parameters (§S4.5). The player passes it to LiveTvApi.setChannels(), ordered by number.
+///
+/// Spec: §S4.7.
+struct ChannelLineup {
+    /// Channels, in any order; ids and numbers are unique.
+    std::vector<ChannelLineupChannel> channels{};
+
+    bool operator==(const ChannelLineup&) const = default;
 };
 
 void to_json(nlohmann::json& j, const ChannelLineup& x);

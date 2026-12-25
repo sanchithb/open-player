@@ -10,6 +10,7 @@ import {
   RealClock, uuidv4, type Clock, type DeviceInfo, type DeviceService, type DisplayService, type HttpService, type LogRecord, type LogSink,
   type PlatformServices, type StorageService,
 } from "@openplayer/core";
+import { webDrmPlatform } from "../drm/eme-platform.js";
 import { createCapabilityProbe } from "./capabilities.js";
 import { createWebCrypto } from "./crypto.js";
 import { deviceClassFor, parseUserAgent } from "./device.js";
@@ -105,11 +106,14 @@ export interface WebServicesOptions {
   storage?: StorageService;
   device?: DeviceInfo;
   log?: LogSink;
+  /** DRM platform (§S6.3); default: the page's EME platform. null: none. */
+  drm?: PlatformServices["drm"] | null;
 }
 
 export function createWebServices(o: WebServicesOptions = {}): PlatformServices {
   const crypto = createWebCrypto();
   const storage = o.storage ?? new WebStorage();
+  const drm = o.drm === null ? undefined : (o.drm ?? webDrmPlatform());
   const services: PlatformServices = {
     http: o.http ?? createFetchHttp(),
     storage,
@@ -119,6 +123,7 @@ export function createWebServices(o: WebServicesOptions = {}): PlatformServices 
     capabilities: createCapabilityProbe(),
     log: o.log ?? consoleSink,
     ...(o.display ? { display: o.display } : {}),
+    ...(drm ? { drm } : {}),
   };
   return services;
 }

@@ -89,8 +89,8 @@
             "height": 720,
             "codecs": "avc1.64001f",
             "bitrateKbps": {
-              "approx": 2512.6,
-              "tol": 1
+              "approx": 2500,
+              "tol": 125
             },
             "frameRate": {
               "approx": 30,
@@ -107,8 +107,8 @@
             "height": 480,
             "codecs": "avc1.4d401f",
             "bitrateKbps": {
-              "approx": 1204.9,
-              "tol": 1
+              "approx": 1200,
+              "tol": 60
             },
             "frameRate": {
               "approx": 30,
@@ -125,8 +125,8 @@
             "height": 360,
             "codecs": "avc1.42c01e",
             "bitrateKbps": {
-              "approx": 601.2,
-              "tol": 1
+              "approx": 600,
+              "tol": 30
             },
             "frameRate": {
               "approx": 30,
@@ -224,6 +224,7 @@
     "bitrateKbps = MPD @bandwidth / 1000: 2512.589, 1204.919, 601.213 (tolerance 1 kbit/s for rounding). frameRate from the AdaptationSet @frameRate 30/1.",
     "Audio: no playback.preferredAudioLanguages (default []), so the manifest default (DASH Role main) is chosen: en active, hi (Role dub) inactive. kind follows the DASH Role (main, dub).",
     "Text: forced is true for Role forced-subtitle (§S15.1). The getters are compared as sets ($contains); their order is not specified by §S2.1.",
-    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture)."
+    "playback.muted true keeps the vector independent of browser autoplay policies (muted playback needs no user gesture).",
+    "Bitrates are checked against the CBR targets of tools/test-streams (2500, 1200 and 600 kbps) within ±5 %: each FFmpeg build encodes slightly differently (Linux CI measured about 0.5 % above the Windows build)."
   ]
 }

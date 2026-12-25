@@ -338,9 +338,12 @@ describe("error pipeline (§S13)", () => {
 });
 
 describe("sub-APIs, diagnostics and config (§S2.1)", () => {
-  it("sub-APIs outside P1 reject or throw 9002 with their phase; ui is null", async () => {
+  it("sub-APIs outside P1/P2 reject or throw 9002 with their phase; ui is null", async () => {
     const r = await rig();
-    expect(thrownCode(() => r.player.drm.getKeySystem())).toBe(9002);
+    expect(r.player.drm.getKeySystem()).toBeNull();
+    expect(r.player.drm.getSecurityLevel()).toBeNull();
+    expect(await codeOf(r.player.drm.listOfflineLicenses())).toBe(9002);
+    expect(await codeOf(r.player.drm.removeOfflineLicense("x"))).toBe(9002);
     expect(await codeOf(r.player.commands.connect())).toBe(9002);
     expect(thrownCode(() => r.player.timeline.addMarker({}))).toBe(9002);
     expect(await codeOf(r.player.thumbnails.get(1))).toBe(9002);

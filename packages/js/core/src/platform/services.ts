@@ -213,6 +213,48 @@ export interface CapabilityProbe {
   decodingInfo?(cfg: { contentType: string; width?: number; height?: number; bitrate?: number; framerate?: number; type?: "media-source" | "file" }): Promise<{ supported: boolean; smooth: boolean; powerEfficient: boolean }>;
 }
 
+// ---------------------------------------------------------------- DRM (§S6.3, §S6.5)
+
+/** One §S6.3 probe: a key-system string with the robustness, scheme and session type of one candidate. */
+export interface DrmProbeRequest {
+  keySystemString: string;
+  /** Content types with codecs of the playable variants (e.g. video/mp4; codecs="avc1.64001f"). */
+  videoTypes: string[];
+  audioTypes: string[];
+  videoRobustness: string;
+  audioRobustness: string;
+  /** cenc, cbcs, cbcs-1-9, or null when the content does not say. */
+  encryptionScheme: string | null;
+  initDataTypes: string[];
+  sessionType: "temporary" | "persistent-license";
+  persistentState: "optional" | "required";
+}
+
+export interface DrmProbeResult {
+  supported: boolean;
+  /** Platform object for creating keys (web: MediaKeySystemAccess). */
+  access?: unknown;
+  /** Why the probe failed (logged). */
+  reason?: string;
+}
+
+/**
+ * The platform's DRM entry points used by the DrmManager (§S6.3, §S6.5): the EME probe on the web,
+ * MediaDrm on Android … Results are cached by the caller per probe tuple, once per process.
+ */
+export interface DrmPlatform {
+  /** Stable identity of the platform implementation (probe-cache partition). */
+  readonly id: string;
+  probe(req: DrmProbeRequest): Promise<DrmProbeResult>;
+  /**
+   * HDCP policy check for one version on keys of the key-system string (web: MediaKeys.getStatusForPolicy):
+   * the key status it reports ("usable", "output-restricted" …), or null when the platform cannot tell.
+   */
+  hdcpStatus?(keySystemString: string, minHdcpVersion: string): Promise<string | null>;
+  /** Encryption schemes the platform capability table allows for a key-system string (§S6.3), or null (no table). */
+  schemes?(keySystemString: string): readonly string[] | null;
+}
+
 // ---------------------------------------------------------------- display
 
 export type OverlayHostScope = "player" | "app" | "system";
@@ -247,6 +289,8 @@ export interface PlatformServices {
   readonly capabilities: CapabilityProbe;
   readonly log: LogSink;
   readonly display?: DisplayService;
+  /** DRM probe and HDCP queries (§S6.3, §S6.5); absent on platforms without a CDM. */
+  readonly drm?: DrmPlatform;
 }
 
 /** An in-memory StorageService (fallback when the platform storage is unavailable; tests). */

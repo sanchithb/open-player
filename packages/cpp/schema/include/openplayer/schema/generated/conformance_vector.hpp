@@ -118,6 +118,28 @@ enum class ConformanceEventsExpectationMode {
     kSet,
 };
 
+/// Expected value; compared with an actual value as follows. (1) The string "*" matches any present value (null included) — use {"$exact": "*"} for the literal. (2) An object with exactly the members approx and tol (§S19.1) matches a number n with |n − approx| ≤ tol. (3) An object whose members all start with $ is an operator object; every operator must hold: $regex (ECMAScript, tested with search semantics against a string), $absent (true: the member must be missing), $type (string, number, integer, boolean, null, array, object), $gt/$gte/$lt/$lte (numbers), $len (length of a string or array, itself a matcher), $oneOf (any listed matcher), $not (the matcher must fail), $contains (some element of an array matches), $exact (deep JSON equality, no subset semantics), $sameAs (a JSON Pointer into the vector's saved results — the document that expect.results pointers address; holds when the actual value deeply equals the value there). (4) Any other object matches an object that has every listed member with a matching value; members not listed are ignored (subset semantics). (5) An array matches an array of the same length element by element. (6) Strings, booleans and null match by equality; numbers match by numeric equality (1 = 1.0). Failures are reported with the JSON Pointer of the first mismatch, the expected and the actual value.
+using ConformanceMatcher = nlohmann::json;
+
+/// Event type plus a matcher for its data.
+struct ConformanceEventPattern {
+    /// Event type.
+    std::string type{};
+    /// Matcher for data.
+    std::optional<ConformanceMatcher> match;
+
+    bool operator==(const ConformanceEventPattern&) const = default;
+};
+
+/// Expected event: a type name, or {type, match} where match is a ConformanceMatcher for the event data.
+///
+/// Alternatives by JSON kind: string -> std::string; object -> ConformanceEventPattern.
+struct ConformanceEventItem {
+    std::variant<std::string, ConformanceEventPattern> value;
+
+    bool operator==(const ConformanceEventItem&) const = default;
+};
+
 /// Expected player events. The observed list is first filtered to the types named in items (or to types when given). exact: the filtered list and items match one to one in order. subsequence: items match events of the filtered list in order, not necessarily adjacent (greedy, earliest match). set: items and the filtered list match one to one in any order (same multiset). absent: no observed event (unfiltered) matches any of these items.
 struct ConformanceEventsExpectation {
     /// Comparison mode.
@@ -141,8 +163,53 @@ struct ConformanceExpectationsEvents {
     bool operator==(const ConformanceExpectationsEvents&) const = default;
 };
 
-/// Expected value; compared with an actual value as follows. (1) The string "*" matches any present value (null included) — use {"$exact": "*"} for the literal. (2) An object with exactly the members approx and tol (§S19.1) matches a number n with |n − approx| ≤ tol. (3) An object whose members all start with $ is an operator object; every operator must hold: $regex (ECMAScript, tested with search semantics against a string), $absent (true: the member must be missing), $type (string, number, integer, boolean, null, array, object), $gt/$gte/$lt/$lte (numbers), $len (length of a string or array, itself a matcher), $oneOf (any listed matcher), $not (the matcher must fail), $contains (some element of an array matches), $exact (deep JSON equality, no subset semantics), $sameAs (a JSON Pointer into the vector's saved results — the document that expect.results pointers address; holds when the actual value deeply equals the value there). (4) Any other object matches an object that has every listed member with a matching value; members not listed are ignored (subset semantics). (5) An array matches an array of the same length element by element. (6) Strings, booleans and null match by equality; numbers match by numeric equality (1 = 1.0). Failures are reported with the JSON Pointer of the first mismatch, the expected and the actual value.
-using ConformanceMatcher = nlohmann::json;
+/// Expected analytics events among the captured records (HarnessAnalyticsRecord). A record matches when event equals its event name, match matches the whole AnalyticsEvent, data matches its data member and sink (when given) equals its sink. count: exact number of matching records; without count at least one must match.
+struct ConformanceAnalyticsExpectation {
+    /// Event name (§S10.3).
+    std::string event{};
+    /// Matcher for the whole event (envelope).
+    std::optional<ConformanceMatcher> match;
+    /// Matcher for event.data.
+    std::optional<ConformanceMatcher> data;
+    /// Sink id.
+    std::optional<std::string> sink;
+    /// Exact number of matching records.
+    std::optional<std::int64_t> count;
+
+    bool operator==(const ConformanceAnalyticsExpectation&) const = default;
+};
+
+/// Expected HTTP requests among capture.requests. A request matches when method (if given) equals its method, url equals or urlPattern matches its URL, every listed header matches (names case-insensitive; a string must equal the value, an operator object such as {"$regex": …} applies to the value, null means the header must be absent) and body matches its UTF-8 body. absent true: no request may match; count: exact number of matches; otherwise at least one.
+struct ConformanceRequestExpectation {
+    /// HTTP method.
+    std::optional<std::string> method;
+    /// Exact URL.
+    std::optional<std::string> url;
+    /// Regular expression (search semantics).
+    std::optional<std::string> url_pattern;
+    /// Header matchers by name.
+    std::optional<std::map<std::string, ConformanceMatcher>> headers;
+    /// Matcher for the body text (string matchers) or, when the body is JSON, for the parsed body.
+    std::optional<ConformanceMatcher> body;
+    /// Exact number of matching requests.
+    std::optional<std::int64_t> count;
+    /// No request may match.
+    std::optional<bool> absent;
+
+    bool operator==(const ConformanceRequestExpectation&) const = default;
+};
+
+/// Assertion on saved outcomes. The results map is {<saveAs>: {status, value?, error?}}; pointer is a JSON Pointer into it, e.g. /c1/value/applied or /load1/error/code. match is compared with the value found; absent true requires that nothing is found.
+struct ConformanceResultExpectation {
+    /// JSON Pointer into the results map.
+    std::string pointer{};
+    /// Expected value.
+    std::optional<ConformanceMatcher> match;
+    /// The pointer must not resolve.
+    std::optional<bool> absent;
+
+    bool operator==(const ConformanceResultExpectation&) const = default;
+};
 
 /// Comparison mode.
 ///
@@ -150,6 +217,36 @@ using ConformanceMatcher = nlohmann::json;
 enum class ConformanceRectsExpectationMode {
     kExact,
     kContains,
+};
+
+/// Anchor.
+enum class ConformanceRectItemAnchor {
+    kVideo,
+    kScreen,
+};
+
+/// Expected overlay rectangle (HarnessOverlayRect). Plain numbers for x, y, w and h are compared with the expectation's tol; a matcher object may be used instead.
+struct ConformanceRectItem {
+    /// Overlay id.
+    std::optional<std::string> id;
+    /// Instance.
+    std::optional<std::int64_t> instance;
+    /// Kind.
+    std::optional<std::string> kind;
+    /// Layer.
+    std::optional<std::string> layer;
+    /// Left (fraction).
+    std::optional<ConformanceMatcher> x;
+    /// Top (fraction).
+    std::optional<ConformanceMatcher> y;
+    /// Width (fraction).
+    std::optional<ConformanceMatcher> w;
+    /// Height (fraction).
+    std::optional<ConformanceMatcher> h;
+    /// Anchor.
+    std::optional<ConformanceRectItemAnchor> anchor;
+
+    bool operator==(const ConformanceRectItem&) const = default;
 };
 
 /// Expected overlay.rects. exact: the same number of rectangles, matched in the order of overlay.rects; contains: every item matches a distinct rectangle.
@@ -278,103 +375,6 @@ struct ConformanceVector {
     std::optional<ConformanceVectorNotes> notes;
 
     bool operator==(const ConformanceVector&) const = default;
-};
-
-/// Event type plus a matcher for its data.
-struct ConformanceEventPattern {
-    /// Event type.
-    std::string type{};
-    /// Matcher for data.
-    std::optional<ConformanceMatcher> match;
-
-    bool operator==(const ConformanceEventPattern&) const = default;
-};
-
-/// Expected event: a type name, or {type, match} where match is a ConformanceMatcher for the event data.
-///
-/// Alternatives by JSON kind: string -> std::string; object -> ConformanceEventPattern.
-struct ConformanceEventItem {
-    std::variant<std::string, ConformanceEventPattern> value;
-
-    bool operator==(const ConformanceEventItem&) const = default;
-};
-
-/// Expected analytics events among the captured records (HarnessAnalyticsRecord). A record matches when event equals its event name, match matches the whole AnalyticsEvent, data matches its data member and sink (when given) equals its sink. count: exact number of matching records; without count at least one must match.
-struct ConformanceAnalyticsExpectation {
-    /// Event name (§S10.3).
-    std::string event{};
-    /// Matcher for the whole event (envelope).
-    std::optional<ConformanceMatcher> match;
-    /// Matcher for event.data.
-    std::optional<ConformanceMatcher> data;
-    /// Sink id.
-    std::optional<std::string> sink;
-    /// Exact number of matching records.
-    std::optional<std::int64_t> count;
-
-    bool operator==(const ConformanceAnalyticsExpectation&) const = default;
-};
-
-/// Expected HTTP requests among capture.requests. A request matches when method (if given) equals its method, url equals or urlPattern matches its URL, every listed header matches (names case-insensitive; a string must equal the value, an operator object such as {"$regex": …} applies to the value, null means the header must be absent) and body matches its UTF-8 body. absent true: no request may match; count: exact number of matches; otherwise at least one.
-struct ConformanceRequestExpectation {
-    /// HTTP method.
-    std::optional<std::string> method;
-    /// Exact URL.
-    std::optional<std::string> url;
-    /// Regular expression (search semantics).
-    std::optional<std::string> url_pattern;
-    /// Header matchers by name.
-    std::optional<std::map<std::string, ConformanceMatcher>> headers;
-    /// Matcher for the body text (string matchers) or, when the body is JSON, for the parsed body.
-    std::optional<ConformanceMatcher> body;
-    /// Exact number of matching requests.
-    std::optional<std::int64_t> count;
-    /// No request may match.
-    std::optional<bool> absent;
-
-    bool operator==(const ConformanceRequestExpectation&) const = default;
-};
-
-/// Assertion on saved outcomes. The results map is {<saveAs>: {status, value?, error?}}; pointer is a JSON Pointer into it, e.g. /c1/value/applied or /load1/error/code. match is compared with the value found; absent true requires that nothing is found.
-struct ConformanceResultExpectation {
-    /// JSON Pointer into the results map.
-    std::string pointer{};
-    /// Expected value.
-    std::optional<ConformanceMatcher> match;
-    /// The pointer must not resolve.
-    std::optional<bool> absent;
-
-    bool operator==(const ConformanceResultExpectation&) const = default;
-};
-
-/// Anchor.
-enum class ConformanceRectItemAnchor {
-    kVideo,
-    kScreen,
-};
-
-/// Expected overlay rectangle (HarnessOverlayRect). Plain numbers for x, y, w and h are compared with the expectation's tol; a matcher object may be used instead.
-struct ConformanceRectItem {
-    /// Overlay id.
-    std::optional<std::string> id;
-    /// Instance.
-    std::optional<std::int64_t> instance;
-    /// Kind.
-    std::optional<std::string> kind;
-    /// Layer.
-    std::optional<std::string> layer;
-    /// Left (fraction).
-    std::optional<ConformanceMatcher> x;
-    /// Top (fraction).
-    std::optional<ConformanceMatcher> y;
-    /// Width (fraction).
-    std::optional<ConformanceMatcher> w;
-    /// Height (fraction).
-    std::optional<ConformanceMatcher> h;
-    /// Anchor.
-    std::optional<ConformanceRectItemAnchor> anchor;
-
-    bool operator==(const ConformanceRectItem&) const = default;
 };
 
 /// Name under which a step saves its outcome in the results map (see ConformanceResultExpectation).

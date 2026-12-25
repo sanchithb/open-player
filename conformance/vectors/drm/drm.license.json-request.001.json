@@ -1,0 +1,132 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.json-request.001",
+  "title": "request.format json: every string value of the template is a macro template (challenge.*, content.id, token); Content-Type application/json",
+  "spec": [
+    "S6.4",
+    "S4.5"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture",
+    "tokenProviders"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "tokenProviders": {
+      "drm": {
+        "value": "t\"1"
+      }
+    }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv",
+          "request": {
+            "format": "json",
+            "template": {
+              "spc": "${challenge.base64}",
+              "asset": "${content.id}",
+              "auth": {
+                "token": "${token:drm}",
+                "hex": "${challenge.hex}",
+                "quoted": "a\"b ${content.id}"
+              },
+              "version": 2,
+              "live": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 0
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://license.example.com/wv",
+        "count": 1,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "spc": "Q0hBTExFTkdFLTE=",
+          "asset": "bbb",
+          "auth": {
+            "token": "t\"1",
+            "hex": "4348414c4c454e47452d31",
+            "quoted": "a\"b bbb"
+          },
+          "version": 2,
+          "live": false
+        }
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S6.4 step 3 and config.schema.json ConfigDrmRequest: values are inserted as JSON strings (the token's quote stays a quote inside the string); numbers and booleans are copied; member names are literal (WEB-2 proposal)."
+  ]
+}

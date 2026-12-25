@@ -12,18 +12,33 @@ struct EpgProgramme;
 struct EpgImage;
 struct EpgEpisode;
 
-/// Programme guide returned by GET liveTv.epgUrl (templated, e.g. …/epg/${time.date}) with liveTv.headers (§S4.7): 200, application/json, ETag supported. It feeds LiveTvApi.getEpg(), the channel banner (now/next), start-over boundaries (§S14.4) and rating cards. For each channel, programmes do not overlap and end > start.
-///
-/// Spec: §S4.7.
-struct EpgDocument {
-    /// Start of the period the document covers; a channel without programmes in [from, to) has no guide data for it.
-    std::optional<UtcDateTime> from;
-    /// End of the covered period (exclusive).
-    std::optional<UtcDateTime> to;
-    /// Programmes, ordered by channelId then start.
-    std::vector<EpgProgramme> programmes{};
+/// Use of the image.
+enum class EpgImageType {
+    kPoster,
+    kThumbnail,
+    kBanner,
+    kBackdrop,
+    kLogo,
+};
 
-    bool operator==(const EpgDocument&) const = default;
+/// A programme image.
+///
+/// Spec: §S2.1.
+struct EpgImage {
+    /// Image URL (§S16.10).
+    AssetUrl url{};
+    /// Use of the image.
+    EpgImageType type{};
+    /// Width in pixels.
+    ///
+    /// Unit: px.
+    std::optional<std::int64_t> width;
+    /// Height in pixels.
+    ///
+    /// Unit: px.
+    std::optional<std::int64_t> height;
+
+    bool operator==(const EpgImage&) const = default;
 };
 
 /// Episode information.
@@ -82,33 +97,18 @@ struct EpgProgramme {
     bool operator==(const EpgProgramme&) const = default;
 };
 
-/// Use of the image.
-enum class EpgImageType {
-    kPoster,
-    kThumbnail,
-    kBanner,
-    kBackdrop,
-    kLogo,
-};
-
-/// A programme image.
+/// Programme guide returned by GET liveTv.epgUrl (templated, e.g. …/epg/${time.date}) with liveTv.headers (§S4.7): 200, application/json, ETag supported. It feeds LiveTvApi.getEpg(), the channel banner (now/next), start-over boundaries (§S14.4) and rating cards. For each channel, programmes do not overlap and end > start.
 ///
-/// Spec: §S2.1.
-struct EpgImage {
-    /// Image URL (§S16.10).
-    AssetUrl url{};
-    /// Use of the image.
-    EpgImageType type{};
-    /// Width in pixels.
-    ///
-    /// Unit: px.
-    std::optional<std::int64_t> width;
-    /// Height in pixels.
-    ///
-    /// Unit: px.
-    std::optional<std::int64_t> height;
+/// Spec: §S4.7.
+struct EpgDocument {
+    /// Start of the period the document covers; a channel without programmes in [from, to) has no guide data for it.
+    std::optional<UtcDateTime> from;
+    /// End of the covered period (exclusive).
+    std::optional<UtcDateTime> to;
+    /// Programmes, ordered by channelId then start.
+    std::vector<EpgProgramme> programmes{};
 
-    bool operator==(const EpgImage&) const = default;
+    bool operator==(const EpgDocument&) const = default;
 };
 
 void to_json(nlohmann::json& j, const EpgDocument& x);

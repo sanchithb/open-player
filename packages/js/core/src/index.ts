@@ -30,6 +30,7 @@ export * from "./config/jws.js";
 export * from "./platform/services.js";
 export * from "./engine/types.js";
 export * from "./engine/emitter.js";
+export * from "./drm/index.js";
 export * from "./player/index.js";
 
 export const CORE_VERSION = "0.0.0";

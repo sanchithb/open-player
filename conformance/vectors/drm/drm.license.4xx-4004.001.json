@@ -1,0 +1,132 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.4xx-4004.001",
+  "title": "Any other 4xx fails at once with 4004: no retry, no failover",
+  "spec": [
+    "S6.4",
+    "S13.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv"
+        }
+      },
+      "failoverLicenseUrls": [
+        "https://backup.example.com/wv"
+      ]
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 400,
+            "body": "bad request"
+          }
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://backup.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 5000
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://license.example.com/wv",
+        "count": 1
+      },
+      {
+        "url": "https://backup.example.com/wv",
+        "absent": true
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "error",
+            "match": {
+              "code": 4004,
+              "httpStatus": 400,
+              "severity": "fatal"
+            }
+          }
+        ]
+      }
+    ],
+    "errors": [
+      4004
+    ]
+  },
+  "notes": [
+    "§S6.4 step 5: only network errors, timeouts, 408, 429 and 5xx are retried; 401/403 get one token refresh. A 400 is final (4004) and the failover list is not used (WEB-2 proposal: failover follows retryable failures only)."
+  ]
+}

@@ -1,0 +1,251 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.retry-503-backoff.001",
+  "title": "License requests answered 503 are retried after 500 ms·2ⁿ ± 20 %, up to drm.retry.maxAttempts per URL; drm:licenserequest/licenseresponse per attempt",
+  "spec": [
+    "S6.4",
+    "S2.2",
+    "S10.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture",
+    "analyticsCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv"
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 503
+          },
+          "times": 2
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "assert": {
+        "requests": [
+          {
+            "method": "POST",
+            "url": "https://license.example.com/wv",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "advanceMs": 399
+    },
+    {
+      "assert": {
+        "requests": [
+          {
+            "method": "POST",
+            "url": "https://license.example.com/wv",
+            "count": 1
+          }
+        ]
+      },
+      "comment": "the first retry waits at least 500 × 0.8 = 400 ms"
+    },
+    {
+      "advanceMs": 201
+    },
+    {
+      "assert": {
+        "requests": [
+          {
+            "method": "POST",
+            "url": "https://license.example.com/wv",
+            "count": 2
+          }
+        ]
+      },
+      "comment": "… and at most 500 × 1.2 = 600 ms"
+    },
+    {
+      "advanceMs": 1200
+    },
+    {
+      "assert": {
+        "requests": [
+          {
+            "method": "POST",
+            "url": "https://license.example.com/wv",
+            "count": 3
+          }
+        ]
+      },
+      "comment": "the second retry waits 1000 ms ± 20 %: at the latest 600 + 1200 = 1800 ms"
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://license.example.com/wv",
+        "count": 3,
+        "headers": {
+          "Content-Type": "application/octet-stream"
+        },
+        "body": "CHALLENGE-1"
+      }
+    ],
+    "events": [
+      {
+        "mode": "exact",
+        "items": [
+          {
+            "type": "drm:licenserequest",
+            "match": {
+              "keySystem": "widevine",
+              "messageType": "license-request",
+              "attempt": 1
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "keySystem": "widevine",
+              "attempt": 1,
+              "status": 503,
+              "latencyMs": 0
+            }
+          },
+          {
+            "type": "drm:licenserequest",
+            "match": {
+              "attempt": 2
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 2,
+              "status": 503,
+              "latencyMs": {
+                "$gte": 400,
+                "$lte": 600
+              }
+            }
+          },
+          {
+            "type": "drm:licenserequest",
+            "match": {
+              "attempt": 3
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 3,
+              "status": 200,
+              "latencyMs": {
+                "$gte": 1200,
+                "$lte": 1800
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "analytics": [
+      {
+        "event": "drm_license_requested",
+        "count": 1,
+        "data": {
+          "key_system": "widevine",
+          "message_type": "license-request",
+          "url_host": "license.example.com"
+        }
+      },
+      {
+        "event": "drm_license_received",
+        "count": 1,
+        "data": {
+          "key_system": "widevine",
+          "message_type": "license-request",
+          "bytes": 3,
+          "attempts": 3,
+          "renewal": false,
+          "url_host": "license.example.com"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "notes": [
+    "§S6.4 step 5: 503 is retried; drm.retry defaults maxAttempts 3, baseDelayMs 500. The delay before retry n (from 0) is 500·2ⁿ × U(0.8, 1.2) from the CSPRNG, so retry 1 comes 400–600 ms after the first answer and retry 2 800–1200 ms after the second (no Retry-After header).",
+    "Raw request format (§S6.4 step 3): the challenge bytes are the body (CHALLENGE-1), Content-Type application/octet-stream for Widevine.",
+    "Events (WEB-2 proposal): drm:licenserequest {keySystem, messageType, attempt} per attempt sent; drm:licenseresponse {keySystem, messageType, attempt, status, latencyMs} per answer, latencyMs from the CDM message (virtual clock, retries included).",
+    "Analytics (§S10.3): drm_license_requested once per message, drm_license_received once with attempts 3 and the license size (3 bytes)."
+  ]
+}

@@ -111,6 +111,13 @@ describe("static files", () => {
     assert.ok((await (await fetch(`${origin}/streams/demo/master.m3u8`)).text()).includes(`VALUE="${origin}"`));
   });
 
+  test("no-laurl removes the licence URLs of an MPD (and only of MPDs)", async () => {
+    const mpd = await (await fetch(`${origin}/fault/no-laurl/streams/demo/manifest.mpd`)).text();
+    assert.ok(!/Laurl/.test(mpd), mpd);
+    assert.ok(mpd.includes("<MPD>"), mpd);
+    assert.ok((await (await fetch(`${origin}/fault/no-laurl/streams/demo/master.m3u8`)).text()).includes("VALUE="));
+  });
+
   test("CORS preflight echoes the requested headers and is never faulted", async () => {
     const res = await fetch(`${origin}/fault/status=500/license/clearkey`, { method: "OPTIONS", headers: { "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type", Origin: "http://example.test" } });
     assert.equal(res.status, 204);
@@ -128,10 +135,10 @@ describe("faults", () => {
   const url = (spec, file = "seg.m4s") => `${origin}/fault/${spec}/streams/demo/${file}`;
 
   test("parseFaultSpec accepts every key and rejects unknown keys and bad values", () => {
-    assert.deepEqual(parseFaultSpec("status=503;delay=10;truncate=5;stall=20;rate=64;retry-after=2;times=1;reset;token=t;match=.m4s;id=a"), {
-      status: 503, delay: 10, truncate: 5, stall: 20, rate: 64, retryAfter: 2, times: 1, reset: true, token: "t", match: ".m4s", id: "a",
+    assert.deepEqual(parseFaultSpec("status=503;delay=10;truncate=5;stall=20;rate=64;retry-after=2;times=1;reset;token=t;match=.m4s;id=a;no-laurl"), {
+      status: 503, delay: 10, truncate: 5, stall: 20, rate: 64, retryAfter: 2, times: 1, reset: true, token: "t", match: ".m4s", id: "a", noLaurl: true,
     });
-    for (const bad of ["bogus=1", "status=abc", "status=99", "delay=-1", "rate=0", "match=", "reset=2"]) assert.throws(() => parseFaultSpec(bad), undefined, bad);
+    for (const bad of ["bogus=1", "status=abc", "status=99", "delay=-1", "rate=0", "match=", "reset=2", "no-laurl=2"]) assert.throws(() => parseFaultSpec(bad), undefined, bad);
   });
 
   test("an invalid spec is a 400, not a silent pass-through", async () => {

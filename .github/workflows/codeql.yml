@@ -33,7 +33,10 @@ jobs:
           - { language: actions, build-mode: none, os: ubuntu-latest }
           - { language: javascript-typescript, build-mode: none, os: ubuntu-latest }
           - { language: go, build-mode: manual, os: ubuntu-latest }
-          - { language: java-kotlin, build-mode: manual, os: ubuntu-latest }
+          # java-kotlin is paused: CodeQL's Kotlin extractor accepts Kotlin below 2.4.30 (December 2026) and the build
+          # stops with "Kotlin version 2.5.0 is too recent". Re-add this line when CodeQL supports Kotlin 2.5
+          # (docs/security/static-analysis.md).
+          # - { language: java-kotlin, build-mode: manual, os: ubuntu-latest }
           - { language: c-cpp, build-mode: manual, os: ubuntu-latest }
           - { language: swift, build-mode: manual, os: macos-latest }
     steps:

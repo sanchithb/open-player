@@ -1,5 +1,9 @@
 package dev.openplayer.conformance.agent
 
+import dev.openplayer.conformance.harness.AgentResources
+import dev.openplayer.conformance.harness.FileTree
+import dev.openplayer.conformance.harness.HarnessAgent
+import dev.openplayer.conformance.harness.Rpc
 import dev.openplayer.core.clock.EventLoop
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -20,7 +24,7 @@ import java.io.File
 class HarnessAgentTest {
     private val repoRoot: File = System.getProperty("openplayer.repoRoot")?.let { File(it) }
         ?: generateSequence(File(".").absoluteFile) { it.parentFile }.first { File(it, "schemas").isDirectory && File(it, "conformance").isDirectory }
-    private val resources = AgentResources.load(File(repoRoot, "schemas"))
+    private val resources = AgentResources.load(FileTree(File(repoRoot, "schemas")))
 
     private class Session(val agent: HarnessAgent, val out: MutableList<JsonObject>) {
         private var nextId = 0
@@ -43,7 +47,7 @@ class HarnessAgentTest {
     private fun session(block: suspend Session.() -> Unit) {
         val loop = EventLoop("agent-test")
         val out = mutableListOf<JsonObject>()
-        val agent = HarnessAgent(resources, { synchronized(out) { out.add(it) } }, loop)
+        val agent = HarnessAgent(resources, { synchronized(out) { out.add(it) } }, loop, JvmPlatform())
         runBlocking(loop) { Session(agent, out).block() }
     }
 
@@ -66,7 +70,9 @@ class HarnessAgentTest {
         result("player.create", "{'config': {'version': 1}, 'harness': {'clock': 'virtual', 'now': '2026-12-18T10:00:00.000Z'}}")
         assertEquals(Rpc.PLAYER_EXISTS, errorCode("player.create", "{'config': {'version': 1}}"))
         assertEquals(Rpc.UNKNOWN_API_METHOD, errorCode("player.call", "{'method': 'fly', 'args': []}"))
-        assertEquals(Rpc.NOT_SUPPORTED, errorCode("player.call", "{'method': 'setVolume', 'args': [0.5]}"))
+        assertEquals(Rpc.NOT_SUPPORTED, errorCode("player.call", "{'method': 'ui.show', 'args': []}"))
+        assertEquals(Rpc.NOT_SUPPORTED, errorCode("player.call", "{'method': 'on', 'args': ['playing']}"))
+        assertEquals(Rpc.PLAYER_ERROR, errorCode("player.call", "{'method': 'commands.status', 'args': []}"))
         assertEquals(Rpc.PLAYER_ERROR, errorCode("player.call", "{'method': 'play', 'args': []}"))
         assertEquals(Rpc.CAPABILITY_MISSING, errorCode("errors.map", "{'source': 'nope', 'platformCode': 'x:1'}"))
     }
@@ -83,7 +89,7 @@ class HarnessAgentTest {
         result("clock.advance", "{'ms': 120}")
         val (emitFrames, emit) = rpc("engine.emit", "{'events': [{'type': 'manifestloaded', 'durationSec': 596.48}, {'type': 'tracks', 'video': [], 'audio': [], 'text': []}]}")
         assertEquals("2", emit["result"]!!.jsonObject["accepted"].toString())
-        assertEquals(listOf("statechange", "loaded", "statechange", "buffering"), events(emitFrames))
+        assertEquals(listOf("statechange", "loaded", "statechange", "buffering", "tracks"), events(emitFrames))
         val settled = emitFrames.single { it["method"]?.jsonPrimitive?.content == "call.settled" }["params"]!!.jsonObject
         assertEquals(listOf("load1", "fulfilled"), listOf(settled.str("callId"), settled.str("status")))
         result("clock.advance", "{'ms': 180}")

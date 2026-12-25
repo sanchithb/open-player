@@ -13,7 +13,7 @@
 //   GET      /                      index (streams in manifest.json, routes)
 //   any      /fault/<spec>/<route>  a route above with faults; <spec> is a ;-separated list:
 //            status=<code> delay=<ms> truncate=<bytes> stall=<ms> rate=<kbit/s> reset retry-after=<s>
-//            token=<t> match=<substring> times=<n> id=<label>
+//            token=<t> match=<substring> times=<n> id=<label> no-laurl (MPDs without licence URLs)
 //            (id only labels a URL space, e.g. one conformance vector's: alone it applies no fault)
 // Exit codes: 0 stopped by SIGINT/SIGTERM, 1 start-up failure, 2 usage error.
 import { readFile, stat } from "node:fs/promises";
@@ -67,16 +67,16 @@ const MAX_WAIT_MS = 600000;
 // ------------------------------------------------------------------------------------------ faults
 
 /** Keys of a parsed fault that change the response; the others (match, times, id) only select or label. */
-const FAULT_EFFECTS = Object.freeze(["status", "delay", "truncate", "stall", "rate", "reset", "token"]);
+const FAULT_EFFECTS = Object.freeze(["status", "delay", "truncate", "stall", "rate", "reset", "token", "noLaurl"]);
 
 const FAULT_KEYS = Object.freeze({
   status: "int", delay: "int", truncate: "int", stall: "int", rate: "int", "retry-after": "int", times: "int",
-  reset: "flag", token: "string", match: "string", id: "string",
+  reset: "flag", token: "string", match: "string", id: "string", "no-laurl": "flag",
 });
 
 /**
  * Parses a fault spec ("status=503;times=1;match=.m4s"). Throws on unknown keys or bad values.
- * Returns {status?, delay?, truncate?, stall?, rate?, retryAfter?, times?, reset?, token?, match?, id?}.
+ * Returns {status?, delay?, truncate?, stall?, rate?, retryAfter?, times?, reset?, token?, match?, id?, noLaurl?}.
  */
 export function parseFaultSpec(spec) {
   const fault = {};
@@ -87,7 +87,7 @@ export function parseFaultSpec(spec) {
     const value = eq < 0 ? null : part.slice(eq + 1);
     const kind = FAULT_KEYS[key];
     if (!kind) throw new Error(`unknown fault key "${key}" (known: ${Object.keys(FAULT_KEYS).join(", ")})`);
-    const name = key === "retry-after" ? "retryAfter" : key;
+    const name = key.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
     if (kind === "flag") {
       if (value !== null && value !== "1" && value !== "true") throw new Error(`fault ${key} takes no value`);
       fault[name] = true;
@@ -236,7 +236,7 @@ export async function startServer({
   const counters = new Map();
   let actualPort = port;
 
-  async function serveStatic(req, pathname, base) {
+  async function serveStatic(req, pathname, base, fault) {
     if (req.method !== "GET" && req.method !== "HEAD") return text(405, "method not allowed", { Allow: "GET, HEAD, OPTIONS" });
     const rel = safeDecode(pathname.slice("/streams/".length));
     if (rel === null) return text(400, "bad path encoding");
@@ -248,7 +248,12 @@ export async function startServer({
     if (!st?.isFile()) return text(404, "not found");
     const ext = path.extname(file).toLowerCase();
     let data = await readFile(file);
-    if (TEMPLATED.has(ext)) data = Buffer.from(data.toString("utf8").replaceAll(SERVER_PLACEHOLDER, base));
+    if (TEMPLATED.has(ext)) {
+      let t = data.toString("utf8").replaceAll(SERVER_PLACEHOLDER, base);
+      // no-laurl: the MPD loses its licence URLs (dashif:Laurl, ms:laurl, clearkey:Laurl), for "no licence URL" tests (§S6.2).
+      if (fault?.noLaurl && ext === ".mpd") t = t.replace(/\s*<(dashif:Laurl|ms:laurl|clearkey:Laurl)\b[^>]*?(\/>|>[\s\S]*?<\/\1>)/gi, "");
+      data = Buffer.from(t);
+    }
     const headers = { "Content-Type": MIME_TYPES[ext] ?? "application/octet-stream", "Accept-Ranges": "bytes" };
     const range = req.headers.range ? parseRange(req.headers.range, data.length) : null;
     if (range === "unsatisfiable") return { status: 416, headers: { ...headers, "Content-Range": `bytes */${data.length}` }, body: Buffer.alloc(0) };
@@ -385,7 +390,7 @@ export async function startServer({
     const base = `${scheme}://${req.headers.host ?? `${host}:${actualPort}`}${prefix}`;
     let response;
     const keyMatch = /^\/keys\/([a-z0-9][a-z0-9-]*)\.key$/.exec(pathname);
-    if (pathname.startsWith("/streams/")) response = await serveStatic(req, pathname, base);
+    if (pathname.startsWith("/streams/")) response = await serveStatic(req, pathname, base, fault);
     else if (pathname === "/license/clearkey") response = clearKeyLicence(req, url, body);
     else if (keyMatch) response = aesKey(req, url, keyMatch[1]);
     else if (pathname === "/" && !prefix && (req.method === "GET" || req.method === "HEAD")) response = await index();

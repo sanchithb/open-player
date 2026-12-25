@@ -284,6 +284,49 @@ struct ConfigRemote {
     bool operator==(const ConfigRemote&) const = default;
 };
 
+/// Identifier of an element of a keyed array (§S4.2): 1–64 characters from [A-Za-z0-9._:-]; unique within the array.
+using ConfigKeyedId = std::string;
+
+/// Signature algorithm (§S16.2).
+enum class ConfigTrustedKeyAlg {
+    kEdDSA, ///< Ed25519 (RFC 8037).
+    kES256, ///< ECDSA P-256 with SHA-256, for operators whose KMS lacks Ed25519.
+};
+
+/// JWK key type; optional because alg implies it.
+enum class ConfigTrustedKeyKty {
+    kOKP,
+    kEC,
+};
+
+/// Curve: Ed25519 for EdDSA, P-256 for ES256.
+enum class ConfigTrustedKeyCrv {
+    kEd25519,
+    kP256,
+};
+
+/// Public signing key as a JWK (RFC 7517, RFC 8037): Ed25519 (alg EdDSA, crv Ed25519, x) or P-256 (alg ES256, crv P-256, x, y). kty may be omitted; it is implied by alg (OKP for EdDSA, EC for ES256).
+struct ConfigTrustedKey {
+    /// Entry ID within security.trustedKeys (keyed-array merge key).
+    ConfigKeyedId id{};
+    /// JWS key ID matched against the kid header of signatures.
+    std::string kid{};
+    /// Signature algorithm (§S16.2).
+    ConfigTrustedKeyAlg alg{};
+    /// JWK key type; optional because alg implies it.
+    std::optional<ConfigTrustedKeyKty> kty;
+    /// Curve: Ed25519 for EdDSA, P-256 for ES256.
+    ConfigTrustedKeyCrv crv{};
+    /// Public key (Ed25519) or x coordinate (P-256), base64url without padding: 43 characters (32 bytes).
+    std::string x{};
+    /// y coordinate of a P-256 key, base64url without padding (43 characters); ES256 only.
+    std::optional<std::string> y;
+    /// Optional JWK public key use; only sig is meaningful.
+    std::optional<std::string> use;
+
+    bool operator==(const ConfigTrustedKey&) const = default;
+};
+
 /// RFC 6901 JSON Pointer to a configuration key, e.g. /overlays/fingerprint/enabled; at least one reference token, ~0 and ~1 escapes only. A pointer to an object covers every key below it (§S4.2).
 using ConfigJsonPointer = std::string;
 
@@ -329,6 +372,18 @@ struct ConfigSecurityAttestation {
     std::optional<UrlTemplate> url;
 
     bool operator==(const ConfigSecurityAttestation&) const = default;
+};
+
+/// SPKI pins for a set of hosts (§S16.3). A connection to a matching host succeeds only if one certificate of the verified chain has a SubjectPublicKeyInfo whose SHA-256 is listed; a failure is 1005 TLS_ERROR. After expiresAt the set is no longer enforced, so an outdated app cannot lock itself out.
+struct ConfigTlsPinSet {
+    /// Host patterns, with the same syntax as security.allowedHosts.
+    std::vector<std::string> hosts{};
+    /// Base64 (RFC 4648 §4, with padding) SHA-256 digests of SubjectPublicKeyInfo; at least two, so that one is a backup pin.
+    std::vector<std::string> sha256{};
+    /// End of enforcement of this pin set.
+    UtcDateTime expires_at{};
+
+    bool operator==(const ConfigTlsPinSet&) const = default;
 };
 
 /// TLS settings (§S16.3).
@@ -1373,6 +1428,31 @@ struct ConfigDrmMaxHeightBySecurity {
     bool operator==(const ConfigDrmMaxHeightBySecurity&) const = default;
 };
 
+/// Minimum HDCP version (EME getStatusForPolicy minHdcpVersion values).
+enum class ConfigDrmHdcpRuleHdcp {
+    k1_0,
+    k1_1,
+    k1_2,
+    k1_3,
+    k1_4,
+    k2_0,
+    k2_1,
+    k2_2,
+    k2_3,
+};
+
+/// HDCP version required from a video height upwards (§S6.5).
+struct ConfigDrmHdcpRule {
+    /// Lowest video height the rule applies to.
+    ///
+    /// Unit: px.
+    std::int64_t min_height{};
+    /// Minimum HDCP version (EME getStatusForPolicy minHdcpVersion values).
+    ConfigDrmHdcpRuleHdcp hdcp{};
+
+    bool operator==(const ConfigDrmHdcpRule&) const = default;
+};
+
 /// Reaction when no variant remains after output-restricted key statuses (§S6.5).
 ///
 /// Default: `"downgrade"`.
@@ -2016,6 +2096,32 @@ struct ConfigOverlaysRatingCard {
     bool operator==(const ConfigOverlaysRatingCard&) const = default;
 };
 
+/// video: the picture area without letterbox bars; screen: the whole view.
+///
+/// Default: `"video"`.
+enum class ConfigOverlayRegionAnchor {
+    kVideo,
+    kScreen,
+};
+
+/// Rectangle in fractions (0–1) of its anchor box, the shape of proof rect (§S7.13).
+struct ConfigOverlayRegion {
+    /// video: the picture area without letterbox bars; screen: the whole view.
+    ///
+    /// Default: `"video"`.
+    std::optional<ConfigOverlayRegionAnchor> anchor;
+    /// Left edge.
+    Fraction x{};
+    /// Top edge.
+    Fraction y{};
+    /// Width.
+    Fraction w{};
+    /// Height.
+    Fraction h{};
+
+    bool operator==(const ConfigOverlayRegion&) const = default;
+};
+
 /// Emergency alerts (§S7.10, §S18.6, §S18.9).
 ///
 /// Default: `{}`.
@@ -2059,9 +2165,6 @@ struct ConfigOverlaysInband {
 
     bool operator==(const ConfigOverlaysInband&) const = default;
 };
-
-/// Identifier of an element of a keyed array (§S4.2): 1–64 characters from [A-Za-z0-9._:-]; unique within the array.
-using ConfigKeyedId = std::string;
 
 /// Proof-of-display records (§S7.13): one critical overlay_displayed event per instance, routed to compliance sinks (§S10.7 rule 0).
 ///
@@ -2170,6 +2273,33 @@ struct ConfigOverlays {
     bool operator==(const ConfigOverlays&) const = default;
 };
 
+/// Transport type (§S12.1).
+enum class ConfigCommandTransportType {
+    kWebsocket, ///< wss:// with subprotocol openplayer.cmd.v1; first message {"type":"auth","token","deviceId","cursor"} within 5 s; app-level ping every 30 s; reconnect 1 s → 60 s ± 20 %.
+    kSse, ///< EventSource or streaming GET with Last-Event-ID = the last processed cursor; acks over HTTP.
+    kMqtt, ///< MQTT 5 over TLS (mqtts://, native STBs) or over WebSocket (wss://, web); topics op/v1/d/{deviceIdHash}, op/v1/u/{userHash}, op/v1/g/{group}, op/v1/ch/{channelId}, op/v1/all; QoS 1; persistent session (1 day).
+    kPoll, ///< GET url with X-OpenPlayer-Cursor every intervalSec ± 10 % while the app is in the foreground → {"commands": […], "cursor"}.
+    kPush, ///< FCM, APNs or HMS silent messages forwarded by the host (commands.onPush) trigger an immediate poll of the first poll transport; has no url.
+};
+
+/// One command-channel transport (§S12.1). Cursors are kept per transport endpoint.
+struct ConfigCommandTransport {
+    /// Transport type (§S12.1).
+    ConfigCommandTransportType type{};
+    /// Endpoint: wss:// for websocket, https:// for sse and poll, mqtts:// or wss:// for mqtt; not used by push.
+    std::optional<UrlTemplate> url;
+    /// Request headers, typically Authorization: Bearer ${token:<provider>} (G0 clarification C6). Where a platform cannot set WebSocket headers (web), the token of an Authorization: Bearer header is sent as token in the auth message instead; native clients send the header and an auth message without token.
+    ///
+    /// Default: `{}`.
+    std::optional<HttpHeaders> headers;
+    /// Poll period while the app is in the foreground (poll only); background delivery relies on push and platform schedulers (§S12.1).
+    ///
+    /// Unit: s. Default: `60`.
+    std::optional<std::int64_t> interval_sec;
+
+    bool operator==(const ConfigCommandTransport&) const = default;
+};
+
 /// Command channel for EMM-class delivery (§S12). The device is identified by the transport's credentials and the auth message, never by the URL (§S4.5, §S12.1).
 ///
 /// Spec: §S12.
@@ -2200,6 +2330,28 @@ struct ConfigCommands {
     std::optional<std::vector<std::string>> allowed_types;
 
     bool operator==(const ConfigCommands&) const = default;
+};
+
+/// Kind of source.
+enum class ConfigMarkerSourceType {
+    kManifest, ///< HLS EXT-X-DATERANGE CLASS="dev.openplayer.marker" and DASH EventStream https://openplayer.dev/scheme/marker/v1.
+    kSidecar, ///< JSON {"version":1,"markers":[…]} at url, polled every refreshSec with If-None-Match while live.
+    kWebvtt, ///< WebVTT chapters track at url; every cue becomes a chapter marker.
+    kCommands, ///< markers.add, markers.update, markers.remove and markers.clear commands (§S12.3).
+};
+
+/// One marker source (§S8.2); the same shape as Source.markers entries, without inline markers.
+struct ConfigMarkerSource {
+    /// Kind of source.
+    ConfigMarkerSourceType type{};
+    /// Document URL; required for sidecar and webvtt.
+    std::optional<UrlTemplate> url;
+    /// Polling period of a sidecar document while the source is live; absent: fetched once at load.
+    ///
+    /// Unit: s.
+    std::optional<std::int64_t> refresh_sec;
+
+    bool operator==(const ConfigMarkerSource&) const = default;
 };
 
 /// Defaults of one marker type (§S8.1).
@@ -2284,6 +2436,18 @@ enum class ConfigAdsMode {
     kCsai, ///< Client-side insertion only (§S9.2).
     kSsai, ///< Server-side insertion only (§S9.3).
     kSgai, ///< Server-guided insertion only (§S9.4).
+};
+
+/// A client-side ad break (§S9.2).
+struct ConfigAdBreak {
+    /// Break ID (keyed-array merge key).
+    ConfigKeyedId id{};
+    /// Position like VMAP timeOffset: start, end, hh:mm:ss or hh:mm:ss.mmm, n% of the duration, or #n (the n-th break position).
+    std::string offset{};
+    /// VAST tag of the break. Absent: the break takes its ads from the VMAP break at the same offset; without one it is skipped.
+    std::optional<UrlTemplate> vast_url;
+
+    bool operator==(const ConfigAdBreak&) const = default;
 };
 
 /// Client-side break sources (§S9.2): a VMAP document and/or explicit breaks. Ad request URLs expand the §S4.5 macros first, then the IAB macros ([CACHEBUSTING], [IFA], [GDPRCONSENT], …; privacy-sensitive values only with advertising consent). Ad requests never carry the security device ID or the analytics ID (§S17.2).
@@ -2597,6 +2761,117 @@ struct ConfigAds {
     std::optional<ConfigAdsLoudness> loudness;
 
     bool operator==(const ConfigAds&) const = default;
+};
+
+/// Body format for type http (§S10.2); null: json for http, otlp-http for otlp-http.
+///
+/// Default: `null`.
+enum class ConfigAnalyticsSinkFormat {
+    kJson, ///< Batch document openplayer.analytics/1.0 (§S10.2).
+    kNdjson, ///< One fully expanded event per line.
+    kProtobuf, ///< schemas/analytics/v1/events.proto.
+    kOtlpHttp, ///< OpenTelemetry LogRecords.
+    kCmcdV2, ///< CMCD v2 event-mode reports (§S10.13).
+};
+
+/// Flush thresholds; critical events, background and unload flush immediately (§S10.7 rule 2).
+///
+/// Default: `{}`.
+struct ConfigAnalyticsSinkBatch {
+    /// Events per batch.
+    ///
+    /// Default: `50`.
+    std::optional<std::int64_t> max_events;
+    /// Uncompressed bytes per batch; keep ≤ 60 000 on web so keepalive requests stay under 64 KiB.
+    ///
+    /// Unit: bytes. Default: `60000`.
+    std::optional<std::int64_t> max_bytes;
+    /// Longest time an event waits in an open batch.
+    ///
+    /// Unit: ms. Default: `10000`.
+    std::optional<std::int64_t> interval_ms;
+
+    bool operator==(const ConfigAnalyticsSinkBatch&) const = default;
+};
+
+/// gzip where the platform can compress (Content-Encoding: gzip), else uncompressed.
+///
+/// Default: `"gzip"`.
+enum class ConfigAnalyticsSinkCompression {
+    kGzip,
+    kNone,
+};
+
+/// Persistent queue (§S10.7 rules 2–4): events are written before any send and leave only when the server acknowledges them.
+///
+/// Default: `{}`.
+struct ConfigAnalyticsSinkQueue {
+    /// Persist the queue across restarts.
+    ///
+    /// Default: `true`.
+    std::optional<bool> persist;
+    /// Cap on queued non-critical events; overflow drops the oldest and reports dropped_events (8001).
+    ///
+    /// Default: `5000`.
+    std::optional<std::int64_t> max_events;
+    /// Cap on queued bytes.
+    ///
+    /// Unit: bytes. Default: `2097152`.
+    std::optional<std::int64_t> max_bytes;
+    /// Separate cap on critical events; when reached, the oldest critical events are dropped, counted in dropped_critical_events, and 8001 is raised with severity error.
+    ///
+    /// Default: `20000`.
+    std::optional<std::int64_t> max_critical_events;
+
+    bool operator==(const ConfigAnalyticsSinkQueue&) const = default;
+};
+
+/// An analytics destination (§S10.2, §S10.7). A sink receives an event only when the event has the sink's purpose among its classes and matches events; compliance-class events go only to compliance sinks.
+struct ConfigAnalyticsSink {
+    /// Sink ID (keyed-array merge key); reported in analytics:flush events.
+    ConfigKeyedId id{};
+    /// Sink type: http, otlp-http, or the ID of a registered analytics adapter plugin (§S10.12, kebab-case), which receives options.
+    std::string type{};
+    /// Class of events the sink may receive and the consent category it needs (§S10.7 rule 0, §S10.10 rule 1).
+    ///
+    /// Default: `"analytics"`.
+    std::optional<DataPurpose> purpose;
+    /// Collector URL; required for http and otlp-http.
+    std::optional<UrlTemplate> url;
+    /// Body format for type http (§S10.2); null: json for http, otlp-http for otlp-http.
+    ///
+    /// Default: `null`.
+    std::optional<ConfigAnalyticsSinkFormat> format;
+    /// Event-name patterns; * matches any sequence of characters.
+    ///
+    /// Default: `["*"]`.
+    std::optional<std::vector<std::string>> events;
+    /// Flush thresholds; critical events, background and unload flush immediately (§S10.7 rule 2).
+    ///
+    /// Default: `{}`.
+    std::optional<ConfigAnalyticsSinkBatch> batch;
+    /// gzip where the platform can compress (Content-Encoding: gzip), else uncompressed.
+    ///
+    /// Default: `"gzip"`.
+    std::optional<ConfigAnalyticsSinkCompression> compression;
+    /// Request headers, typically Authorization: Bearer ${token:<provider>}. Sinks with headers never use navigator.sendBeacon.
+    ///
+    /// Default: `{}`.
+    std::optional<HttpHeaders> headers;
+    /// Persistent queue (§S10.7 rules 2–4): events are written before any send and leave only when the server acknowledges them.
+    ///
+    /// Default: `{}`.
+    std::optional<ConfigAnalyticsSinkQueue> queue;
+    /// Every event of this sink is critical: flushed immediately, persisted until acknowledged, and kept in a dead-letter store on HTTP 400.
+    ///
+    /// Default: `false`.
+    std::optional<bool> critical;
+    /// Options of an adapter-plugin sink; extension point defined by the adapter.
+    ///
+    /// Default: `{}`.
+    std::optional<nlohmann::json> options;
+
+    bool operator==(const ConfigAnalyticsSink&) const = default;
 };
 
 /// Heartbeat period while a session is active (§S10.5); linear and event content use live.
@@ -2937,6 +3212,34 @@ struct ConfigUiThemeIcons {
     std::optional<std::map<std::string, std::string>> overrides;
 
     bool operator==(const ConfigUiThemeIcons&) const = default;
+};
+
+/// Style of this face.
+///
+/// Default: `"normal"`.
+enum class ConfigUiFontStyle {
+    kNormal,
+    kItalic,
+};
+
+/// A font face (§S14.1, §S14.7).
+struct ConfigUiFont {
+    /// Family name used by tokens and overlays.
+    std::string family{};
+    /// Font file (WOFF2, WOFF, TTF or OTF).
+    AssetUrl url{};
+    /// Weight of this face.
+    ///
+    /// Default: `400`.
+    std::optional<std::int64_t> weight;
+    /// Style of this face.
+    ///
+    /// Default: `"normal"`.
+    std::optional<ConfigUiFontStyle> style;
+    /// CSS unicode-range so the face loads on demand, e.g. U+0900-097F.
+    std::optional<std::string> unicode_range;
+
+    bool operator==(const ConfigUiFont&) const = default;
 };
 
 /// Theme (§S14.1, §S14.3).
@@ -3788,6 +4091,34 @@ struct ConfigExperiment {
     bool operator==(const ConfigExperiment&) const = default;
 };
 
+/// A conditional configuration patch (§S4.4).
+struct ConfigOverride {
+    /// Override ID (keyed-array merge key); also keys the percent bucket.
+    ConfigKeyedId id{};
+    /// Conditions in the device-condition language shared with compat entries (§S4.4, §S19.6); absent or empty: always matches. In overrides, `percent` buckets on the override id.
+    ///
+    /// Default: `{}`.
+    std::optional<DeviceCondition> when;
+    /// Partial configuration deep-merged when the override matches (keyed arrays merge by id). It is not validated on its own: the merged configuration is validated (§S4.2), and each key applies according to its own x-apply.
+    nlohmann::json set{};
+
+    bool operator==(const ConfigOverride&) const = default;
+};
+
+/// A plugin activation (§S4.7).
+struct ConfigPlugin {
+    /// Entry ID (keyed-array merge key).
+    ConfigKeyedId id{};
+    /// Name (plugin ID) under which the host registered the plugin with OpenPlayer.registerPlugin.
+    std::string name{};
+    /// Options passed to the plugin; extension point whose members the plugin defines.
+    ///
+    /// Default: `{}`.
+    std::optional<nlohmann::json> options;
+
+    bool operator==(const ConfigPlugin&) const = default;
+};
+
 /// OpenPlayer configuration document (§S4). UTF-8 JSON with an object root, at most 256 KB (262 144 bytes) per document; version is required and $schema optional (§S4.1). Packages parse strict JSON only; op-cli also accepts YAML and JSONC and compiles them to JSON. A configuration is built from up to nine precedence layers (§S4.2): the defaults in this schema (layer 1), platform defaults, compliance-profile presets (§S18.0), extends documents, the main document, remote config, matching overrides, CreateOptions.configOverrides and player.config.configure(patch). Objects deep-merge; scalars and arrays replace, except the keyed arrays (x-keyed: analytics.sinks, overrides, plugins, ads.schedule.breaks, security.trustedKeys), which merge element by element on id, where an element {"id": "x", "$delete": true} removes entry x. Validation applies to the merged result: each new layer is merged onto the current configuration and the result is validated against this schema and against the guards of every active compliance profile; a layer that fails is rejected as a whole, the previous configuration stays active and config:error fires (7001 CONFIG_INVALID; a layer whose version is not supported: 7005). $delete markers are consumed by the merge and never reach validation. Keys locked by security.lockedKeys or by an active profile cannot be changed by layers 8–9 or by an unsigned remote layer (7006 CONFIG_KEY_LOCKED). Every property carries x-apply (§S4.6): hot = applied immediately; next-load = applied at the next load(); restart = applied at the next create(). Durations are integer milliseconds (suffix Ms) unless the name ends in Sec, Min or Hours (§S1). Strings marked x-macros accept ${…} macros (§S4.5); identifier macros never appear in URLs unless hashed with |sha256.
 ///
 /// Spec: §S4. Since: 1.0.
@@ -3902,337 +4233,6 @@ struct Config {
     std::optional<std::vector<ConfigPlugin>> plugins;
 
     bool operator==(const Config&) const = default;
-};
-
-/// Signature algorithm (§S16.2).
-enum class ConfigTrustedKeyAlg {
-    kEdDSA, ///< Ed25519 (RFC 8037).
-    kES256, ///< ECDSA P-256 with SHA-256, for operators whose KMS lacks Ed25519.
-};
-
-/// JWK key type; optional because alg implies it.
-enum class ConfigTrustedKeyKty {
-    kOKP,
-    kEC,
-};
-
-/// Curve: Ed25519 for EdDSA, P-256 for ES256.
-enum class ConfigTrustedKeyCrv {
-    kEd25519,
-    kP256,
-};
-
-/// Public signing key as a JWK (RFC 7517, RFC 8037): Ed25519 (alg EdDSA, crv Ed25519, x) or P-256 (alg ES256, crv P-256, x, y). kty may be omitted; it is implied by alg (OKP for EdDSA, EC for ES256).
-struct ConfigTrustedKey {
-    /// Entry ID within security.trustedKeys (keyed-array merge key).
-    ConfigKeyedId id{};
-    /// JWS key ID matched against the kid header of signatures.
-    std::string kid{};
-    /// Signature algorithm (§S16.2).
-    ConfigTrustedKeyAlg alg{};
-    /// JWK key type; optional because alg implies it.
-    std::optional<ConfigTrustedKeyKty> kty;
-    /// Curve: Ed25519 for EdDSA, P-256 for ES256.
-    ConfigTrustedKeyCrv crv{};
-    /// Public key (Ed25519) or x coordinate (P-256), base64url without padding: 43 characters (32 bytes).
-    std::string x{};
-    /// y coordinate of a P-256 key, base64url without padding (43 characters); ES256 only.
-    std::optional<std::string> y;
-    /// Optional JWK public key use; only sig is meaningful.
-    std::optional<std::string> use;
-
-    bool operator==(const ConfigTrustedKey&) const = default;
-};
-
-/// SPKI pins for a set of hosts (§S16.3). A connection to a matching host succeeds only if one certificate of the verified chain has a SubjectPublicKeyInfo whose SHA-256 is listed; a failure is 1005 TLS_ERROR. After expiresAt the set is no longer enforced, so an outdated app cannot lock itself out.
-struct ConfigTlsPinSet {
-    /// Host patterns, with the same syntax as security.allowedHosts.
-    std::vector<std::string> hosts{};
-    /// Base64 (RFC 4648 §4, with padding) SHA-256 digests of SubjectPublicKeyInfo; at least two, so that one is a backup pin.
-    std::vector<std::string> sha256{};
-    /// End of enforcement of this pin set.
-    UtcDateTime expires_at{};
-
-    bool operator==(const ConfigTlsPinSet&) const = default;
-};
-
-/// Minimum HDCP version (EME getStatusForPolicy minHdcpVersion values).
-enum class ConfigDrmHdcpRuleHdcp {
-    k1_0,
-    k1_1,
-    k1_2,
-    k1_3,
-    k1_4,
-    k2_0,
-    k2_1,
-    k2_2,
-    k2_3,
-};
-
-/// HDCP version required from a video height upwards (§S6.5).
-struct ConfigDrmHdcpRule {
-    /// Lowest video height the rule applies to.
-    ///
-    /// Unit: px.
-    std::int64_t min_height{};
-    /// Minimum HDCP version (EME getStatusForPolicy minHdcpVersion values).
-    ConfigDrmHdcpRuleHdcp hdcp{};
-
-    bool operator==(const ConfigDrmHdcpRule&) const = default;
-};
-
-/// video: the picture area without letterbox bars; screen: the whole view.
-///
-/// Default: `"video"`.
-enum class ConfigOverlayRegionAnchor {
-    kVideo,
-    kScreen,
-};
-
-/// Rectangle in fractions (0–1) of its anchor box, the shape of proof rect (§S7.13).
-struct ConfigOverlayRegion {
-    /// video: the picture area without letterbox bars; screen: the whole view.
-    ///
-    /// Default: `"video"`.
-    std::optional<ConfigOverlayRegionAnchor> anchor;
-    /// Left edge.
-    Fraction x{};
-    /// Top edge.
-    Fraction y{};
-    /// Width.
-    Fraction w{};
-    /// Height.
-    Fraction h{};
-
-    bool operator==(const ConfigOverlayRegion&) const = default;
-};
-
-/// Transport type (§S12.1).
-enum class ConfigCommandTransportType {
-    kWebsocket, ///< wss:// with subprotocol openplayer.cmd.v1; first message {"type":"auth","token","deviceId","cursor"} within 5 s; app-level ping every 30 s; reconnect 1 s → 60 s ± 20 %.
-    kSse, ///< EventSource or streaming GET with Last-Event-ID = the last processed cursor; acks over HTTP.
-    kMqtt, ///< MQTT 5 over TLS (mqtts://, native STBs) or over WebSocket (wss://, web); topics op/v1/d/{deviceIdHash}, op/v1/u/{userHash}, op/v1/g/{group}, op/v1/ch/{channelId}, op/v1/all; QoS 1; persistent session (1 day).
-    kPoll, ///< GET url with X-OpenPlayer-Cursor every intervalSec ± 10 % while the app is in the foreground → {"commands": […], "cursor"}.
-    kPush, ///< FCM, APNs or HMS silent messages forwarded by the host (commands.onPush) trigger an immediate poll of the first poll transport; has no url.
-};
-
-/// One command-channel transport (§S12.1). Cursors are kept per transport endpoint.
-struct ConfigCommandTransport {
-    /// Transport type (§S12.1).
-    ConfigCommandTransportType type{};
-    /// Endpoint: wss:// for websocket, https:// for sse and poll, mqtts:// or wss:// for mqtt; not used by push.
-    std::optional<UrlTemplate> url;
-    /// Request headers, typically Authorization: Bearer ${token:<provider>} (G0 clarification C6). Where a platform cannot set WebSocket headers (web), the token of an Authorization: Bearer header is sent as token in the auth message instead; native clients send the header and an auth message without token.
-    ///
-    /// Default: `{}`.
-    std::optional<HttpHeaders> headers;
-    /// Poll period while the app is in the foreground (poll only); background delivery relies on push and platform schedulers (§S12.1).
-    ///
-    /// Unit: s. Default: `60`.
-    std::optional<std::int64_t> interval_sec;
-
-    bool operator==(const ConfigCommandTransport&) const = default;
-};
-
-/// Kind of source.
-enum class ConfigMarkerSourceType {
-    kManifest, ///< HLS EXT-X-DATERANGE CLASS="dev.openplayer.marker" and DASH EventStream https://openplayer.dev/scheme/marker/v1.
-    kSidecar, ///< JSON {"version":1,"markers":[…]} at url, polled every refreshSec with If-None-Match while live.
-    kWebvtt, ///< WebVTT chapters track at url; every cue becomes a chapter marker.
-    kCommands, ///< markers.add, markers.update, markers.remove and markers.clear commands (§S12.3).
-};
-
-/// One marker source (§S8.2); the same shape as Source.markers entries, without inline markers.
-struct ConfigMarkerSource {
-    /// Kind of source.
-    ConfigMarkerSourceType type{};
-    /// Document URL; required for sidecar and webvtt.
-    std::optional<UrlTemplate> url;
-    /// Polling period of a sidecar document while the source is live; absent: fetched once at load.
-    ///
-    /// Unit: s.
-    std::optional<std::int64_t> refresh_sec;
-
-    bool operator==(const ConfigMarkerSource&) const = default;
-};
-
-/// A client-side ad break (§S9.2).
-struct ConfigAdBreak {
-    /// Break ID (keyed-array merge key).
-    ConfigKeyedId id{};
-    /// Position like VMAP timeOffset: start, end, hh:mm:ss or hh:mm:ss.mmm, n% of the duration, or #n (the n-th break position).
-    std::string offset{};
-    /// VAST tag of the break. Absent: the break takes its ads from the VMAP break at the same offset; without one it is skipped.
-    std::optional<UrlTemplate> vast_url;
-
-    bool operator==(const ConfigAdBreak&) const = default;
-};
-
-/// Body format for type http (§S10.2); null: json for http, otlp-http for otlp-http.
-///
-/// Default: `null`.
-enum class ConfigAnalyticsSinkFormat {
-    kJson, ///< Batch document openplayer.analytics/1.0 (§S10.2).
-    kNdjson, ///< One fully expanded event per line.
-    kProtobuf, ///< schemas/analytics/v1/events.proto.
-    kOtlpHttp, ///< OpenTelemetry LogRecords.
-    kCmcdV2, ///< CMCD v2 event-mode reports (§S10.13).
-};
-
-/// Flush thresholds; critical events, background and unload flush immediately (§S10.7 rule 2).
-///
-/// Default: `{}`.
-struct ConfigAnalyticsSinkBatch {
-    /// Events per batch.
-    ///
-    /// Default: `50`.
-    std::optional<std::int64_t> max_events;
-    /// Uncompressed bytes per batch; keep ≤ 60 000 on web so keepalive requests stay under 64 KiB.
-    ///
-    /// Unit: bytes. Default: `60000`.
-    std::optional<std::int64_t> max_bytes;
-    /// Longest time an event waits in an open batch.
-    ///
-    /// Unit: ms. Default: `10000`.
-    std::optional<std::int64_t> interval_ms;
-
-    bool operator==(const ConfigAnalyticsSinkBatch&) const = default;
-};
-
-/// gzip where the platform can compress (Content-Encoding: gzip), else uncompressed.
-///
-/// Default: `"gzip"`.
-enum class ConfigAnalyticsSinkCompression {
-    kGzip,
-    kNone,
-};
-
-/// Persistent queue (§S10.7 rules 2–4): events are written before any send and leave only when the server acknowledges them.
-///
-/// Default: `{}`.
-struct ConfigAnalyticsSinkQueue {
-    /// Persist the queue across restarts.
-    ///
-    /// Default: `true`.
-    std::optional<bool> persist;
-    /// Cap on queued non-critical events; overflow drops the oldest and reports dropped_events (8001).
-    ///
-    /// Default: `5000`.
-    std::optional<std::int64_t> max_events;
-    /// Cap on queued bytes.
-    ///
-    /// Unit: bytes. Default: `2097152`.
-    std::optional<std::int64_t> max_bytes;
-    /// Separate cap on critical events; when reached, the oldest critical events are dropped, counted in dropped_critical_events, and 8001 is raised with severity error.
-    ///
-    /// Default: `20000`.
-    std::optional<std::int64_t> max_critical_events;
-
-    bool operator==(const ConfigAnalyticsSinkQueue&) const = default;
-};
-
-/// An analytics destination (§S10.2, §S10.7). A sink receives an event only when the event has the sink's purpose among its classes and matches events; compliance-class events go only to compliance sinks.
-struct ConfigAnalyticsSink {
-    /// Sink ID (keyed-array merge key); reported in analytics:flush events.
-    ConfigKeyedId id{};
-    /// Sink type: http, otlp-http, or the ID of a registered analytics adapter plugin (§S10.12, kebab-case), which receives options.
-    std::string type{};
-    /// Class of events the sink may receive and the consent category it needs (§S10.7 rule 0, §S10.10 rule 1).
-    ///
-    /// Default: `"analytics"`.
-    std::optional<DataPurpose> purpose;
-    /// Collector URL; required for http and otlp-http.
-    std::optional<UrlTemplate> url;
-    /// Body format for type http (§S10.2); null: json for http, otlp-http for otlp-http.
-    ///
-    /// Default: `null`.
-    std::optional<ConfigAnalyticsSinkFormat> format;
-    /// Event-name patterns; * matches any sequence of characters.
-    ///
-    /// Default: `["*"]`.
-    std::optional<std::vector<std::string>> events;
-    /// Flush thresholds; critical events, background and unload flush immediately (§S10.7 rule 2).
-    ///
-    /// Default: `{}`.
-    std::optional<ConfigAnalyticsSinkBatch> batch;
-    /// gzip where the platform can compress (Content-Encoding: gzip), else uncompressed.
-    ///
-    /// Default: `"gzip"`.
-    std::optional<ConfigAnalyticsSinkCompression> compression;
-    /// Request headers, typically Authorization: Bearer ${token:<provider>}. Sinks with headers never use navigator.sendBeacon.
-    ///
-    /// Default: `{}`.
-    std::optional<HttpHeaders> headers;
-    /// Persistent queue (§S10.7 rules 2–4): events are written before any send and leave only when the server acknowledges them.
-    ///
-    /// Default: `{}`.
-    std::optional<ConfigAnalyticsSinkQueue> queue;
-    /// Every event of this sink is critical: flushed immediately, persisted until acknowledged, and kept in a dead-letter store on HTTP 400.
-    ///
-    /// Default: `false`.
-    std::optional<bool> critical;
-    /// Options of an adapter-plugin sink; extension point defined by the adapter.
-    ///
-    /// Default: `{}`.
-    std::optional<nlohmann::json> options;
-
-    bool operator==(const ConfigAnalyticsSink&) const = default;
-};
-
-/// Style of this face.
-///
-/// Default: `"normal"`.
-enum class ConfigUiFontStyle {
-    kNormal,
-    kItalic,
-};
-
-/// A font face (§S14.1, §S14.7).
-struct ConfigUiFont {
-    /// Family name used by tokens and overlays.
-    std::string family{};
-    /// Font file (WOFF2, WOFF, TTF or OTF).
-    AssetUrl url{};
-    /// Weight of this face.
-    ///
-    /// Default: `400`.
-    std::optional<std::int64_t> weight;
-    /// Style of this face.
-    ///
-    /// Default: `"normal"`.
-    std::optional<ConfigUiFontStyle> style;
-    /// CSS unicode-range so the face loads on demand, e.g. U+0900-097F.
-    std::optional<std::string> unicode_range;
-
-    bool operator==(const ConfigUiFont&) const = default;
-};
-
-/// A conditional configuration patch (§S4.4).
-struct ConfigOverride {
-    /// Override ID (keyed-array merge key); also keys the percent bucket.
-    ConfigKeyedId id{};
-    /// Conditions in the device-condition language shared with compat entries (§S4.4, §S19.6); absent or empty: always matches. In overrides, `percent` buckets on the override id.
-    ///
-    /// Default: `{}`.
-    std::optional<DeviceCondition> when;
-    /// Partial configuration deep-merged when the override matches (keyed arrays merge by id). It is not validated on its own: the merged configuration is validated (§S4.2), and each key applies according to its own x-apply.
-    nlohmann::json set{};
-
-    bool operator==(const ConfigOverride&) const = default;
-};
-
-/// A plugin activation (§S4.7).
-struct ConfigPlugin {
-    /// Entry ID (keyed-array merge key).
-    ConfigKeyedId id{};
-    /// Name (plugin ID) under which the host registered the plugin with OpenPlayer.registerPlugin.
-    std::string name{};
-    /// Options passed to the plugin; extension point whose members the plugin defines.
-    ///
-    /// Default: `{}`.
-    std::optional<nlohmann::json> options;
-
-    bool operator==(const ConfigPlugin&) const = default;
 };
 
 void to_json(nlohmann::json& j, const Config& x);

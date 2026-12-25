@@ -12,7 +12,8 @@
  * instead (2002 lets the SourceResolver try the next engine).
  *
  * Not available natively: request headers and filters (networkHooks), ABR caps on HLS (browsers expose no
- * control; logged once), video variant selection. DRM (FairPlay / EME on the element) is WEB-2.
+ * control; logged once), video variant selection, routing native HLS AES-128 key requests (the element fetches
+ * them itself). DRM: EME on the media element driven by OpenPlayer's selection and license pipeline (eme.ts).
  */
 import {
   EngineError, EngineEventEmitter, emptySnapshot, emptyStats, noCapabilities, type AbrConstraints, type DrmBridge, type EngineAdapter,
@@ -20,6 +21,7 @@ import {
   type EngineSnapshot, type EngineStats, type EngineTextTrack, type EngineVideoTrack, type MediaFormat, type PlatformServices, type Plugin,
   type RecoveryStep, type SideloadedTextTrack, type SourceInfo, type Unsubscribe,
 } from "@openplayer/core";
+import { EmeSession } from "./eme.js";
 import { audioTracksOf, metadataFromCue, rangesOf, resolveStart, textTracksOf, type AudioTrackLike, type DataCueLike, type TextTrackLike } from "./media.js";
 
 export const NATIVE_ENGINE_ID = "native";
@@ -61,6 +63,23 @@ export class NativeEngine implements EngineAdapter {
   private readonly cueListeners = new Map<TextTrack, () => void>();
   private pendingLoad: { resolve: (r: EngineLoadResult) => void; reject: (e: unknown) => void; started: number; req: EngineLoadRequest } | null = null;
   private warnedAbr = false;
+  private bridge: DrmBridge | null = null;
+  private drmConfig: Readonly<Record<string, unknown>> = {};
+  private readonly eme = new EmeSession({
+    bridge: () => this.bridge,
+    drm: () => this.drmConfig,
+    // The element does not expose its codecs before it decodes: probe with the H.264/AAC baseline of the reference streams.
+    media: () => ({ videoTypes: ['video/mp4; codecs="avc1.42E01E"'], audioTypes: ['audio/mp4; codecs="mp4a.40.2"'] }),
+    keyStatus: (kid, status, keySystem) => this.emit({ type: "drm", kind: "keystatus", kid, status, keySystem }),
+    fail: (code, message, httpStatus) => {
+      const ev: Parameters<EngineEventEmitter["emit"]>[0] = { type: "error", code, message, fatal: true, url: this.url };
+      if (httpStatus !== undefined) (ev as { httpStatus?: number }).httpStatus = httpStatus;
+      this.emit(ev);
+    },
+    log: (level, message, data) => this.log(level, `eme: ${message}`, data),
+    setTimer: (fn, ms) => (this.services ? this.services.clock.setTimer(fn, ms) : setTimeout(fn, ms)),
+    clearTimer: (h) => (this.services ? this.services.clock.clearTimer(h as never) : clearTimeout(h as ReturnType<typeof setTimeout>)),
+  });
 
   constructor(caps: EngineCapabilities = nativeCapabilities()) {
     this.capabilities = caps;
@@ -98,6 +117,7 @@ export class NativeEngine implements EngineAdapter {
     on("ended", () => this.emit({ type: "ended" }));
     on("resize", () => this.onResize());
     on("error", () => this.onError());
+    this.cleanups.push(this.eme.attach(v));
     if (v.audioTracks && typeof v.audioTracks.addEventListener === "function") {
       for (const t of ["addtrack", "removetrack", "change"]) on(t, () => this.publishTracks(), v.audioTracks);
     }
@@ -114,6 +134,8 @@ export class NativeEngine implements EngineAdapter {
     this.resetSource();
     this.emitter.begin(req.generation);
     this.loaded = true;
+    this.drmConfig = req.drm ?? {};
+    this.eme.begin();
     this.format = req.format;
     this.url = req.url;
     if (Object.keys(req.headers).length > 0) this.log("warn", "request headers cannot be set on a media element src (no networkHooks); ignored", { headers: Object.keys(req.headers) });
@@ -350,8 +372,8 @@ export class NativeEngine implements EngineAdapter {
     }
   }
 
-  setDrmBridge(_b: DrmBridge): void {
-    // FairPlay / EME on the media element: WEB-2.
+  setDrmBridge(b: DrmBridge): void {
+    this.bridge = b;
   }
 
   async addTextTrack(t: SideloadedTextTrack): Promise<EngineTextTrack> {
@@ -424,6 +446,7 @@ export class NativeEngine implements EngineAdapter {
   async unload(): Promise<void> {
     this.loaded = false;
     this.resetSource();
+    await this.eme.end().catch(() => undefined);
     const v = this.video;
     if (!v) return;
     v.pause();

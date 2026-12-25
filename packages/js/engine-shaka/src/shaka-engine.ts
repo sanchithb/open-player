@@ -5,7 +5,9 @@
  * Commands: load (configuration from shakaConfigFor, then shaka.Player.load), play/pause/seek/rate/volume on the
  * media element, video variant / audio / text selection, ABR caps (abr.restrictions), request and response
  * filters on Shaka's NetworkingEngine (networkHooks), stall-ladder steps (recover), sideloaded text
- * (addTextTrackAsync). DRM goes through the DrmBridge in WEB-2; until then Shaka plays clear content.
+ * (addTextTrackAsync). DRM (WEB-2): Shaka negotiates the key system from the DrmBridge's plan, and every licence,
+ * server-certificate and HLS AES-128 key request goes through the bridge (drm.ts explains how); key statuses are
+ * reported as `drm` keystatus events; errors of the license pipeline keep their own code.
  *
  * Events: manifestloaded + tracks when load() resolves (timing.requestMs from the manifest response, parseMs =
  * Shaka's manifestTimeSeconds minus it); variantchange (startup after load, abr on `adaptation`, manual on
@@ -26,8 +28,9 @@ import {
   type Unsubscribe, type VariantChangeReason,
 } from "@openplayer/core";
 import { audioTrackId, audioTrackOf, meetsRestrictions, metadataFromEmsg, metadataFromId3, metadataFromRegion, restrictionsOf, shakaConfigFor, statsOf, textTrackOf, videoTrackId, videoTrackOf, videoTracksOf } from "./convert.js";
-import { SHAKA_MAPPING_TABLE, isShakaError, requestTypeOf, shakaMapInput, shakaMessage, type ShakaErrorLike } from "./error-map.js";
+import { RequestTypeCodes, SHAKA_MAPPING_TABLE, isShakaError, requestTypeOf, shakaMapInput, shakaMessage, type ShakaErrorLike } from "./error-map.js";
 import { installRetryPolicy } from "./retry.js";
+import { CERTIFICATE_PLACEHOLDER, contentLicenseUrl, messageKind, routeRequest, shakaDrmConfig, type RouteHandler } from "./drm.js";
 import { installPolyfills, loadShaka } from "./shaka-lib.js";
 import type { ShakaAudioTrack, ShakaNamespace, ShakaPlayer, ShakaRequest, ShakaRequestContext, ShakaResponse, ShakaTrack } from "./shaka-types.js";
 
@@ -55,6 +58,16 @@ const hostOf = (url: string): string | undefined => {
 };
 
 type Video = HTMLMediaElement & { requestVideoFrameCallback?: (cb: () => void) => number };
+
+/** The members of shaka.extern.DrmInfo the adapter reads. */
+interface ShakaDrmInfoLike {
+  keySystem: string;
+  licenseServerUri?: string;
+  videoRobustness?: string;
+  audioRobustness?: string;
+  encryptionScheme?: string | null;
+  keyIds?: Set<string> | null;
+}
 
 export class ShakaEngine implements EngineAdapter {
   readonly id = SHAKA_ENGINE_ID;
@@ -89,6 +102,11 @@ export class ShakaEngine implements EngineAdapter {
   private manifestRequestMs: number | null = null;
   private readonly starts = new WeakMap<object, number>();
   private readonly cleanups: Array<() => void> = [];
+  private bridge: DrmBridge | null = null;
+  /** The key system Shaka chose, confirmed with the bridge (once per load). */
+  private confirmed: Promise<string> | null = null;
+  /** The license-pipeline error of the current load, reported instead of Shaka's mapping. */
+  private drmFailure: { code: number; message: string; httpStatus?: number } | null = null;
 
   constructor(opts: { shaka?: ShakaNamespace; capabilities?: EngineCapabilities } = {}) {
     this.shaka = opts.shaka ?? null;
@@ -132,6 +150,7 @@ export class ShakaEngine implements EngineAdapter {
     on(p, "adaptation", () => this.onVariant("abr"));
     on(p, "variantchanged", () => this.onVariant("manual"));
     for (const t of ["trackschanged", "audiotrackschanged", "textchanged"]) on(p, t, () => this.publishTracks());
+    on(p, "keystatuschanged", () => this.onKeyStatuses());
     on(p, "emsg", (e) => {
       const d = (e as Event & { detail?: unknown }).detail;
       if (d) this.emit(metadataFromEmsg(d as never, (t) => this.utcAt(t)));
@@ -180,6 +199,11 @@ export class ShakaEngine implements EngineAdapter {
 
   private onRequest(type: number, r: ShakaRequest, c?: ShakaRequestContext): Promise<void> | void {
     this.starts.set(r, this.now());
+    const route = this.loaded ? this.routeFor(type, r) : null;
+    if (route) {
+      routeRequest(r, route);
+      return;
+    }
     const filter = this.reqFilter;
     if (!filter || !this.loaded) return;
     const net: NetRequest = { type: requestTypeOf(type, c?.type as number | undefined), url: r.uris[0] ?? "", method: r.method, headers: { ...r.headers }, body: bytesOf(r.body) };
@@ -217,6 +241,96 @@ export class ShakaEngine implements EngineAdapter {
     });
   }
 
+  /** A license-pipeline route for LICENSE, SERVER_CERTIFICATE and KEY requests (drm.ts), or null. */
+  private routeFor(type: number, r: ShakaRequest): RouteHandler | null {
+    const b = this.bridge;
+    if (!b) return null;
+    const gen = this.emitter.generation;
+    const req = r as ShakaRequest & { drmInfo?: ShakaDrmInfoLike | null; licenseRequestType?: string | null; sessionId?: string | null };
+    const fail = (e: unknown, uri: string): never => {
+      const code = typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 4003;
+      const status = (e as { httpStatus?: unknown }).httpStatus;
+      if (this.loaded && gen === this.emitter.generation && code !== 9009) {
+        this.drmFailure = { code, message: e instanceof Error ? e.message : String(e), ...(typeof status === "number" ? { httpStatus: status } : {}) };
+      }
+      throw this.networkError(uri, type, typeof status === "number" ? status : null, e);
+    };
+    if (type === RequestTypeCodes.LICENSE) {
+      return async (uri) => {
+        try {
+          const ks = await this.confirmKeySystem(req.drmInfo ?? null);
+          const msg: Parameters<DrmBridge["exchange"]>[0] = { kind: messageKind(req.licenseRequestType), keySystem: ks, message: bytesOf(req.body) ?? new Uint8Array() };
+          if (req.sessionId) msg.sessionId = req.sessionId;
+          const url = contentLicenseUrl(req.drmInfo?.licenseServerUri ?? uri);
+          if (url) msg.url = url;
+          const kids = req.drmInfo?.keyIds ? [...req.drmInfo.keyIds] : [];
+          if (kids.length) msg.kids = kids;
+          if (Object.keys(req.headers).length) msg.headers = { ...req.headers };
+          return await b.exchange(msg);
+        } catch (e) {
+          return fail(e, uri);
+        }
+      };
+    }
+    if (type === RequestTypeCodes.SERVER_CERTIFICATE) {
+      const uri0 = req.uris[0] ?? "";
+      if (!uri0.startsWith(CERTIFICATE_PLACEHOLDER)) return null;
+      const ks = uri0.slice(CERTIFICATE_PLACEHOLDER.length);
+      return async (uri) => {
+        try {
+          return (await b.getServerCertificate(ks)) ?? new Uint8Array();
+        } catch (e) {
+          return fail(e, uri);
+        }
+      };
+    }
+    if (type === RequestTypeCodes.KEY && typeof b.fetchKey === "function") {
+      return async (uri) => {
+        try {
+          return await b.fetchKey!({ url: uri, method: req.method || "GET", headers: { ...req.headers } });
+        } catch (e) {
+          return fail(e, uri);
+        }
+      };
+    }
+    return null;
+  }
+
+  /** A CRITICAL shaka.util.Error for a failed route (Shaka does not retry it). */
+  private networkError(uri: string, type: number, status: number | null, cause: unknown): unknown {
+    const E = (this.shaka as unknown as { util: { Error: new (...a: unknown[]) => unknown } }).util.Error;
+    return status !== null ? new E(2, 1, 1001, uri, status, "", {}, type, uri) : new E(2, 1, 1002, uri, cause, type);
+  }
+
+  /** Confirms the key system Shaka chose with the bridge (§S6.3), once per load; resolves its stable name. */
+  private confirmKeySystem(info: ShakaDrmInfoLike | null): Promise<string> {
+    if (this.confirmed) return this.confirmed;
+    const b = this.bridge;
+    const ksString = info?.keySystem ?? "";
+    if (!b || typeof b.confirmKeySystem !== "function" || !ksString) return Promise.resolve("");
+    const sel: Parameters<NonNullable<DrmBridge["confirmKeySystem"]>>[0] = {
+      keySystem: "", cdmId: ksString, robustness: { video: info?.videoRobustness ?? "", audio: info?.audioRobustness ?? "" }, encryptionScheme: info?.encryptionScheme ?? null,
+    };
+    this.confirmed = b.confirmKeySystem(sel).then((s) => s.keySystem);
+    this.confirmed.catch(() => undefined);
+    return this.confirmed;
+  }
+
+  private onKeyStatuses(): void {
+    const p = this.player;
+    if (!p || !this.loaded) return;
+    let map: Record<string, string> = {};
+    try {
+      map = (p as unknown as { getKeyStatuses(): Record<string, string> }).getKeyStatuses();
+    } catch {
+      return;
+    }
+    for (const [kid, status] of Object.entries(map)) {
+      if (kid === "00") continue;
+      this.emit({ type: "drm", kind: "keystatus", kid: kid.toLowerCase(), status });
+    }
+  }
+
   private utcAt(t: number): string | undefined {
     try {
       const start = this.player?.getPresentationStartTimeAsDate();
@@ -230,6 +344,15 @@ export class ShakaEngine implements EngineAdapter {
   private mapError(e: ShakaErrorLike): { code: number | null; platformCode: string; message: string; fatal: boolean; httpStatus?: number; url?: string; requestType?: NetRequest["type"] } {
     const online = this.services?.platform.device.online?.() ?? null;
     const input = shakaMapInput(e, online);
+    const f = this.drmFailure;
+    const rt = input.context?.requestType;
+    if (f && (input.platformCode === "shaka:6007" || input.platformCode === "shaka:6017" || rt === "license" || rt === "certificate" || rt === "key")) {
+      // The license pipeline already decided the code (§S6.4 step 8); Shaka only wraps its failure.
+      return { code: f.code, platformCode: input.platformCode, message: f.message, fatal: true, ...(f.httpStatus !== undefined ? { httpStatus: f.httpStatus } : {}), ...(rt ? { requestType: rt as NetRequest["type"] } : {}) };
+    }
+    if (input.platformCode === "shaka:4012" && this.hasRestrictedKeys()) {
+      return { code: 4010, platformCode: input.platformCode, message: `${shakaMessage(e)}: every variant is output-restricted (§S6.5)`, fatal: true };
+    }
     const mapped = this.services?.mapError(input, input.source === "shaka" ? SHAKA_MAPPING_TABLE : undefined) ?? null;
     const out: { code: number | null; platformCode: string; message: string; fatal: boolean; httpStatus?: number; url?: string; requestType?: NetRequest["type"] } = {
       code: mapped ? mapped.code : 3003,
@@ -241,6 +364,29 @@ export class ShakaEngine implements EngineAdapter {
     if (input.url) out.url = input.url;
     if (input.context?.requestType) out.requestType = input.context.requestType as NetRequest["type"];
     return out;
+  }
+
+  /**
+   * True when the manifest has encrypted streams. Shaka sets up MediaKeys for clear content too when licence servers
+   * are configured (to be ready for encrypted periods); such a key system is not a selection (§S6.3).
+   */
+  private hasEncryptedStreams(): boolean {
+    try {
+      const m = (this.player as unknown as { getManifest?(): { variants: Array<{ video?: { encrypted?: boolean } | null; audio?: { encrypted?: boolean } | null }> } | null } | null)?.getManifest?.();
+      if (!m) return true;
+      return m.variants.some((v) => v.video?.encrypted === true || v.audio?.encrypted === true);
+    } catch {
+      return true;
+    }
+  }
+
+  private hasRestrictedKeys(): boolean {
+    try {
+      const map = (this.player as unknown as { getKeyStatuses(): Record<string, string> } | null)?.getKeyStatuses() ?? {};
+      return Object.values(map).includes("output-restricted");
+    } catch {
+      return false;
+    }
   }
 
   private toEngineError(e: unknown): EngineError {
@@ -334,8 +480,13 @@ export class ShakaEngine implements EngineAdapter {
     this.resetPosition();
     this.manifestRequestMs = null;
     const abrSection = this.services ? ((this.services.config().streaming as Record<string, unknown> | undefined)?.abr as Record<string, unknown> | undefined) ?? {} : {};
+    this.confirmed = null;
+    this.drmFailure = null;
     p.resetConfiguration();
-    p.configure(shakaConfigFor(req, abrSection));
+    const cfg = shakaConfigFor(req, abrSection);
+    const plan = this.bridge?.plan?.();
+    if (plan) cfg.drm = shakaDrmConfig(plan);
+    p.configure(cfg);
     if (Object.keys(req.headers).length > 0) this.log("info", "load headers are added by the player's request filter", { headers: Object.keys(req.headers) });
     v.muted = req.muted;
     v.volume = Math.min(1, Math.max(0, req.volume));
@@ -353,6 +504,17 @@ export class ShakaEngine implements EngineAdapter {
       throw this.toEngineError(e);
     }
     if (!this.loaded || gen !== this.emitter.generation) throw new EngineError(9009, "load superseded");
+    // The key system Shaka chose (no licence request yet, e.g. a clear lead): confirmed with the bridge (§S6.3).
+    const drmInfo = (p as unknown as { drmInfo(): ShakaDrmInfoLike | null }).drmInfo?.() ?? null;
+    if (drmInfo && drmInfo.keySystem && this.hasEncryptedStreams()) {
+      try {
+        await this.confirmKeySystem(drmInfo);
+      } catch (e) {
+        const code = typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 4001;
+        throw new EngineError(code, e instanceof Error ? e.message : String(e));
+      }
+      if (!this.loaded || gen !== this.emitter.generation) throw new EngineError(9009, "load superseded");
+    }
     // Shaka made the initial text choice (shakaConfigFor); later choices are the player's (TrackManager): Shaka must
     // not switch text on audio changes by itself.
     if (req.preferences.textTrackDefault !== "off") p.configure({ accessibility: { handleForcedSubtitlesAutomatically: false } });
@@ -534,8 +696,8 @@ export class ShakaEngine implements EngineAdapter {
     this.respFilter = f;
   }
 
-  setDrmBridge(_b: DrmBridge): void {
-    // WEB-2 routes Shaka's license requests through the bridge.
+  setDrmBridge(b: DrmBridge): void {
+    this.bridge = b;
   }
 
   async addTextTrack(t: SideloadedTextTrack): Promise<EngineTextTrack> {

@@ -218,12 +218,12 @@ public object Macros {
         val ids = identifierViolations(tpl.url)
         if (ids.isNotEmpty()) throw MacroException(7004, "identifier-in-url", ids[0], "identifier macro ${ids[0]} in a URL must be hashed with |sha256")
         val names = mutableListOf<String>()
-        for (t in listOf(tpl.url) + tpl.headers.values + listOf(tpl.body ?: "")) for (n in tokenNames(t)) if (n !in names) names.add(n)
+        for (t in listOf(tpl.url) + tpl.headers.values + listOf(tpl.body ?: "") + tpl.texts) for (n in tokenNames(t)) if (n !in names) names.add(n)
         val ctxUrl = expand(tpl.url, ExpandContext(ExpandKind.URL, opts.values, keepTokens = true, drmTemplate = opts.drmTemplate), rt)
         val tokens = LinkedHashMap<String, String>()
         for (n in names) {
             val provider = opts.tokenProviders[n] ?: continue
-            val ctx = TokenContext(opts.purpose, ctxUrl, opts.contentId, opts.keySystem)
+            val ctx = TokenContext(opts.purpose, ctxUrl, opts.contentId, opts.keySystem, opts.refresh)
             try {
                 val timeout = opts.timeout
                 val v = if (timeout != null) timeout(opts.tokenTimeoutMs, "token provider $n timed out after ${JsNumber.toString(opts.tokenTimeoutMs)} ms") { provider(ctx) }
@@ -242,7 +242,8 @@ public object Macros {
         val headers = LinkedHashMap<String, String>()
         for ((k, v) in tpl.headers) headers[k] = expand(v, base.copy(kind = ExpandKind.TEXT), rt)
         val body = tpl.body?.let { expand(it, base.copy(kind = ExpandKind.TEXT), rt) }
-        return ExpandedRequest(url, headers, body, names.filter { it in tokens })
+        val texts = tpl.texts.map { expand(it, base.copy(kind = ExpandKind.TEXT), rt) }
+        return ExpandedRequest(url, headers, body, names.filter { it in tokens }, texts)
     }
 }
 
@@ -281,14 +282,16 @@ public data class ExpandContext(
 )
 
 /** Context handed to a token provider (§S4.5, §S2.1 TokenProvider). */
-public data class TokenContext(val purpose: String, val url: String, val contentId: String? = null, val keySystem: String? = null)
+/** `refresh` is true when the player asks again after a 401/403 from a license server (§S6.4 step 5). */
+public data class TokenContext(val purpose: String, val url: String, val contentId: String? = null, val keySystem: String? = null, val refresh: Boolean = false)
 
 /** A token provider: a suspend function returning the token (§S2.3: suspend fun). */
 public typealias TokenProvider = suspend (TokenContext) -> String
 
-public data class RequestTemplate(val url: String, val headers: Map<String, String> = emptyMap(), val body: String? = null)
+/** `texts`: further text templates expanded with the same tokens (the string values of a JSON body template). */
+public data class RequestTemplate(val url: String, val headers: Map<String, String> = emptyMap(), val body: String? = null, val texts: List<String> = emptyList())
 
-public data class ExpandedRequest(val url: String, val headers: Map<String, String>, val body: String?, val tokensUsed: List<String>)
+public data class ExpandedRequest(val url: String, val headers: Map<String, String>, val body: String?, val tokensUsed: List<String>, val texts: List<String> = emptyList())
 
 public class RequestExpandOptions(
     public val purpose: String,
@@ -297,6 +300,8 @@ public class RequestExpandOptions(
     public val keySystem: String? = null,
     public val drmTemplate: Boolean = false,
     public val tokenProviders: Map<String, TokenProvider> = emptyMap(),
+    /** Passed to the providers as ctx.refresh (the retry after a 401/403, §S6.4 step 5). */
+    public val refresh: Boolean = false,
     /** Races a provider call against a timer (the 5 s provider timeout); null disables the timeout. */
     public val timeout: (suspend (ms: Double, message: String, block: suspend () -> String) -> String)? = null,
     public val tokenTimeoutMs: Double = 5000.0,

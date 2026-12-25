@@ -11,11 +11,12 @@ export { WebStorage } from "./platform/storage.js";
 export { createWebCrypto } from "./platform/crypto.js";
 export { createFetchHttp } from "./platform/http.js";
 export { createCapabilityProbe, PROBED_TYPES } from "./platform/capabilities.js";
+export { EmePlatform, emeConfiguration, probeKeySystems, webDrmPlatform } from "./drm/eme-platform.js";
 export { VideoHost, type VideoHostEvents } from "./view/video-host.js";
 export { mediaErrorCode, mseCode, emeCode, exceptionName, mapWebError } from "./errors/web-errors.js";
 export { webResources, bundledResources } from "./resources.js";
 export type {
-  AbrConstraints, AudioTrack, ConfigApi, CreateOptions, DiagnosticsApi, HostContext, OpenPlayerError, OverlayApi, PlaybackStats, Player,
+  AbrConstraints, AudioTrack, ConfigApi, CreateOptions, DiagnosticsApi, DrmApi, DrmRequest, DrmResponse, HostContext, OpenPlayerError, OverlayApi, PlaybackStats, Player,
   PlayerEvents, PlayerEventType, Plugin, PluginContext, SeekMethod, SideloadedTextTrack, Source, SupportReport, TextTrack, TimeRange,
   Unsubscribe, VideoTrack,
 } from "@openplayer/core";

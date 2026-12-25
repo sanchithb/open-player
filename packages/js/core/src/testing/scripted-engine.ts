@@ -7,8 +7,9 @@
  *  - inject() tags an event without `generation` with the generation the caller passes (the player's current
  *    one, PlayerInternals.generation), so stale events are discarded by the player (§S3 rule 14).
  *  - An injected `drm` event of kind `challenge` whose generation is the engine's current load makes the engine
- *    call DrmBridge.exchange() with the challenge bytes; a rejection becomes a fatal `error` event carrying the
- *    error's code (§S6.4).
+ *    call DrmBridge.exchange() with the challenge bytes (kind license, the event's keySystem and sessionId); a
+ *    rejection becomes a fatal `error` event carrying the error's code and httpStatus (§S6.4), except 9009 (the
+ *    load was superseded), which is dropped.
  *  - load() resolves at once: the harness drives manifestloaded/tracks itself. Every other command resolves at
  *    once and changes nothing but the snapshot values it sets (rate, volume, muted, position after seek).
  */
@@ -192,12 +193,18 @@ export class ScriptedEngine implements EngineAdapter {
     } catch {
       message = new Uint8Array();
     }
-    bridge.exchange({ kind: "license", keySystem: typeof ev.keySystem === "string" ? ev.keySystem : "", message }).then(
+    const msg: Parameters<DrmBridge["exchange"]>[0] = { kind: "license", keySystem: typeof ev.keySystem === "string" ? ev.keySystem : "", message };
+    if (typeof ev.sessionId === "string") msg.sessionId = ev.sessionId;
+    bridge.exchange(msg).then(
       () => undefined,
       (e: unknown) => {
         if (!this.loaded || gen !== this.emitter.generation) return;
         const code = typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 4003;
-        this.emitter.emit({ type: "error", code, fatal: true, message: e instanceof Error ? e.message : String(e), generation: gen });
+        if (code === 9009) return;
+        const err: Parameters<EngineEventEmitter["emit"]>[0] = { type: "error", code, fatal: true, message: e instanceof Error ? e.message : String(e), generation: gen };
+        const status = (e as { httpStatus?: unknown }).httpStatus;
+        if (typeof status === "number") (err as { httpStatus?: number }).httpStatus = status;
+        this.emitter.emit(err);
       },
     );
   }

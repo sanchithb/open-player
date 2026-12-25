@@ -14,17 +14,6 @@ struct Alias;
 
 using SemVer = std::string;
 
-/// FIXTURE modelled on the data-file schemas (error catalogue, DRM key systems): a document with $schema, a catalogue array and a map keyed by enum-like strings. Its normative instance is data/registry.json.
-struct Registry {
-    std::string schema{};
-    SemVer version{};
-    std::vector<RegistryEntry> entries{};
-    /// Map whose values are arrays of objects.
-    std::optional<std::map<std::string, std::vector<Alias>>> aliases;
-
-    bool operator==(const Registry&) const = default;
-};
-
 enum class RegistryEntryCategory {
     kNetwork,
     kDrm,
@@ -69,6 +58,17 @@ struct Alias {
     std::optional<SemVer> since;
 
     bool operator==(const Alias&) const = default;
+};
+
+/// FIXTURE modelled on the data-file schemas (error catalogue, DRM key systems): a document with $schema, a catalogue array and a map keyed by enum-like strings. Its normative instance is data/registry.json.
+struct Registry {
+    std::string schema{};
+    SemVer version{};
+    std::vector<RegistryEntry> entries{};
+    /// Map whose values are arrays of objects.
+    std::optional<std::map<std::string, std::vector<Alias>>> aliases;
+
+    bool operator==(const Registry&) const = default;
 };
 
 void to_json(nlohmann::json& j, const Registry& x);

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.clearkey.no-license-url-4009.001",
+  "title": "No licence URL in Source.drm, drm.keySystems or the manifest (real media): fatal 4009 DRM_LICENSE_URL_MISSING, no licence request",
+  "spec": [
+    "S6.2",
+    "S13.3",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "keySystem:clearkey",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "clearkey"
+        ]
+      },
+      "keySystems": {
+        "clearkey": {}
+      }
+    }
+  },
+  "source": {
+    "url": "local:/fault/no-laurl/streams/dash-clearkey-cenc/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clearkey-cenc"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "waitFor": {
+        "event": "error"
+      },
+      "timeoutMs": 20000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "error",
+            "match": {
+              "code": 4009,
+              "name": "DRM_LICENSE_URL_MISSING",
+              "severity": "fatal"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "urlPattern": "/license/clearkey$",
+        "absent": true
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "errors": {
+      "includes": [
+        4009
+      ]
+    }
+  },
+  "notes": [
+    "Stream dash-clearkey-cenc served under the media server's no-laurl fault (tools/test-streams README, Fault injection): the MPD loses its dashif:Laurl, so neither Source.drm, drm.keySystems.clearkey (configured without licenseUrl) nor the manifest gives a licence URL (§S6.2) → 4009, and nothing is sent to the licence fixture."
+  ]
+}

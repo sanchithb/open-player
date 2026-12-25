@@ -1,0 +1,158 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.401-twice-4004.001",
+  "title": "A second 401 after the token refresh is fatal 4004 DRM_LICENSE_REJECTED: exactly one retry, no failover",
+  "spec": [
+    "S6.4",
+    "S13.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture",
+    "tokenProviders"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "tokenProviders": {
+      "drm": {
+        "value": "tok-1"
+      }
+    }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv",
+          "headers": {
+            "Authorization": "Bearer ${token:drm}"
+          }
+        }
+      },
+      "failoverLicenseUrls": [
+        "https://backup.example.com/wv"
+      ]
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "status": 401
+          }
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://backup.example.com/wv"
+          },
+          "respond": {
+            "status": 200,
+            "bodyBase64": "AQID"
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 0
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://license.example.com/wv",
+        "count": 2
+      },
+      {
+        "url": "https://backup.example.com/wv",
+        "absent": true
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "drm:error",
+            "match": {
+              "code": 4004,
+              "httpStatus": 401,
+              "keySystem": "widevine"
+            }
+          },
+          {
+            "type": "error",
+            "match": {
+              "code": 4004,
+              "name": "DRM_LICENSE_REJECTED",
+              "severity": "fatal",
+              "httpStatus": 401
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/load1/error/code",
+        "match": 4004
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "errors": [
+      4004
+    ]
+  },
+  "notes": [
+    "§S6.4 steps 5 and 8: the token is refreshed once and the request retried once; a 4xx after that is 4004 and does not fail over (failover follows retryable failures only, WEB-2 proposal)."
+  ]
+}

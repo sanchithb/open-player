@@ -2,7 +2,8 @@
 # run of every vector in conformance/vectors/ against the Node reference agent (conformance/scripts/e2e.mjs).
 # The web job (G1, WEB-1) runs every vector in Chromium, Firefox and WebKit through the Playwright-driven web
 # agent (conformance/agents/web) with real playback from the local media server (tools/test-streams).
-# A run fails unless every applicable vector passes. Reports (JSON and JUnit) are uploaded as artifacts.
+# The JVM job runs the Kotlin core and harness unit tests, then every vector against the JVM reference agent
+# (conformance/scripts/e2e-jvm.mjs, G1.2). A run fails unless every applicable vector passes. Reports (JSON and JUnit) are uploaded as artifacts.
 # Actions are pinned by full commit SHA (the same pins as the other workflows); the comment gives the tag.
 name: conformance
 
@@ -16,6 +17,7 @@ on:
       - "packages/js/engine-shaka/**"
       - "packages/js/engine-native/**"
       - "tools/test-streams/**"
+      - "packages/android/**"
       - "schemas/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -29,6 +31,7 @@ on:
       - "packages/js/engine-shaka/**"
       - "packages/js/engine-native/**"
       - "tools/test-streams/**"
+      - "packages/android/**"
       - "schemas/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -77,6 +80,46 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conformance-reports
+          path: conformance/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  jvm-agent:
+    name: Kotlin unit tests and end-to-end run (JVM reference agent)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # JVM modules only: the runner image ships an Android SDK, which settings.gradle.kts would otherwise pick up.
+      ANDROID_HOME: ""
+      ANDROID_SDK_ROOT: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      # Also validates the checksum of gradle/wrapper/gradle-wrapper.jar.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the runner
+        run: pnpm --filter @openplayer/conformance-runner build
+      - name: Kotlin unit tests (core, harness, JVM agent)
+        working-directory: packages/android
+        run: sh ./gradlew :core:test :conformance-harness:test :conformance-agent-jvm:test --console=plain
+      - name: End-to-end conformance run (JVM agent)
+        run: node conformance/scripts/e2e-jvm.mjs --report conformance/reports/jvm.json --junit conformance/reports/jvm.junit.xml
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-reports-jvm
           path: conformance/reports/
           if-no-files-found: ignore
           retention-days: 14

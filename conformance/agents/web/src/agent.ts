@@ -16,7 +16,7 @@
  */
 import { OpenPlayerError, isPlainObject, toJsonValue, type JsonObject, type JsonValue, type LogRecord, type Plugin } from "@openplayer/core";
 import { browserDeviceInfo, bundledResources, mapWebError, specVersion as WEB_SPEC_VERSION, version as WEB_VERSION } from "@openplayer/web";
-import { createHarnessPlayer, type HarnessOptions, type HarnessPlayerHandle } from "@openplayer/web/harness";
+import { createHarnessPlayer, testDrmFiltersPlugin, type HarnessOptions, type HarnessPlayerHandle } from "@openplayer/web/harness";
 import { AgentHttp, parseRoutes } from "./http.js";
 
 export const AGENT_PACKAGE = "@openplayer/web";
@@ -100,7 +100,7 @@ const PLAYER_METHODS = new Set([
 /** Harness capabilities the agent always has (§S19.2 vocabulary). */
 const HARNESS_CAPABILITIES = [
   "scriptedEngine", "virtualClock", "seededRandom", "fixedTextMetrics", "netMock", "overlayRects", "stateCapture", "analyticsCapture",
-  "logCapture", "viewResize", "tokenProviders", "platformDefaults", "profileInjection",
+  "logCapture", "viewResize", "tokenProviders", "platformDefaults", "profileInjection", "testPlugins",
 ];
 
 /** Clears the player's IndexedDB store (database "openplayer", store "kv" of @openplayer/web) and Web Storage. */
@@ -386,6 +386,7 @@ export class WebAgent {
         container: real ? c : null,
         http: this.http,
         plugins: real ? this.env.plugins() : [],
+        testPlugins: [testDrmFiltersPlugin()],
         hooks: {
           onEvent: (type, data) => this.emitEvent(type, data),
           onAnalytics: (r) => this.analytics.push({ sink: r.sink, purpose: r.purpose, event: r.event }),

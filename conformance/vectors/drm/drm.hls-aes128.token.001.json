@@ -1,0 +1,125 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.hls-aes128.token.001",
+  "title": "HLS AES-128: key requests go through the license pipeline as request type key, so drm.keySystems.hls-aes-128 headers (with a token) apply; playback starts",
+  "spec": [
+    "S6.1",
+    "S6.4",
+    "S4.5",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:hls",
+    "keySystem:hls-aes-128",
+    "tokenProviders",
+    "stateCapture"
+  ],
+  "harness": {
+    "tokenProviders": {
+      "drm": {
+        "value": "abc"
+      }
+    }
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "keySystems": {
+        "hls-aes-128": {
+          "headers": {
+            "Authorization": "Bearer ${token:drm}"
+          }
+        }
+      }
+    }
+  },
+  "source": {
+    "url": "local:/fault/token=abc;match=.key/streams/hls-aes128/master.m3u8",
+    "type": "hls",
+    "contentId": "hls-aes128"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 2
+          }
+        }
+      },
+      "timeoutMs": 15000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          "loaded",
+          "firstframe",
+          "playing"
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/keys/hls-aes128\\.key$",
+        "headers": {
+          "Authorization": "Bearer abc"
+        }
+      }
+    ],
+    "state": {
+      "state": "playing"
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream hls-aes128 (tools/test-streams): hls-ts-vod with #EXT-X-KEY:METHOD=AES-128,URI=\"../../../keys/hls-aes128.key\" (relative, so the key URL keeps the fault prefix).",
+    "Fault token=abc;match=.key: the media server answers 401 to key requests without Authorization: Bearer abc. §S6.1: hls-aes-128 keys are fetched through the license pipeline as request type key, so the headers of drm.keySystems.hls-aes-128 (WEB-2 proposal: the generic key-system shape carries them) and the token provider apply; segments and playlists are untouched (no token needed).",
+    "Engines that fetch keys themselves (native HLS in Safari) cannot apply them: this vector requires keySystem:hls-aes-128 with a routed engine (Shaka with WebCrypto)."
+  ]
+}

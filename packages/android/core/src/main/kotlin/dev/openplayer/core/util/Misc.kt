@@ -61,7 +61,10 @@ public object Ids {
     public fun randomBytes(n: Int): ByteArray = ByteArray(n).also { random.nextBytes(it) }
 
     /** Lower-case UUID version 7 (RFC 9562) from a wall-clock time in ms and CSPRNG bits. */
-    public fun uuidv7(epochMs: Double): String {
+    public fun uuidv7(epochMs: Double): String = uuidv7(epochMs, ::randomBytes)
+
+    /** Lower-case UUID version 7 (RFC 9562) from a wall-clock time in ms and the platform CSPRNG [randomBytes]. */
+    public fun uuidv7(epochMs: Double, randomBytes: (Int) -> ByteArray): String {
         val b = ByteArray(16)
         val rnd = randomBytes(10)
         var t = maxOf(0L, Math.floor(epochMs).toLong())

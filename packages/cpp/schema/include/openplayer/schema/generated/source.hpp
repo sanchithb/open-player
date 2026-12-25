@@ -32,6 +32,31 @@ enum class SourceType {
     kLocal, ///< A file stored on the device: offline downloads (§S6.8) and packaged media (platform schemes such as file://, content://, bundle://, pkg:/).
 };
 
+/// Kind of timeline marker source (§S8.2).
+enum class MarkerSourceType {
+    kManifest, ///< HLS EXT-X-DATERANGE with CLASS="dev.openplayer.marker" and DASH EventStream with schemeIdUri https://openplayer.dev/scheme/marker/v1.
+    kSidecar, ///< JSON document {"version":1,"markers":[…]} at url (schema marker-sidecar).
+    kWebvtt, ///< WebVTT track of kind chapters at url; every cue becomes a marker of type chapter.
+    kCommands, ///< markers.add, markers.update, markers.remove and markers.clear commands for this content or channel (§S12.3).
+    kInline, ///< The markers array of this entry.
+};
+
+/// One source of timeline markers for this media source (§S8.2); the same shape as an entry of markers.sources, plus inline markers.
+struct MarkerSourceRef {
+    /// Kind of marker source (§S8.2).
+    MarkerSourceType type{};
+    /// Location of a sidecar marker document (application/json, schema marker-sidecar) or a WebVTT chapters track; required for types sidecar and webvtt (§S8.2).
+    std::optional<UrlTemplate> url;
+    /// Polling interval of a sidecar document while the source is live, with If-None-Match (§S8.2). Absent: fetched once at load.
+    ///
+    /// Unit: s.
+    std::optional<std::int64_t> refresh_sec;
+    /// Markers supplied inline with the source; required for type inline (§S8.1).
+    std::optional<std::vector<Marker>> markers;
+
+    bool operator==(const MarkerSourceRef&) const = default;
+};
+
 /// Format of a sidecar thumbnail document (§S8.4).
 enum class ThumbnailFormat {
     kAuto, ///< Detected from the path extension (.vtt, .bif, .json), then from the Content-Type (text/vtt, application/json), then from the BIF magic bytes 89 42 49 46 0D 0A 1A 0A.
@@ -50,6 +75,51 @@ struct ThumbnailSourceRef {
     std::optional<ThumbnailFormat> format;
 
     bool operator==(const ThumbnailSourceRef&) const = default;
+};
+
+/// Role of a text track (§S15.1).
+enum class TextTrackKind {
+    kSubtitles, ///< Translation of the dialogue.
+    kCaptions, ///< Dialogue plus sound effects and speaker identification for deaf and hard-of-hearing viewers (CC badge, §S15.4).
+    kDescriptions, ///< Text descriptions of the video, read by spoken subtitles where enabled (§S15.6).
+    kChapters, ///< Chapter titles; every cue becomes a chapter marker (§S8.2).
+};
+
+/// Format of a sideloaded subtitle file (§S15.1).
+enum class TextTrackFormat {
+    kAuto, ///< Detected from the path extension (.vtt, .ttml/.xml/.dfxp, .srt, .ssa/.ass), then from the Content-Type.
+    kWebvtt, ///< WebVTT with positioning and regions.
+    kTtml, ///< TTML: IMSC 1.0.1, 1.1, 1.2, IMSC Text 1.3, EBU-TT-D or SMPTE-TT.
+    kSrt, ///< SubRip; converted to WebVTT at load.
+    kSsa, ///< SSA/ASS, text only; converted to WebVTT at load.
+};
+
+/// Text track fetched from its own URL rather than signalled in the manifest (§S2.1 addTextTrack, §S15.1).
+struct SideloadedTextTrack {
+    /// Absolute URL of the subtitle file (§S15.1).
+    std::string url{};
+    /// Language of the track, matched against playback.preferredTextLanguages; use "und" when unknown (§S15.1).
+    LanguageTag language{};
+    /// Role of the track (§S15.1).
+    ///
+    /// Default: `"subtitles"`.
+    std::optional<TextTrackKind> kind;
+    /// Name shown in the captions menu; absent: the localised language name (§S14.7).
+    std::optional<std::string> label;
+    /// Subtitle format; SRT and SSA/ASS are converted to WebVTT at load (§S15.1).
+    ///
+    /// Default: `"auto"`.
+    std::optional<TextTrackFormat> format;
+    /// Forced-narrative track, selected automatically to match the active audio language (§S15.1).
+    ///
+    /// Default: `false`.
+    std::optional<bool> forced;
+    /// Seconds added to every cue time of the track (§S15.1).
+    ///
+    /// Unit: s. Default: `0`.
+    std::optional<double> offset_sec;
+
+    bool operator==(const SideloadedTextTrack&) const = default;
 };
 
 /// Age rating of a programme (§S2.1, §S18.3, §S18.6): drives rating cards (§S7.1 rating-card) and parental control (parental.maxAllowedRating).
@@ -127,76 +197,6 @@ struct Source {
     std::optional<SourceAccessibility> accessibility;
 
     bool operator==(const Source&) const = default;
-};
-
-/// Kind of timeline marker source (§S8.2).
-enum class MarkerSourceType {
-    kManifest, ///< HLS EXT-X-DATERANGE with CLASS="dev.openplayer.marker" and DASH EventStream with schemeIdUri https://openplayer.dev/scheme/marker/v1.
-    kSidecar, ///< JSON document {"version":1,"markers":[…]} at url (schema marker-sidecar).
-    kWebvtt, ///< WebVTT track of kind chapters at url; every cue becomes a marker of type chapter.
-    kCommands, ///< markers.add, markers.update, markers.remove and markers.clear commands for this content or channel (§S12.3).
-    kInline, ///< The markers array of this entry.
-};
-
-/// One source of timeline markers for this media source (§S8.2); the same shape as an entry of markers.sources, plus inline markers.
-struct MarkerSourceRef {
-    /// Kind of marker source (§S8.2).
-    MarkerSourceType type{};
-    /// Location of a sidecar marker document (application/json, schema marker-sidecar) or a WebVTT chapters track; required for types sidecar and webvtt (§S8.2).
-    std::optional<UrlTemplate> url;
-    /// Polling interval of a sidecar document while the source is live, with If-None-Match (§S8.2). Absent: fetched once at load.
-    ///
-    /// Unit: s.
-    std::optional<std::int64_t> refresh_sec;
-    /// Markers supplied inline with the source; required for type inline (§S8.1).
-    std::optional<std::vector<Marker>> markers;
-
-    bool operator==(const MarkerSourceRef&) const = default;
-};
-
-/// Role of a text track (§S15.1).
-enum class TextTrackKind {
-    kSubtitles, ///< Translation of the dialogue.
-    kCaptions, ///< Dialogue plus sound effects and speaker identification for deaf and hard-of-hearing viewers (CC badge, §S15.4).
-    kDescriptions, ///< Text descriptions of the video, read by spoken subtitles where enabled (§S15.6).
-    kChapters, ///< Chapter titles; every cue becomes a chapter marker (§S8.2).
-};
-
-/// Format of a sideloaded subtitle file (§S15.1).
-enum class TextTrackFormat {
-    kAuto, ///< Detected from the path extension (.vtt, .ttml/.xml/.dfxp, .srt, .ssa/.ass), then from the Content-Type.
-    kWebvtt, ///< WebVTT with positioning and regions.
-    kTtml, ///< TTML: IMSC 1.0.1, 1.1, 1.2, IMSC Text 1.3, EBU-TT-D or SMPTE-TT.
-    kSrt, ///< SubRip; converted to WebVTT at load.
-    kSsa, ///< SSA/ASS, text only; converted to WebVTT at load.
-};
-
-/// Text track fetched from its own URL rather than signalled in the manifest (§S2.1 addTextTrack, §S15.1).
-struct SideloadedTextTrack {
-    /// Absolute URL of the subtitle file (§S15.1).
-    std::string url{};
-    /// Language of the track, matched against playback.preferredTextLanguages; use "und" when unknown (§S15.1).
-    LanguageTag language{};
-    /// Role of the track (§S15.1).
-    ///
-    /// Default: `"subtitles"`.
-    std::optional<TextTrackKind> kind;
-    /// Name shown in the captions menu; absent: the localised language name (§S14.7).
-    std::optional<std::string> label;
-    /// Subtitle format; SRT and SSA/ASS are converted to WebVTT at load (§S15.1).
-    ///
-    /// Default: `"auto"`.
-    std::optional<TextTrackFormat> format;
-    /// Forced-narrative track, selected automatically to match the active audio language (§S15.1).
-    ///
-    /// Default: `false`.
-    std::optional<bool> forced;
-    /// Seconds added to every cue time of the track (§S15.1).
-    ///
-    /// Unit: s. Default: `0`.
-    std::optional<double> offset_sec;
-
-    bool operator==(const SideloadedTextTrack&) const = default;
 };
 
 void to_json(nlohmann::json& j, const SourceType& x);

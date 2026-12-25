@@ -1,0 +1,169 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.license.network-4003.001",
+  "title": "Network errors and 5xx on every URL after retries and failover: fatal 4003 DRM_LICENSE_NETWORK",
+  "spec": [
+    "S6.4",
+    "S13.3",
+    "S10.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "scriptedEngine",
+    "netMock",
+    "virtualClock",
+    "stateCapture",
+    "analyticsCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001"
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "widevine"
+        ]
+      },
+      "keySystems": {
+        "widevine": {
+          "licenseUrl": "https://license.example.com/wv"
+        }
+      },
+      "retry": {
+        "maxAttempts": 2,
+        "baseDelayMs": 100
+      },
+      "failoverLicenseUrls": [
+        "https://backup.example.com/wv"
+      ]
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb"
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://license.example.com/wv"
+          },
+          "respond": {
+            "networkError": true
+          }
+        },
+        {
+          "match": {
+            "method": "POST",
+            "url": "https://backup.example.com/wv"
+          },
+          "respond": {
+            "status": 502
+          }
+        }
+      ]
+    },
+    {
+      "call": "load",
+      "await": false,
+      "saveAs": "load1"
+    },
+    {
+      "emit": {
+        "type": "drm",
+        "kind": "challenge",
+        "keySystem": "widevine",
+        "challengeBase64": "Q0hBTExFTkdFLTE="
+      },
+      "comment": "the CDM asks for a license (§S6.4 step 1): the player builds the request from drm.keySystems.widevine"
+    },
+    {
+      "advanceMs": 240
+    }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://license.example.com/wv",
+        "count": 2
+      },
+      {
+        "method": "POST",
+        "url": "https://backup.example.com/wv",
+        "count": 2
+      }
+    ],
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 1,
+              "status": 0
+            }
+          },
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "attempt": 4,
+              "status": 502
+            }
+          },
+          {
+            "type": "error",
+            "match": {
+              "code": 4003,
+              "name": "DRM_LICENSE_NETWORK",
+              "severity": "fatal",
+              "httpStatus": 502
+            }
+          }
+        ]
+      }
+    ],
+    "analytics": [
+      {
+        "event": "drm_license_failed",
+        "count": 1,
+        "data": {
+          "key_system": "widevine",
+          "message_type": "license-request",
+          "http_status": 502,
+          "code": 4003,
+          "attempts": 4,
+          "url_host": "backup.example.com"
+        }
+      }
+    ],
+    "state": {
+      "state": "error"
+    },
+    "errors": [
+      4003
+    ]
+  },
+  "notes": [
+    "§S6.4 step 8: network/5xx after failover → 4003. Network errors are reported as drm:licenseresponse status 0. playback.autoRetry is off in this vector, so 4003 (an auto-retry code, §S13.4) does not reload."
+  ]
+}

@@ -1,0 +1,47 @@
+# Android (ANDROID-1): unit tests of the Media3 engine (Robolectric) and a debug build of the Android conformance
+# agent. The JVM modules (:schema, :core, :conformance-harness, :conformance-agent-jvm) are tested by the schemas
+# and conformance workflows. Running the Android agent needs an emulator or device (conformance/README.md).
+# Actions are pinned by full commit SHA (the same pins as the other workflows); the comment gives the tag.
+name: android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/android/**"
+      - "schemas/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "packages/android/**"
+      - "schemas/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Media3 engine tests and Android agent build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      # Also validates the checksum of gradle/wrapper/gradle-wrapper.jar.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # The runner image's Android SDK (ANDROID_HOME) includes the Android modules (settings.gradle.kts); AGP
+      # installs a missing platform or build-tools version itself.
+      - name: Media3 engine unit tests and Android agent debug build
+        working-directory: packages/android
+        run: sh ./gradlew :engine-media3:testDebugUnitTest :conformance-agent-android:assembleDebug --console=plain

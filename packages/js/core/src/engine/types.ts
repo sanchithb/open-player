@@ -203,13 +203,20 @@ export type ResponseFilter = (r: NetResponse) => NetResponse | Promise<NetRespon
 /** Key system name as used in drm.keySystems (§S6.1). */
 export type KeySystemId = "widevine" | "playready" | "fairplay" | "clearkey" | "wiseplay" | "opencdm" | (string & {});
 
+/** Security level reported uniformly across key systems (§S6.3). */
+export type SecurityLevel = "hardware" | "hardware-crypto" | "software" | "unknown";
+
 /** One content-protection signal found in the manifest or the media (§S6.2). */
 export interface ContentProtectionSignal {
-  /** DASH-IF system ID (UUID, lower case). */
+  /** DASH-IF system ID (UUID, lower case, with or without the urn:uuid: prefix). */
   systemId?: string;
   /** Key system name when the engine already knows it. */
   keySystem?: KeySystemId;
-  /** cenc, cbcs, … */
+  /** Platform key-system string when the engine knows it (e.g. com.widevine.alpha). */
+  keySystemString?: string;
+  /** HLS KEYFORMAT (§S6.2). */
+  keyFormat?: string;
+  /** cenc, cbcs, cbcs-1-9 (ISO-BMFF), aes-128 / sample-aes (HLS). */
   scheme?: string;
   initDataType?: string;
   initData?: Uint8Array;
@@ -219,14 +226,69 @@ export interface ContentProtectionSignal {
   licenseUrl?: string;
 }
 
+/** Media the selection probes with (§S6.3 "codecs of those variants"): full content types with codecs. */
+export interface SelectionMedia {
+  /** e.g. video/mp4; codecs="avc1.64001f" */
+  videoTypes?: string[];
+  audioTypes?: string[];
+  /** Encryption schemes of the playable variants (cenc, cbcs, cbcs-1-9). */
+  schemes?: string[];
+  /** EME init data types the engine will use (cenc, keyids, webm, skd, sinf). */
+  initDataTypes?: string[];
+}
+
 /** Result of key-system selection (§S6.3). */
 export interface KeySystemSelection {
   keySystem: KeySystemId;
-  /** Platform CDM identifier, e.g. com.widevine.alpha. */
+  /** Platform key-system string, e.g. com.widevine.alpha. */
   cdmId: string;
   robustness?: { video?: string; audio?: string };
+  encryptionScheme?: string | null;
+  securityLevel?: SecurityLevel;
   licenseUrl?: string;
   sessionType?: "temporary" | "persistent-license";
+  persistentState?: "optional" | "required";
+  /** Platform object returned by the probe (web: MediaKeySystemAccess), when the selection probed. */
+  access?: unknown;
+}
+
+/** One §S6.3 candidate: a key-system string with the robustness it asks for. */
+export interface DrmPlanCandidate {
+  keySystemString: string;
+  videoRobustness: string;
+  audioRobustness: string;
+}
+
+/** A configured key system as engines that negotiate keys themselves need it (§S6.3 for Shaka). */
+export interface DrmPlanSystem {
+  keySystem: KeySystemId;
+  /** DASH system IDs (lower-case UUIDs without urn:uuid:). */
+  systemIds: string[];
+  /** Every platform string of the system (after drm.keySystemsMapping). */
+  keySystemStrings: string[];
+  /** §S6.3 candidates, strongest first. */
+  candidates: DrmPlanCandidate[];
+  /** The system is in the resolved drm.preferred list (set P). */
+  preferred: boolean;
+  /**
+   * A license URL is configured (Source.drm or drm.keySystems) — or inline ClearKey keys, which the pipeline answers
+   * locally — so the engine must not wait for one in the manifest.
+   */
+  licenseUrl: boolean;
+  /** A server certificate URL is configured. */
+  certificateUrl: boolean;
+  sessionType: "temporary" | "persistent-license";
+  persistentState: "optional" | "required";
+}
+
+/** §S6.3 policy for engines that probe and select themselves (Shaka): candidates in order and what is excluded. */
+export interface DrmPlan {
+  /** Configured systems (set C) in selection order: (P ∩ C) in P order, then C \ P in configuration order. */
+  systems: DrmPlanSystem[];
+  /** Key-system strings of systems that are not configured: they never take part in selection. */
+  excluded: string[];
+  /** drm.keySystemsMapping (aliases). */
+  mapping: Record<string, string>;
 }
 
 /** A CDM message the engine needs exchanged with a server (§S6.4). */
@@ -236,8 +298,24 @@ export interface LicenseMessage {
   /** The CDM's request bytes (challenge). */
   message: Uint8Array;
   sessionId?: string;
-  /** License URL signalled by the content, used when the configuration has none. */
+  /** License URL signalled by the content, used when the configuration has none (§S6.2 precedence). */
   url?: string;
+  /** Key IDs of the session (lower-case hex), when known. */
+  kids?: string[];
+  /** FairPlay: the skd:// URI of the key (contentIdFrom, §S6.4 step 3). */
+  contentId?: string;
+  /**
+   * Headers the CDM message requires when the engine already unpacked it (Shaka unpacks PlayReady key messages:
+   * Content-Type, SOAPAction). Configured headers override them.
+   */
+  headers?: Record<string, string>;
+}
+
+/** A key request of HLS METHOD=AES-128 / SAMPLE-AES with KEYFORMAT identity (§S6.1 hls-aes-128). */
+export interface KeyRequest {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
 }
 
 export type KeyStatusValue =
@@ -251,13 +329,33 @@ export interface KeyStatus {
   sessionId?: string;
 }
 
-/** Implemented by DrmManager, called by engines (§S5). WEB-1 ships the license-request part (P2 completes it). */
+/**
+ * Implemented by DrmManager, called by engines (§S5). Every request of the license pipeline (licences, renewals,
+ * releases, server certificates, HLS AES-128 keys) goes through these methods, whatever the engine.
+ */
 export interface DrmBridge {
-  selectKeySystem(signals: ContentProtectionSignal[]): Promise<KeySystemSelection | null>;
+  /**
+   * §S6.3 selection with the platform probe. Resolves null when no protection is signalled; rejects with an
+   * OpenPlayerError 4001 when no configured system is supported, 9010 outside a load.
+   */
+  selectKeySystem(signals: ContentProtectionSignal[], media?: SelectionMedia): Promise<KeySystemSelection | null>;
+  /** Server certificate of the selected system (§S6.4 step 2): null when none is configured; 4002 on failure. */
   getServerCertificate(ks: KeySystemId): Promise<Uint8Array | null>;
   /** License / renewal / release / provisioning exchange; rejects with an OpenPlayerError (4xxx, 7004, 7009). */
   exchange(msg: LicenseMessage): Promise<Uint8Array>;
   onKeyStatuses(s: KeyStatus[]): void;
+  /**
+   * For engines that probe and select themselves (Shaka): the §S6.3 policy as candidates, so the engine's own
+   * negotiation follows it.
+   */
+  plan?(): DrmPlan;
+  /**
+   * For engines that probe and select themselves: the system the engine chose. Records the selection (getKeySystem,
+   * drm:keysystem, drm_keysystem_selected) and rejects with 4001 when it is outside the policy (set C).
+   */
+  confirmKeySystem?(sel: KeySystemSelection): Promise<KeySystemSelection>;
+  /** HLS AES-128 key through the license pipeline as request type `key` (§S6.1): tokens and filters apply. */
+  fetchKey?(req: KeyRequest): Promise<Uint8Array>;
 }
 
 // ---------------------------------------------------------------- load, snapshot, stats

@@ -77,6 +77,20 @@ struct DiagnosticsBundleStats {
     bool operator==(const DiagnosticsBundleStats&) const = default;
 };
 
+/// One recent error.
+///
+/// Spec: §S11.
+struct DiagnosticsBundleError {
+    /// When it was raised.
+    UtcDateTime ts{};
+    /// Session; null when none.
+    std::optional<UuidV7> session_id;
+    /// The error, as in the analytics error event.
+    ErrorData error{};
+
+    bool operator==(const DiagnosticsBundleError&) const = default;
+};
+
 /// Diagnostics snapshot (§S11): versions, configuration hash, capabilities, current stats and the last errors.
 ///
 /// Spec: §S11.
@@ -95,6 +109,22 @@ struct DiagnosticsBundleSnapshot {
     std::vector<DiagnosticsBundleError> errors{};
 
     bool operator==(const DiagnosticsBundleSnapshot&) const = default;
+};
+
+/// A batch a critical sink rejected with HTTP 400 (§S10.7 rule 3).
+///
+/// Spec: §S10.7.
+struct DiagnosticsDeadLetter {
+    /// analytics.sinks[].id.
+    std::string sink_id{};
+    /// When the sink rejected it.
+    UtcDateTime rejected_at{};
+    /// Status of the rejection (400).
+    std::int64_t http_status{};
+    /// The rejected batch, unchanged.
+    AnalyticsBatch batch{};
+
+    bool operator==(const DiagnosticsDeadLetter&) const = default;
 };
 
 /// On-demand diagnostics upload (§S11): the ring buffer plus a snapshot, sent for a logs.upload command, DiagnosticsApi.uploadLogs() or Report a problem (§S13.5). POSTed as application/json (gzip when the platform can compress) to logging.remote.url, which answers 200 with a DiagnosticsBundleResponse carrying the support ticket ID; without logging.remote.url, uploadLogs() rejects with 9002 and logs.upload is acked failed. Diagnostics data: sent only with diagnostics consent (§S17.1).
@@ -127,36 +157,6 @@ struct DiagnosticsBundle {
     std::vector<DiagnosticsDeadLetter> dead_letters{};
 
     bool operator==(const DiagnosticsBundle&) const = default;
-};
-
-/// One recent error.
-///
-/// Spec: §S11.
-struct DiagnosticsBundleError {
-    /// When it was raised.
-    UtcDateTime ts{};
-    /// Session; null when none.
-    std::optional<UuidV7> session_id;
-    /// The error, as in the analytics error event.
-    ErrorData error{};
-
-    bool operator==(const DiagnosticsBundleError&) const = default;
-};
-
-/// A batch a critical sink rejected with HTTP 400 (§S10.7 rule 3).
-///
-/// Spec: §S10.7.
-struct DiagnosticsDeadLetter {
-    /// analytics.sinks[].id.
-    std::string sink_id{};
-    /// When the sink rejected it.
-    UtcDateTime rejected_at{};
-    /// Status of the rejection (400).
-    std::int64_t http_status{};
-    /// The rejected batch, unchanged.
-    AnalyticsBatch batch{};
-
-    bool operator==(const DiagnosticsDeadLetter&) const = default;
 };
 
 void to_json(nlohmann::json& j, const DiagnosticsBundle& x);

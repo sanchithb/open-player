@@ -174,7 +174,9 @@ export class ConfigDocuments {
     if (!isPlainObject(doc)) return failed(7003, "remote document is not a JSON object");
     let sig = r.headers?.["x-openplayer-signature"] ?? null;
     if (!sig && required && r.url) {
-      const s = await this.get(`${r.url}.jws`.replace(/\$\{/g, "$${"), m5, "config", timeoutMs);
+      // The expanded URL plus ".jws" is expanded again as a template, so its macro openers are escaped ("$${" is a
+      // literal "${", §S4.5). A function replacement: in a replacement string "$$" collapses to a single "$".
+      const s = await this.get(`${r.url}.jws`.replace(/\$\{/g, () => "$${"), m5, "config", timeoutMs);
       if (!s.error && !s.network && s.status && s.status >= 200 && s.status < 300) sig = (s.text ?? "").trim();
     }
     let signed = false;

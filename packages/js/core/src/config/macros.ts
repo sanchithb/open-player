@@ -268,19 +268,27 @@ export async function expandTemplate(template: string, ctx: ExpandContext, rt: M
   return out;
 }
 
-export type TokenProvider = (ctx: { purpose: string; url: string; contentId?: string; keySystem?: string }) => Promise<string>;
+/**
+ * A host token provider (§S2.1 CreateOptions.tokenProviders). `refresh` is true when the player asks again after a
+ * 401/403 from a license server (§S6.4 step 5): the provider must not return a cached token.
+ */
+export type TokenProvider = (ctx: { purpose: string; url: string; contentId?: string; keySystem?: string; refresh?: boolean }) => Promise<string>;
 
 export interface RequestTemplate {
   url: string;
   headers?: Readonly<Record<string, string>>;
   /** Body template (text); bodies that are not templates are passed by the caller unchanged. */
   body?: string;
+  /** Further text templates expanded with the same tokens (the string values of a JSON body template). */
+  texts?: readonly string[];
 }
 
 export interface ExpandedRequest {
   url: string;
   headers: Record<string, string>;
   body?: string;
+  /** The `texts` templates, expanded in order. */
+  texts?: string[];
   /** Provider names called, in call order. */
   tokensUsed: string[];
 }
@@ -292,6 +300,8 @@ export interface RequestExpandOptions {
   keySystem?: string;
   drmTemplate?: boolean;
   tokenProviders?: Readonly<Record<string, TokenProvider>>;
+  /** Passed to the providers as ctx.refresh (the retry after a 401/403, §S6.4 step 5). */
+  refresh?: boolean;
   /** Timer for the 5 s provider timeout; omit to disable the timeout. */
   timeout?: (ms: number) => Promise<void>;
   tokenTimeoutMs?: number;
@@ -307,15 +317,16 @@ export async function expandRequest(tpl: RequestTemplate, opts: RequestExpandOpt
   const ids = identifierViolations(tpl.url);
   if (ids.length > 0) throw new MacroError(7004, "identifier-in-url", ids[0]!, `identifier macro ${ids[0]!} in a URL must be hashed with |sha256`);
   const names: string[] = [];
-  for (const t of [tpl.url, ...Object.values(tpl.headers ?? {}), tpl.body ?? ""]) for (const n of tokenNames(t)) if (!names.includes(n)) names.push(n);
+  for (const t of [tpl.url, ...Object.values(tpl.headers ?? {}), tpl.body ?? "", ...(tpl.texts ?? [])]) for (const n of tokenNames(t)) if (!names.includes(n)) names.push(n);
   const ctxUrl = await expandTemplate(tpl.url, { kind: "url", values: opts.values, keepTokens: true, drmTemplate: opts.drmTemplate ?? false }, rt);
   const tokens: Record<string, string> = {};
   for (const n of names) {
     const provider = opts.tokenProviders?.[n];
     if (!provider) continue;
-    const ctx: { purpose: string; url: string; contentId?: string; keySystem?: string } = { purpose: opts.purpose, url: ctxUrl };
+    const ctx: { purpose: string; url: string; contentId?: string; keySystem?: string; refresh?: boolean } = { purpose: opts.purpose, url: ctxUrl };
     if (opts.contentId !== undefined) ctx.contentId = opts.contentId;
     if (opts.keySystem !== undefined) ctx.keySystem = opts.keySystem;
+    if (opts.refresh === true) ctx.refresh = true;
     try {
       const call = provider(ctx);
       const timeoutMs = opts.tokenTimeoutMs ?? 5000;
@@ -334,5 +345,9 @@ export async function expandRequest(tpl: RequestTemplate, opts: RequestExpandOpt
   for (const [k, v] of Object.entries(tpl.headers ?? {})) headers[k] = await expandTemplate(v, { ...base, kind: "text" }, rt);
   const out: ExpandedRequest = { url, headers, tokensUsed: names.filter((n) => n in tokens) };
   if (tpl.body !== undefined) out.body = await expandTemplate(tpl.body, { ...base, kind: "text" }, rt);
+  if (tpl.texts !== undefined) {
+    out.texts = [];
+    for (const t of tpl.texts) out.texts.push(await expandTemplate(t, { ...base, kind: "text" }, rt));
+  }
   return out;
 }

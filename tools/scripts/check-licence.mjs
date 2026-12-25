@@ -7,12 +7,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ID = "LicenseRef-MITNC-1.0";
+// Built from parts: a literal SPDX tag in this file would be read by `reuse lint` as this file's own licence.
+const SPDX_TAG = ["SPDX", "License", "Identifier"].join("-");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (p) => readFileSync(path.join(root, p), "utf8");
 const problems = [];
 
 const licence = read("LICENSE");
-if (!licence.startsWith("MIT + NO CLAUDE License (MITNC-1.0)\nSPDX-License-Identifier: LicenseRef-MITNC-1.0\n")) problems.push("LICENSE: not the MITNC-1.0 text");
+if (!licence.startsWith(`MIT + NO CLAUDE License (MITNC-1.0)\n${SPDX_TAG}: ${ID}\n`)) problems.push("LICENSE: not the MITNC-1.0 text");
 if (!licence.includes("Copyright (c) 2026 OpenPlayer contributors")) problems.push("LICENSE: copyright line is not \"Copyright (c) 2026 OpenPlayer contributors\"");
 if (!existsSync(path.join(root, "LICENSES", `${ID}.txt`)) || read(`LICENSES/${ID}.txt`) !== licence) problems.push(`LICENSES/${ID}.txt: missing or different from LICENSE`);
 

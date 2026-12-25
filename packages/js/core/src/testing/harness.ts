@@ -4,7 +4,9 @@
  */
 import type { Clock } from "../clock/virtual-clock.js";
 import type { TokenProvider } from "../config/macros.js";
-import type { DisplayService, OverlayHostScope } from "../platform/services.js";
+import type { DisplayService, DrmPlatform, OverlayHostScope } from "../platform/services.js";
+import type { Plugin } from "../player/api.js";
+import { base64Decode } from "../util/encoding.js";
 
 /** harness.tokenProviders: `{name: {value | error, delayMs}}` → providers that answer on the player clock. */
 export function harnessTokenProviders(defs: Readonly<Record<string, { value?: string; error?: string; delayMs?: number }>> | undefined, clock: () => Clock): Record<string, TokenProvider> {
@@ -48,5 +50,50 @@ export class HarnessDisplay implements DisplayService {
   resize(width: number, height: number): void {
     this.size = { width, height };
     for (const cb of [...this.listeners]) cb({ width, height });
+  }
+}
+
+/**
+ * Test plugin `test-drm-filters` (harness capability testPlugins, see the capability matrices): agents register it
+ * in every player so vectors can observe license-pipeline filters (§S6.4 step 4) through configuration:
+ *   plugins: [{ "id": "f", "name": "test-drm-filters", "options": {
+ *     "types": ["license"],                 // DRM request types the filters apply to (license, certificate, key); default all
+ *     "requestHeaders": { "X-Test": "1" },  // request filter: headers set on each request
+ *     "responseBodyBase64": "…",            // response filter: the body replaced (status set to 200)
+ *     "responseHeaders": { "X-Seen": "1" }  // response filter: headers set on each response
+ *   } }]
+ * Without options the plugin installs no filter.
+ */
+export const TEST_DRM_FILTERS_PLUGIN = "test-drm-filters";
+
+export function testDrmFiltersPlugin(): Plugin {
+  return {
+    name: TEST_DRM_FILTERS_PLUGIN,
+    version: "1.0.0",
+    setup: (ctx) => {
+      const o = ctx.options as Record<string, unknown>;
+      const types = Array.isArray(o.types) ? o.types.filter((t): t is string => typeof t === "string") : ["license", "certificate", "key"];
+      const strMap = (v: unknown): Record<string, string> => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => typeof x === "string")) as Record<string, string> : {});
+      const reqHeaders = strMap(o.requestHeaders);
+      const respHeaders = strMap(o.responseHeaders);
+      const body = typeof o.responseBodyBase64 === "string" ? base64Decode(o.responseBodyBase64) : null;
+      if (Object.keys(reqHeaders).length) {
+        ctx.drm.addRequestFilter((r) => (types.includes(r.type) ? { ...r, headers: { ...r.headers, ...reqHeaders } } : r));
+      }
+      if (body || Object.keys(respHeaders).length) {
+        ctx.drm.addResponseFilter((r) => (types.includes(r.type) ? { ...r, ...(body ? { body, status: 200 } : {}), headers: { ...r.headers, ...respHeaders } } : r));
+      }
+    },
+  };
+}
+
+/**
+ * A DrmPlatform for runs without a CDM (the scripted engine): every probe succeeds, HDCP cannot be queried.
+ * Reference agents without EME use no platform at all, which the DrmManager treats the same way.
+ */
+export class ScriptedDrmPlatform implements DrmPlatform {
+  readonly id = "scripted";
+  async probe(): Promise<{ supported: boolean }> {
+    return { supported: true };
   }
 }
