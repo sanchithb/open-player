@@ -6,6 +6,12 @@
       "kid": "6f70656e706c617965722d6b69643031",
       "key": "6f70656e706c617965722d6b65793031",
       "streams": ["dash-clearkey-cenc"]
+    },
+    {
+      "label": "openplayer-kid02 / openplayer-key02",
+      "kid": "6f70656e706c617965722d6b69643032",
+      "key": "6f70656e706c617965722d6b65793032",
+      "streams": ["dash-clearkey-cbcs"]
     }
   ],
   "aes128": [

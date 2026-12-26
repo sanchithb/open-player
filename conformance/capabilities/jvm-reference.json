@@ -43,11 +43,12 @@
             "format:hls",
             "format:progressive",
             "keySystem:clearkey",
+            "encryptionScheme:clearkey.cbcs",
             "keySystem:hls-aes-128"
           ]
         }
       }
     }
   },
-  "notes": "JVM reference agent (packages/android/conformance-agent-jvm, kind reference, G1.2): the Kotlin port of the reference core (packages/android/core) with a scripted engine and a mocked network, run on a plain JVM without an emulator. It reports platform android, family android, form factor mobile and model jvm-reference, and is matched to this file by its package. Like the Node reference agent it has no renderer, no input and no network shaping, so screenshot, inputKeys, netProfile and ackCapture are optional, and it plays no real media (scripted engine only), so realMedia and format:<container> are optional too; it runs the shared error-mapping table, so every errorMapping:<source> is required. The Android product package will get its own matrix (platform android without package, or its own package). WEB-2: testPlugins (the test-drm-filters plugin of conformance/README.md) is required; keySystem:clearkey and keySystem:hls-aes-128 are optional (no CDM, no real media)."
+  "notes": "JVM reference agent (packages/android/conformance-agent-jvm, kind reference, G1.2): the Kotlin port of the reference core (packages/android/core) with a scripted engine and a mocked network, run on a plain JVM without an emulator. It reports platform android, family android, form factor mobile and model jvm-reference, and is matched to this file by its package. Like the Node reference agent it has no renderer, no input and no network shaping, so screenshot, inputKeys, netProfile and ackCapture are optional, and it plays no real media (scripted engine only), so realMedia and format:<container> are optional too; it runs the shared error-mapping table, so every errorMapping:<source> is required. The Android product package will get its own matrix (platform android without package, or its own package). WEB-2: testPlugins (the test-drm-filters plugin of conformance/README.md) is required; keySystem:clearkey and keySystem:hls-aes-128 are optional (no CDM, no real media). encryptionScheme:clearkey.cbcs is optional (no CDM, no real media)."
 }

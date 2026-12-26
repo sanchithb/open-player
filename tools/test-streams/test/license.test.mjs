@@ -35,6 +35,11 @@ describe("key fixture", () => {
     assert.equal(KID.keyB64, "b3BlbnBsYXllci1rZXkwMQ");
     assert.equal(KID.kidUuid, "6f70656e-706c-6179-6572-2d6b69643031");
     assert.equal(keyForStream(KEYS, "dash-clearkey-cenc").kind, "clearkey");
+    const cbcs = keyForStream(KEYS, "dash-clearkey-cbcs");
+    assert.equal(cbcs.kind, "clearkey");
+    assert.equal(Buffer.from(cbcs.kid, "hex").toString("latin1"), "openplayer-kid02");
+    assert.equal(Buffer.from(cbcs.key, "hex").toString("latin1"), "openplayer-key02");
+    assert.equal(cbcs.kidB64, "b3BlbnBsYXllci1raWQwMg");
     assert.equal(keyForStream(KEYS, "hls-aes128").kind, "aes128");
   });
 });

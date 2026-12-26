@@ -11,11 +11,15 @@ import dev.openplayer.core.errors.PlatformErrorMapper
 import dev.openplayer.core.util.JsonUtil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
+import java.util.concurrent.ExecutionException
 
 /**
  * §S13.2 for Media3: every `media3` row of schemas/errors/platform-mappings.json (and the common rules before them) as
@@ -89,6 +93,53 @@ class Media3ErrorsTest {
         assertEquals("REQUEST_TIMEOUT", out.error!!.name)
         assertEquals("fatal", out.error!!.severity)
         assertEquals("media3:2002", out.error!!.platformCode)
+    }
+
+    /** What OkHttpDataSource.open() throws for an OkHttp read timeout: the timeout wrapped in IOException → ExecutionException. */
+    private fun okHttpTimeout(uri: String = "https://cdn.example.com/a.mpd"): HttpDataSource.HttpDataSourceException =
+        HttpDataSource.HttpDataSourceException.createForIOException(
+            IOException(ExecutionException(SocketTimeoutException("timeout"))), DataSpec(Uri.parse(uri)), HttpDataSource.HttpDataSourceException.TYPE_OPEN,
+        )
+
+    @Test
+    fun `a timeout hidden behind IO_NETWORK_CONNECTION_FAILED is 1003`() {
+        val hidden = okHttpTimeout()
+        // Media3 itself classifies the wrapped timeout as a connection failure (the defect the engine corrects).
+        assertEquals(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, hidden.reason)
+        // The engine's data sources rethrow it as a timeout …
+        val fixed = Media3Errors.timeoutAware(hidden)
+        assertEquals(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, fixed.reason)
+        assertTrue(fixed.cause is SocketTimeoutException)
+        assertEquals(hidden.dataSpec.uri, fixed.dataSpec.uri)
+        assertEquals(HttpDataSource.HttpDataSourceException.TYPE_OPEN, fixed.type)
+        assertEquals(1003, code(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, fixed, "manifest"))
+        // … and the mapping input reads the chain of an error that did not go through them.
+        val e = PlaybackException("Source error", hidden, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+        val input = Media3Errors.inputOf(e, "manifest", true)
+        assertEquals("media3:2002", input.platformCode)
+        assertEquals(1003, mapper.resolve(input).code)
+        assertTrue(Media3Errors.messageOf(e).startsWith("ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT"))
+        // Other failures keep their code.
+        val refused = HttpDataSource.HttpDataSourceException.createForIOException(IOException(ExecutionException(java.net.ConnectException("refused"))), DataSpec(Uri.parse("https://x/")), HttpDataSource.HttpDataSourceException.TYPE_OPEN)
+        assertSame(refused, Media3Errors.timeoutAware(refused))
+        assertEquals(1002, code(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, refused))
+        val bad = http(503)
+        assertSame(bad, Media3Errors.timeoutAware(bad))
+    }
+
+    @Test
+    fun `the data source reports a hidden open timeout as a timeout`() {
+        val failing = object : androidx.media3.datasource.BaseDataSource(true) {
+            override fun open(dataSpec: DataSpec): Long = throw okHttpTimeout(dataSpec.uri.toString())
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = androidx.media3.common.C.RESULT_END_OF_INPUT
+            override fun getUri(): Uri? = null
+            override fun close() = Unit
+        }
+        val ds = SwitchingHttpDataSource(failing, failing, RequestClassifier("https://cdn.example.com/a.mpd"))
+        val e = runCatching { ds.open(DataSpec(Uri.parse("https://cdn.example.com/a.mpd"))) }.exceptionOrNull() as HttpDataSource.HttpDataSourceException
+        assertEquals(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, e.reason)
+        // A timeout is retried by streaming.retry like any network failure.
+        assertTrue(OpLoadErrorPolicy(JsonUtil.parse("{}") as kotlinx.serialization.json.JsonObject).retriable(e))
     }
 
     @Test

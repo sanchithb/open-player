@@ -38,8 +38,8 @@ const reportsDir = path.resolve(repo, opt("--reports", "conformance/reports"));
 // Capabilities each browser must report: the matrix (web.json) has to keep format:dash/hls optional for WebKit on
 // Windows (no MediaSource), so the floor per browser keeps Chromium and Firefox from silently losing them.
 const FLOOR = {
-  chromium: ["realMedia", "format:dash", "format:hls", "format:progressive", "engineFormat:shaka.dash", "engineFormat:shaka.hls", "engineFormat:native.progressive", "keySystem:clearkey", "keySystem:hls-aes-128", "testPlugins", "screenshot"],
-  firefox: ["realMedia", "format:dash", "format:hls", "format:progressive", "engineFormat:shaka.dash", "engineFormat:shaka.hls", "engineFormat:native.progressive", "keySystem:clearkey", "keySystem:hls-aes-128", "testPlugins", "screenshot"],
+  chromium: ["realMedia", "format:dash", "format:hls", "format:progressive", "engineFormat:shaka.dash", "engineFormat:shaka.hls", "engineFormat:native.progressive", "keySystem:clearkey", "encryptionScheme:clearkey.cbcs", "keySystem:hls-aes-128", "testPlugins", "screenshot"],
+  firefox: ["realMedia", "format:dash", "format:hls", "format:progressive", "engineFormat:shaka.dash", "engineFormat:shaka.hls", "engineFormat:native.progressive", "keySystem:clearkey", "encryptionScheme:clearkey.cbcs", "keySystem:hls-aes-128", "testPlugins", "screenshot"],
   webkit: ["realMedia", "format:progressive", "engineFormat:native.progressive", "screenshot"],
 };
 

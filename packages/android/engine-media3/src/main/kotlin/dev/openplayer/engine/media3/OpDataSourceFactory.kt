@@ -102,7 +102,11 @@ public class OpDataSourceFactory(
     }
 }
 
-/** Delegates to the manifest or the segment HTTP data source by request type. */
+/**
+ * Delegates to the manifest or the segment HTTP data source by request type. A connect or read timeout of open() is
+ * reported as IO_NETWORK_CONNECTION_TIMEOUT ([Media3Errors.timeoutAware]): OkHttpDataSource hides it behind
+ * IO_NETWORK_CONNECTION_FAILED, which would map a timeout to 1002 instead of 1003 (§S13.2, §S13.3).
+ */
 @OptIn(UnstableApi::class)
 internal class SwitchingHttpDataSource(
     private val manifest: DataSource,
@@ -119,7 +123,11 @@ internal class SwitchingHttpDataSource(
     override fun open(dataSpec: DataSpec): Long {
         val d = if (classifier.typeOf(dataSpec.uri) == "manifest") manifest else segment
         current = d
-        return d.open(dataSpec)
+        try {
+            return d.open(dataSpec)
+        } catch (e: HttpDataSource.HttpDataSourceException) {
+            throw Media3Errors.timeoutAware(e)
+        }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int = current?.read(buffer, offset, length) ?: C.RESULT_END_OF_INPUT

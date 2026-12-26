@@ -1,6 +1,6 @@
 // End to end through the server: the KID and licence URL in the served MPD lead to a key that decrypts the
-// CENC stream (FFmpeg decodes exactly the frames of the clear stream), and the HLS key URI leads to the
-// AES-128 key that decrypts the segments.
+// ClearKey streams, cenc and cbcs (FFmpeg, an implementation independent of lib/cenc.mjs, decodes exactly the frames
+// of the clear stream), and the HLS key URI leads to the AES-128 key that decrypts the segments.
 import assert from "node:assert/strict";
 import { createDecipheriv } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -23,29 +23,32 @@ async function frameHashes(id, rep, decryptionKey) {
 describe("decryption sanity", { skip: SKIP_WITHOUT_FFMPEG }, () => {
   before(() => ensureGenerated(), { timeout: GENERATE_TIMEOUT });
 
-  test("dash-clearkey-cenc: MPD → licence endpoint → key → FFmpeg decodes the clear frames (video and audio)", async () => {
-    await withServer({}, async ({ origin }) => {
-      const mpd = await (await fetch(`${origin}/streams/dash-clearkey-cenc/manifest.mpd`)).text();
-      const kidUuid = /cenc:default_KID="([0-9a-f-]{36})"/.exec(mpd)[1];
-      const laurl = /<dashif:Laurl[^>]*>([^<]+)<\/dashif:Laurl>/.exec(mpd)[1];
-      assert.equal(laurl, `${origin}/license/clearkey`);
-      const kid = Buffer.from(kidUuid.replace(/-/g, ""), "hex").toString("base64url");
-      const res = await fetch(laurl, { method: "POST", body: JSON.stringify({ kids: [kid], type: "temporary" }) });
-      assert.equal(res.status, 200);
-      const jwk = (await res.json()).keys.find((k) => k.kid === kid);
-      const key = Buffer.from(jwk.k, "base64url").toString("hex");
+  for (const [id, scheme] of [["dash-clearkey-cenc", "cenc"], ["dash-clearkey-cbcs", "cbcs"]]) {
+    test(`${id}: MPD → licence endpoint → key → FFmpeg decodes the clear frames (every representation)`, async () => {
+      await withServer({}, async ({ origin }) => {
+        const mpd = await (await fetch(`${origin}/streams/${id}/manifest.mpd`)).text();
+        assert.match(mpd, new RegExp(`urn:mpeg:dash:mp4protection:2011" value="${scheme}"`));
+        const kidUuid = /cenc:default_KID="([0-9a-f-]{36})"/.exec(mpd)[1];
+        const laurl = /<dashif:Laurl[^>]*>([^<]+)<\/dashif:Laurl>/.exec(mpd)[1];
+        assert.equal(laurl, `${origin}/license/clearkey`);
+        const kid = Buffer.from(kidUuid.replace(/-/g, ""), "hex").toString("base64url");
+        const res = await fetch(laurl, { method: "POST", body: JSON.stringify({ kids: [kid], type: "temporary" }) });
+        assert.equal(res.status, 200);
+        const jwk = (await res.json()).keys.find((k) => k.kid === kid);
+        const key = Buffer.from(jwk.k, "base64url").toString("hex");
 
-      for (const rep of ["0", "3"]) {
-        // CENC representation 0 = 720p video, 3 = English audio; the same mezzanine as dash-clear-vod's 0 and 3.
-        const clear = await frameHashes("dash-clear-vod", rep);
-        const decrypted = await frameHashes("dash-clearkey-cenc", rep, key);
-        assert.ok(clear.length > 100, `rep ${rep}: ${clear.length} frames`);
-        assert.deepEqual(decrypted, clear, `rep ${rep}: decrypted frames differ from the clear stream`);
-      }
-      const wrong = await frameHashes("dash-clearkey-cenc", "0", "00000000000000000000000000000000");
-      assert.notDeepEqual(wrong, await frameHashes("dash-clear-vod", "0"), "a wrong key must not decode the clear frames");
+        for (const rep of ["0", "1", "2", "3"]) {
+          // Representations 0–2 = 720p, 480p, 360p video, 3 = English audio; the same mezzanine as dash-clear-vod's 0–3.
+          const clear = await frameHashes("dash-clear-vod", rep);
+          const decrypted = await frameHashes(id, rep, key);
+          assert.ok(clear.length > 100, `rep ${rep}: ${clear.length} frames`);
+          assert.deepEqual(decrypted, clear, `rep ${rep}: decrypted frames differ from the clear stream`);
+        }
+        const wrong = await frameHashes(id, "0", "00000000000000000000000000000000");
+        assert.notDeepEqual(wrong, await frameHashes("dash-clear-vod", "0"), "a wrong key must not decode the clear frames");
+      });
     });
-  });
+  }
 
   test("hls-aes128: playlist key URI → key endpoint → segments decrypt to a valid MPEG-TS", async () => {
     await withServer({}, async ({ origin }) => {

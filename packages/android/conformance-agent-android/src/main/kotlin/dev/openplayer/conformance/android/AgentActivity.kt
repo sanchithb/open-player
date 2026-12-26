@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit
  * Intent extras: `runner` (default ws://10.0.2.2:7700/agent: the emulator's host loopback; with `adb reverse tcp:7700
  * tcp:7700` use ws://127.0.0.1:7700/agent), `media` (comma-separated origins of the local media server whose requests
  * from the player's network service go to the real network; default http://10.0.2.2:8700 and http://127.0.0.1:8700),
- * `verbose` (true: log every event and log record).
+ * `verbose` (true: log every event and log record, and attach Media3's EventLogger to every player).
  */
 class AgentActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
@@ -85,7 +85,7 @@ class AgentActivity : Activity() {
         if (stopped) return
         val r = resources ?: return
         setStatus("connecting to $runner")
-        val platform = AndroidPlatform(this, container)
+        val platform = AndroidPlatform(this, container, verbose)
         val http = MediaHttp(origins, client)
         var current: WebSocket? = null
         val a = HarnessAgent(r, { m -> send(current, m) }, loop, platform, verbose, { Log.i(TAG, it) }, http)

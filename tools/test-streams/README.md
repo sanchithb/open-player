@@ -2,7 +2,8 @@
 
 `@openplayer/test-streams`: the minimal G1 version of BE-7 (plan.md Part IV, "packaging and test streams") plus the ClearKey part of BE-6. It lets conformance vectors play real media in browsers and on devices:
 
-- **`generate.mjs`** encodes 30 s of synthetic, licence-free content and packages it as DASH, HLS (fMP4 and MPEG-TS), progressive MP4, DASH ClearKey `cenc`, HLS AES-128 and a WebVTT thumbnail track, into `conformance/streams/generated/` (git-ignored), with the measured facts in `manifest.json`.
+- **`generate.mjs`** encodes 30 s of synthetic, licence-free content and packages it as DASH, HLS (fMP4 and MPEG-TS), progressive MP4, DASH ClearKey `cenc` and `cbcs`, HLS AES-128 and a WebVTT thumbnail track, into `conformance/streams/generated/` (git-ignored), with the measured facts in `manifest.json`.
+- **`lib/cenc.mjs`** is the Common Encryption packager of the ClearKey streams: FFmpeg only writes clear CMAF, so the protected streams do not depend on the FFmpeg version ([lib/cenc.mjs](#libcencmjs-common-encryption)).
 - **`server.mjs`** serves them with correct MIME types, CORS, byte ranges and no caching. It also injects faults, logs every request, and is the ClearKey licence endpoint and HLS AES-128 key server.
 - **`conformance/streams.json`** lists the streams as `available` with `local:` URLs ([Catalogue URLs](#catalogue-urls-local)).
 
@@ -25,14 +26,16 @@ Then open, for example, `http://127.0.0.1:8700/streams/dash-clear-vod/manifest.m
 
 **Requirements.**
 - Node 22.
-- FFmpeg 6 or later, with `libx264`, the `dash`, `hls` and `mp4` muxers, and `ffprobe`, all on `PATH`. This tool was developed with FFmpeg 9.0.2.
+- FFmpeg 6 or later, with `libx264`, the `dash`, `hls` and `mp4` muxers, and `ffprobe`, all on `PATH`. This tool was developed with FFmpeg 9.0.2. FFmpeg's own encryption options are not used: FFmpeg 8.0.1 (Ubuntu's package, used in CI) writes CENC video whose subsample sizes do not add up to the sample size, which Chromium rejects (`Incorrect CENC subsample size`) and Firefox fails on from the second segment.
 - A TrueType font for the burned-in overlay. The generator finds Consolas or Arial on Windows, Menlo or Arial on macOS, and DejaVu Sans Mono, Liberation Mono or FreeMono on Linux. Set `OP_TEST_STREAMS_FONT=<file>` to choose another one. Without a font the overlay is skipped and only testsrc2's own small timestamp is visible.
 
-All six playable streams were checked in Chromium 156 with Shaka Player 5.3.10:
+All six playable streams of G1 were checked in Chromium 156 with Shaka Player 5.3.10:
 - They load, play and seek.
 - The ClearKey licence is fetched from the URL in the MPD.
 - Audio language variants and forced subtitle tracks are recognised.
 - Cue timing and thumbnail tiles are correct.
+
+`dash-clearkey-cenc` and `dash-clearkey-cbcs`, encrypted by `lib/cenc.mjs`, play and seek in Chromium 161 and Firefox 162 through the web conformance agent (`conformance/vectors/drm/drm.clearkey.*`); FFmpeg decrypts both to the frames of `dash-clear-vod`.
 
 ## Content
 
@@ -57,14 +60,15 @@ Every stream is in `conformance/streams/generated/<id>/` and is served at `/stre
 | `hls-clear-vod` | `master.m3u8` | HLS fMP4 (version 7) with the same ladder. Audio group `aac`: en is `DEFAULT=YES`, hi is not. Subtitle group `subs`: `English`, `English (forced)` and `Hindi (forced)`, the last two `FORCED=YES`, all `AUTOSELECT=YES`. WebVTT is segmented per 2 s with `X-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000`. `BANDWIDTH` is the peak segment bit rate of video plus the highest audio peak; `AVERAGE-BANDWIDTH` is the average of the same | the same as DASH, for HLS engines |
 | `hls-ts-vod` | `master.m3u8` | HLS MPEG-TS (version 3): 720p and 360p, AAC en muxed into each segment | TS demuxing / transmuxing |
 | `progressive-mp4` | `progressive.mp4` | One MP4 with `moov` before `mdat` (faststart): 720p and AAC en | progressive playback, range requests |
-| `dash-clearkey-cenc` | `manifest.mpd` | DASH CMAF encrypted with `cenc` (AES-CTR, 8-byte IVs, video subsample encryption), one key for audio and video, 3-rung ladder and AAC en. Each AdaptationSet carries `urn:mpeg:dash:mp4protection:2011` with `cenc:default_KID`; DASH-IF ClearKey `urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e` (`value="ClearKey1.0"`) with `<dashif:Laurl Lic_type="EME-1.0">{{server}}/license/clearkey</dashif:Laurl>`; and the W3C common PSSH `urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b` with `cenc:pssh`. Every init segment also carries that `pssh` box (FFmpeg writes none, so the generator adds it) | DRM: key-system selection, licence exchange, retries and faults on the licence, tokens (§S6.3, §S6.4) |
+| `dash-clearkey-cenc` | `manifest.mpd` | DASH CMAF encrypted by `lib/cenc.mjs` with `cenc` (AES-CTR, 8-byte per-sample IVs, video subsample encryption, whole-sample audio), one key for audio and video (`openplayer-kid01`), 3-rung ladder and AAC en. Each AdaptationSet carries `urn:mpeg:dash:mp4protection:2011` (`value="cenc"`) with `cenc:default_KID`; DASH-IF ClearKey `urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e` (`value="ClearKey1.0"`) with `<dashif:Laurl Lic_type="EME-1.0">{{server}}/license/clearkey</dashif:Laurl>`; and the W3C common PSSH `urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b` with `cenc:pssh`. Every init segment also carries that `pssh` box | DRM: key-system selection, licence exchange, retries and faults on the licence, tokens (§S6.3, §S6.4) |
+| `dash-clearkey-cbcs` | `manifest.mpd` | The same media and descriptors (`value="cbcs"`), encrypted with `cbcs`: AES-CBC with a 16-byte constant IV (`tenc` version 1), video pattern 1:9 over the same subsamples, audio pattern 0:0 (whole blocks of each sample, no `senc`/`saiz`/`saio`). Its own key, `openplayer-kid02`, so its licence requests are told apart from `dash-clearkey-cenc`'s | `cbcs` playback (§S6.2); its vectors require `encryptionScheme:clearkey.cbcs`, because ClearKey on Android decrypts `cenc` only |
 | `hls-aes128` | `master.m3u8` | `hls-ts-vod` with `#EXT-X-KEY:METHOD=AES-128,URI="../../../keys/hls-aes128.key"`. There is **no IV attribute**, so the IV is the media sequence number (RFC 8216 §5.2), and whole segments are AES-128-CBC with PKCS#7 padding. The relative key URI resolves to `/keys/hls-aes128.key`, keeping any fault prefix | `hls-aes-128` protection (§S6.1), key fetch failures |
 | `thumbnails` | `thumbnails.vtt` | Thumbnails of `dash-clear-vod`: `sprite.jpg` is 800×270, 5×3 tiles of 160×90. Tile *j* is the frame at exactly 2j s (its burned-in timecode equals its cue start). `thumbnails.vtt` has cues `sprite.jpg#xywh=x,y,160,90`; `thumbnails.json` is the same sprite as a JSON sprite map (§S8.4, `thumbnail-map` schema) | thumbnails (§S8.4) |
 
 `manifest.json` holds what was measured on the output with `ffprobe` and an ISO-BMFF reader:
 - per stream: `url`, `entry`, `durationSec`, `files` and `bytes`;
 - per representation or rendition: codec string (from `avcC`/`esds`), profile and level, size, sample aspect ratio, frame rate, sample rate and channels, MPD `bandwidth`, average and peak bit rate, duration and segment count;
-- for encrypted streams: the scheme, `tenc` KID, `pssh` boxes and licence or key URLs;
+- for encrypted streams: the scheme, `tenc` KID, IV size, pattern and constant IV, whether video uses subsamples, `pssh` boxes and licence or key URLs;
 - the test KIDs.
 
 ## generate.mjs
@@ -84,7 +88,7 @@ Exit codes: 0 success; 1 generation failed; 2 usage error or missing `ffmpeg`, `
 
 **How it works.**
 1. A single FFmpeg run encodes the mezzanine (`.work/mezzanine/`: one MP4 per rendition and language).
-2. Every stream is packaged from the mezzanine with stream copy, so all formats carry identical samples. Decrypting `hls-aes128` gives byte-identical copies of the `hls-ts-vod` segments, and decrypting `dash-clearkey-cenc` decodes to the same frames as `dash-clear-vod`.
+2. Every stream is packaged from the mezzanine with stream copy, so all formats carry identical samples. Decrypting `hls-aes128` gives byte-identical copies of the `hls-ts-vod` segments, and decrypting a sample of `dash-clearkey-cenc` or `dash-clearkey-cbcs` gives the bytes of the same sample of `dash-clear-vod` (representations 0–3). The ClearKey streams are packaged clear by FFmpeg and then encrypted in place by `lib/cenc.mjs` (init segments, then every media segment of each representation; one IV seed per representation).
 3. Each stream is built in `.work/tmp-<id>/` and then moved into place, with a `.stamp.json` holding its recipe hash, facts and file sizes.
 
 **Idempotency.** A stream is up to date when its stamp hash matches and every listed file exists with its recorded size. The hash covers:
@@ -92,15 +96,44 @@ Exit codes: 0 success; 1 generation failed; 2 usage error or missing `ffmpeg`, `
 - the content parameters
 - the FFmpeg version
 - the overlay font
-- the sources of `generate.mjs` and `lib/` (`mp4.mjs`, `util.mjs`, `keys.mjs`)
+- the sources of `generate.mjs` and `lib/` (`mp4.mjs`, `util.mjs`, `keys.mjs`, `cenc.mjs`)
 - `fixtures/keys.json`
 
-Editing any of these regenerates everything. Concurrent runs, for example test files running in parallel, wait for each other on the lock directory `.work/lock`. A lock whose process is gone is removed.
+Editing any of these regenerates everything. `--only <id>` after such an edit re-encodes the mezzanine and packages only `<id>`; the other streams keep the samples of the previous encode (marked stale) until they are regenerated, and two encodes of the mezzanine are not guaranteed to be byte-identical, so comparisons between streams (the tests below) need a full run. Concurrent runs, for example test files running in parallel, wait for each other on the lock directory `.work/lock`. A lock whose process is gone is removed.
 
 Packaging details that are not obvious:
 - FFmpeg's DASH muxer has no text support, so the generator adds the text AdaptationSets itself.
 - The generator removes FFmpeg's `bitstreamSwitching="true"`: the renditions have different SPS/PPS.
 - The generator maps the audio `lang` attributes to BCP 47 (`eng` → `en`).
+- FFmpeg runs without encryption options; for a protected stream `lib/cenc.mjs` encrypts the clear output in place and adds the W3C common `pssh` to every init segment (so EME `encrypted` events carry the KID). The MPD's `ContentProtection` descriptors are written by the generator.
+
+## lib/cenc.mjs (Common Encryption)
+
+ISO/IEC 23001-7 encryption of clear fragmented MP4 (CMAF) for H.264 (`avc1`, `avc3`) and AAC (`mp4a`), with `node:crypto` only. It is written for FFmpeg's DASH/CMAF output (one track per file, `styp`, `sidx`, `moof` with `default-base-is-moof`, `mdat`) but also handles several fragments per segment and several track fragments per fragment.
+
+```js
+import { encryptInit, encryptSegment } from "./lib/cenc.mjs";
+const { data: init, tracks } = encryptInit(clearInit, { scheme: "cenc", kid, pssh: [buildPssh([kid])] }); // scheme "cbcs"; constantIv optional
+const { data: segment, samples } = encryptSegment(clearSegment, { tracks, key, ivSeed: "dash-clearkey-cenc/0" });
+```
+
+| Scheme | Cipher and IVs | Video (H.264) | Audio (AAC) | `tenc` |
+|---|---|---|---|---|
+| `cenc` | AES-128-CTR; 8-byte per-sample IV, counter block = IV ‖ 64-bit block counter from 0; the protected ranges of a sample form one key stream | subsample encryption | whole sample | version 0, `Per_Sample_IV_Size` 8 |
+| `cbcs` | AES-128-CBC; 16-byte constant IV (default derived from the KID), the CBC chain restarting with it at every subsample or sample; a trailing partial block stays clear | the same subsamples, pattern 1:9 (in each protected range the first of every ten blocks is encrypted, the chain running across the encrypted blocks) | pattern 0:0: every complete block from the first byte (whole-block full-sample encryption); no sample auxiliary information, as Shaka Packager writes it | version 1, pattern, `Per_Sample_IV_Size` 0, constant IV |
+
+**Subsamples** (video, both schemes), computed per NAL unit with the length size of `avcC` (`lengthSizeMinusOne` + 1 bytes):
+- In a VCL NAL unit (`nal_unit_type` 1–5) the length prefix, the NAL header byte and the first (payload length mod 16) payload bytes are clear and the rest is protected, so every protected range is a whole number of 16-byte blocks. A slice shorter than one block after its header stays clear.
+- Every other NAL unit (SEI, SPS, PPS, AUD, filler data …) is clear and joins the clear part of the next entry.
+- `BytesOfClearData` is 16 bits: a longer clear run is split into `{65535, 0}` entries. The entries of a sample always add up to its size.
+
+**Boxes.**
+- Init segment: each sample entry becomes `encv`/`enca` with a `sinf` appended after its other children: `frma` (the original format), `schm` (`cenc` or `cbcs`, version 0x00010000), `schi`/`tenc` (default KID, IV size, pattern and constant IV for `cbcs`). Every other box is kept byte for byte; the `pssh` boxes given are appended to `moov`. Parent sizes are recomputed.
+- Media segment, per `traf`: sample sizes come from `trun`, else `tfhd`, else the init segment's `trex`; sample positions from the `trun` data offsets (relative to the `moof`). The samples are encrypted in place in the `mdat`. After the original children the encryptor appends `senc` (per sample: the IV for `cenc`, the subsample entries for video; flag 0x2 when subsamples are used), `saiz` (one default size when all are equal, else a table) and `saio` (one offset: the first `senc` entry, relative to the `moof`, the base of `default-base-is-moof`). `cbcs` audio has none of the three.
+- Offsets: every `trun` data offset grows by the growth of its `moof`; every `sidx` reference (and `first_offset`) grows by the growth of the `moof` boxes inside it. Other top-level boxes (`styp`, `emsg`, `prft`, `free` …) are copied.
+- IVs (`cenc`): the first 8 bytes of SHA-256 of (IV seed, track_ID, `tfdt` decode time, sample index), so the output is reproducible and IVs are unique per representation as long as each representation that shares the key has its own seed (the generator uses `<stream>/<representation>`).
+
+**Errors instead of silent output:** an unknown scheme or a KID/key of the wrong length; sample entries other than `avc1`, `avc3`, `mp4a` (including already encrypted `encv`/`enca`), input that already has `senc`/`saiz`/`saio`; `tfhd` `base-data-offset-present`, a second `traf` without `default-base-is-moof`, a `trun` without data offset at the start of a `traf`; `ssix` and `mfra` boxes; a NAL unit that overruns its sample; a sample whose auxiliary information exceeds 255 bytes (`saiz` sizes are 8 bits: 40 subsample entries with `cenc`). Not supported: HEVC and other codecs, `cens`/`cbc1`, key rotation (`sgpd`/`sbgp` `seig`), clear lead, multiple keys per track.
 
 ## server.mjs
 
@@ -230,6 +263,7 @@ A configured licence URL (`Source.drm` or `drm.keySystems.clearkey.licenseUrl`) 
 | Use | KID / name | Key | As text |
 |---|---|---|---|
 | ClearKey (`dash-clearkey-cenc`) | `6f70656e706c617965722d6b69643031` = `6f70656e-706c-6179-6572-2d6b69643031` = `b3BlbnBsYXllci1raWQwMQ` | `6f70656e706c617965722d6b65793031` = `b3BlbnBsYXllci1rZXkwMQ` | `openplayer-kid01` / `openplayer-key01` |
+| ClearKey (`dash-clearkey-cbcs`) | `6f70656e706c617965722d6b69643032` = `6f70656e-706c-6179-6572-2d6b69643032` = `b3BlbnBsYXllci1raWQwMg` | `6f70656e706c617965722d6b65793032` = `b3BlbnBsYXllci1rZXkwMg` | `openplayer-kid02` / `openplayer-key02` |
 | HLS AES-128 (`hls-aes128`) | `hls-aes128` (`/keys/hls-aes128.key`) | `6f70656e706c617965722d6165733031` | `openplayer-aes01` |
 
 Publishing them is safe because:
@@ -257,20 +291,21 @@ Other URLs are returned unchanged. `thumbnails` has no catalogue entry, because 
 
 ## Tests
 
-`node --test "tools/test-streams/test/**/*.test.mjs"` (41 tests, about 20 s once the streams exist):
+`node --test "tools/test-streams/test/**/*.test.mjs"` (57 tests, about a minute once the streams exist). The FFmpeg suites use `conformance/streams/generated`, or the folder named by `OP_TEST_STREAMS_DIR` (for example a scratch folder while the default one is being served to a device: they regenerate every stream that is out of date):
 
 | File | Covers | Needs FFmpeg |
 |---|---|---|
 | `server.test.mjs` | MIME types, CORS, `no-store`, ranges (206, suffix, open, 416, multi), HEAD, traversal and dot-file refusal over raw HTTP, `{{server}}` templating, preflights, every fault key, `times`/`match` counters, the request log and its reset | no |
 | `license.test.mjs` | Key fixture forms; licence happy path; padded KIDs; `persistent-license`; unknown and mixed KIDs; 400/405 cases; `?requireToken=` and `--require-token`; licence faults with `Retry-After`; AES-128 key endpoint; `local:` URL resolution | no |
-| `generate.test.mjs` | Every stream re-probed with `ffprobe` against `manifest.json` (codecs, sizes, bit rates, durations, segment counts). DASH languages, roles and sidecars. CENC `tenc`/`schm`/`pssh` and the MPD descriptors carry the fixture KID. HLS master groups and `BANDWIDTH`. AES-128 segments decrypt to the clear TS byte for byte. Faststart. Thumbnail grid and JSON map (validated against the `thumbnail-map` schema). Idempotency. `streams.json` agrees with `manifest.json` and validates against its schema | yes (skipped without) |
-| `decrypt.test.mjs` | End to end through the server. The MPD's KID and `dashif:Laurl` lead to the licence, and the licence key lets FFmpeg decode exactly the frames of the clear stream (video and audio); a wrong key does not. The playlist's key URI, under a fault prefix, leads to the AES key that decrypts a segment into valid MPEG-TS | yes |
+| `cenc.test.mjs` | `lib/cenc.mjs` on synthetic init and media segments built in the test (both schemes; NAL length sizes 1, 2 and 4; SEI, IDR and P slices, AUD, filler over 64 KiB, slices shorter than a block; two tracks per `moof`, two fragments and a `sidx` per segment; sample sizes from `trun`, `tfhd` and `trex`). For every sample: subsample sizes add up to the sample size, NAL lengths, headers and non-VCL NAL units are clear, protected ranges are whole blocks, `senc` equals the bytes `saiz`/`saio` point at, `trun` offsets point into the `mdat`, and an independent decryptor (`test/_cenc-reader.mjs`, `node:crypto`) gives the clear bytes back; `cbcs` leaves exactly the skip blocks clear; `cenc` IVs are unique; `sidx` sizes, `encv`/`enca`, `sinf`, `tenc`, `pssh` and the untouched boxes; determinism; every documented error | no |
+| `generate.test.mjs` | Every stream re-probed with `ffprobe` against `manifest.json` (codecs, sizes, bit rates, durations, segment counts). DASH languages, roles and sidecars. For `dash-clearkey-cenc` and `dash-clearkey-cbcs`: `tenc`/`schm`/`pssh` and the MPD descriptors carry the stream's KID and scheme; every sample of every segment of every representation has subsamples that add up to its size and keep NAL headers clear, auxiliary information that agrees between `senc` and `saiz`/`saio`, and decrypts to the same sample of `dash-clear-vod`; `cenc` IVs are unique across representations; `sidx` sizes. HLS master groups and `BANDWIDTH`. AES-128 segments decrypt to the clear TS byte for byte. Faststart. Thumbnail grid and JSON map (validated against the `thumbnail-map` schema). Idempotency. `streams.json` agrees with `manifest.json` and validates against its schema | yes (skipped without) |
+| `decrypt.test.mjs` | End to end through the server, for `cenc` and `cbcs`. The MPD's KID and `dashif:Laurl` lead to the licence, and the licence key lets FFmpeg (a decryptor independent of `lib/cenc.mjs`) decode exactly the frames of the clear stream (the three video representations and the audio); a wrong key does not. The playlist's key URI, under a fault prefix, leads to the AES key that decrypts a segment into valid MPEG-TS | yes |
 
 The FFmpeg suites generate missing streams first.
 
 ## Limits (G1) and what BE-7 adds later
 
-- **No `cbcs`.** FFmpeg's MP4 muxer only supports `encryption_scheme=cenc-aes-ctr`. `cbcs` (and multi-key, key rotation, clear lead) needs Shaka Packager or GPAC MP4Box, which are the BE-7 recipe tools; the CENC stream here is the `cenc` variant.
-- One key per stream, no key rotation. No Widevine, PlayReady or FairPlay signalling (those use lab licence services, §S6.12).
+- **Common Encryption is minimal:** `cenc` and `cbcs` for H.264 and AAC, one key per stream. Multi-key, key rotation, clear lead, `cens`/`cbc1` and HEVC need Shaka Packager or GPAC MP4Box, which are the BE-7 recipe tools. No Widevine, PlayReady or FairPlay signalling (those use lab licence services, §S6.12).
+- **`cbcs` vectors are gated:** they require the capability `encryptionScheme:clearkey.cbcs` (§S6.2), which the capability matrices list as optional and no agent reports yet, so they are not-applicable until the web agent measures it (ClearKey on Android decrypts `cenc` only).
 - Synthetic content only; the Blender films of §S19.3 come with the BE-7 recipes. No LL-DASH, LL-HLS, multi-period, SegmentTimeline, I-frame playlists, IMSC, CEA-608, HDR, HEVC or AV1 yet. No B-frames.
 - HTTP/1.1 only. Shaping is limited to `rate=`; trace replay belongs to `op-netem` (§S19.5).

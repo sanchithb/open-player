@@ -1,6 +1,7 @@
 package dev.openplayer.engine.media3
 
 import android.content.Context
+import android.os.Handler
 import android.os.Looper
 import android.view.SurfaceView
 import androidx.annotation.OptIn
@@ -12,6 +13,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
@@ -24,6 +26,9 @@ import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.upstream.BandwidthMeter
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.extractor.metadata.emsg.EventMessage
 import dev.openplayer.core.engine.AbrConstraints
 import dev.openplayer.core.engine.DrmBridge
@@ -47,6 +52,8 @@ import dev.openplayer.core.engine.RequestFilter
 import dev.openplayer.core.engine.TimeRange
 import dev.openplayer.core.state.RecoveryStep
 import dev.openplayer.core.util.Time
+import dev.openplayer.core.util.asBoolean
+import dev.openplayer.core.util.section
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -61,6 +68,10 @@ public class Media3Options(
     public val userAgent: String? = null,
     /** Interval of `timeupdate` (and live `latency`) events while a source is loaded: 4 Hz (§S2.2). */
     public val timeUpdateIntervalMs: Double = 250.0,
+    /** Media3's bandwidth meter behind the engine's [OpBandwidthMeter]; null: the process-wide DefaultBandwidthMeter. */
+    public val bandwidthMeter: BandwidthMeter? = null,
+    /** Diagnostics: attach Media3's EventLogger (logcat tag EventLogger) to every player. */
+    public val eventLogger: Boolean = false,
 )
 
 /**
@@ -78,15 +89,22 @@ public class Media3Options(
  *    window: isLive, durationSec) and `tracks` (the first non-empty Tracks) were emitted, and fails with the mapped
  *    error when ExoPlayer fails first. A negative start position is an offset from the end (VOD, applied when the
  *    timeline is known) or the live edge (MediaItem.LiveConfiguration target offset).
- *  - `waiting` on STATE_BUFFERING; `playing` when isPlaying becomes true; `paused` when playWhenReady becomes false for
- *    any reason but the player's own pause() (audio focus loss, becoming noisy); `seeking {to}` at seek() and `seeked
- *    {position}` at the next STATE_READY (or STATE_ENDED); `timeupdate` every [Media3Options.timeUpdateIntervalMs] while
- *    the position changes, and once more (at the duration) before `ended` on STATE_ENDED; `firstframe` on
- *    onRenderedFirstFrame; `variantchange` on video downstream-format changes (reason startup | abr | manual, or
- *    constraint for the first switch after new caps excluded the playing variant); `ratechange` on playback-parameter
- *    changes; `request` for every completed or failed load (status 200 for completed loads, the HTTP status or 0 for
- *    failures); `bandwidth` from the bandwidth meter; `latency` (live) with the time updates; `cues` for subtitle cues.
+ *  - `waiting` on STATE_BUFFERING, preceded by a `timeupdate` when the position moved since the last one (the §S3
+ *    rule-2 debounce then counts from the last advance, not from the last 4 Hz update); `playing` when isPlaying becomes
+ *    true; `paused` when playWhenReady becomes false for any reason but the player's own pause() (audio focus loss,
+ *    becoming noisy); `seeking {to}` at seek() and `seeked {position}` at the next STATE_READY (or STATE_ENDED);
+ *    `timeupdate` every [Media3Options.timeUpdateIntervalMs] while the position changes, and once more (at the duration)
+ *    before `ended` on STATE_ENDED; `firstframe` once per load, when a frame has been rendered and the player is
+ *    playing, whichever comes second ([FirstFrameGate]; after `playing` when both happen together); `variantchange` on
+ *    video downstream-format changes (reason startup | abr | manual, or constraint for the first switch after new caps
+ *    excluded the playing variant); `ratechange` on playback-parameter changes; `request` for every completed or failed
+ *    load (status 200 for completed loads, the HTTP status or 0 for failures); `bandwidth` from the bandwidth meter;
+ *    `latency` (live) with the time updates; `cues` for subtitle cues.
  *  - volume and mute are applied, not echoed (the player emits its own `volumechange`).
+ *  - ABR (§S5.1): the caps of the request and setAbrConstraints() through TrackSelectionParameters ([TrackMapper]);
+ *    streaming.abr.startBitrateKbps as the start estimate of [OpBandwidthMeter]; streaming.abr.capToViewport as the
+ *    viewport (view size × device pixel ratio), applied at load(), at setAbrConstraints() (hot configuration changes of
+ *    streaming.abr) and when the view is resized.
  */
 @OptIn(UnstableApi::class)
 public class Media3Engine(private val context: Context, private val options: Media3Options = Media3Options()) :
@@ -105,6 +123,8 @@ public class Media3Engine(private val context: Context, private val options: Med
     private var load: LoadState? = null
     private val window = Timeline.Window()
     private val client: OkHttpClient by lazy { options.okHttpClient ?: OkHttpClient() }
+    private val meter = OpBandwidthMeter(options.bandwidthMeter ?: DefaultBandwidthMeter.getSingletonInstance(context))
+    private var unsubscribeView: (() -> Unit)? = null
 
     /** Per-load state. */
     private class LoadState(val generation: Int, val url: String, val format: String) {
@@ -116,6 +136,7 @@ public class Media3Engine(private val context: Context, private val options: Med
         var lastTracks: EngineTrackLists? = null
         var lastVariant: EngineVideoTrack? = null
         var constraintPending = false
+        val firstFrame = FirstFrameGate()
         var awaitingSeeked = false
         var lastPosition = Double.NaN
         var lastLatency = Double.NaN
@@ -147,11 +168,15 @@ public class Media3Engine(private val context: Context, private val options: Med
         val exo = ExoPlayer.Builder(context)
             .setLooper(looper)
             .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+            .setBandwidthMeter(meter)
             .build()
+        meter.attach(Handler(looper))
         exo.addListener(listener)
         exo.addAnalyticsListener(analytics)
+        if (options.eventLogger) exo.addAnalyticsListener(EventLogger())
         (view as? SurfaceView)?.let { exo.setVideoSurfaceView(it) }
         player = exo
+        unsubscribeView = services.platform.display?.onViewResize { applyViewport() }
     }
 
     override suspend fun load(req: EngineLoadRequest): EngineLoadResult {
@@ -168,7 +193,8 @@ public class Media3Engine(private val context: Context, private val options: Med
             if (start != null && start < 0) setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs((-start * 1000).toLong()).build())
         }.build()
         val source = DefaultMediaSourceFactory(context).setDataSourceFactory(dsf).setLoadErrorHandlingPolicy(OpLoadErrorPolicy(req.retry)).createMediaSource(item)
-        exo.trackSelectionParameters = TrackMapper.withCaps(preferences(req.preferences), req.abr)
+        meter.beginLoad(req.startBitrateKbps)
+        exo.trackSelectionParameters = viewport(TrackMapper.withCaps(preferences(req.preferences), req.abr))
         caps = req.abr
         volume = req.volume
         muted = req.muted
@@ -190,13 +216,29 @@ public class Media3Engine(private val context: Context, private val options: Med
         else -> null
     }
 
-    private fun preferences(prefs: EnginePreferences): androidx.media3.common.TrackSelectionParameters {
+    private fun preferences(prefs: EnginePreferences): TrackSelectionParameters {
         val b = p.trackSelectionParameters.buildUpon()
             .clearOverrides()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, prefs.textTrackDefault == "off")
             .setPreferredAudioLanguages(*prefs.audioLanguages.toTypedArray())
             .setPreferredTextLanguages(*(if (prefs.textTrackDefault == "on") prefs.textLanguages else emptyList()).toTypedArray())
         return b.build()
+    }
+
+    /** streaming.abr.capToViewport on the parameters (see [TrackMapper.withViewport]). */
+    private fun viewport(p: TrackSelectionParameters): TrackSelectionParameters {
+        val svc = services ?: return p
+        val cap = svc.config().section("streaming").section("abr")["capToViewport"].asBoolean() != false
+        val display = svc.platform.display
+        val size = display?.viewSize()
+        val dpr = svc.platform.device.info().devicePixelRatio.takeIf { it.isFinite() && it > 0 } ?: 1.0
+        fun px(v: Double?): Int? = v?.takeIf { it.isFinite() && it > 0 }?.let { Math.round(it * dpr).toInt() }
+        return TrackMapper.withViewport(p, cap, px(size?.width), px(size?.height))
+    }
+
+    private fun applyViewport() {
+        val exo = player ?: return
+        exo.trackSelectionParameters = viewport(exo.trackSelectionParameters)
     }
 
     private fun maybeLoaded(st: LoadState) {
@@ -244,7 +286,7 @@ public class Media3Engine(private val context: Context, private val options: Med
     private fun onTracks(tracks: Tracks) {
         val st = load ?: return
         if (tracks.groups.isEmpty()) return
-        val lists = TrackMapper.lists(tracks)
+        val lists = TrackMapper.lists(tracks, st.lastVariant?.id)
         if (lists == st.lastTracks) return
         st.lastTracks = lists
         emit(EngineEvent.tracks(lists.video, lists.audio, lists.text))
@@ -258,7 +300,18 @@ public class Media3Engine(private val context: Context, private val options: Med
         val st = load ?: return
         val exo = player ?: return
         when (state) {
-            Player.STATE_BUFFERING -> emit(EngineEvent.waiting())
+            Player.STATE_BUFFERING -> {
+                // The position reached when waiting begins, so the §S3 rule-2 debounce (200 ms without an advance)
+                // counts from the last advance and not from the last 4 Hz timeupdate.
+                if (st.manifestEmitted && !st.awaitingSeeked) {
+                    val pos = exo.currentPosition / 1000.0
+                    if (pos != st.lastPosition) {
+                        st.lastPosition = pos
+                        emit(EngineEvent.timeUpdate(pos))
+                    }
+                }
+                emit(EngineEvent.waiting())
+            }
             Player.STATE_READY -> {
                 if (st.awaitingSeeked) {
                     st.awaitingSeeked = false
@@ -355,12 +408,16 @@ public class Media3Engine(private val context: Context, private val options: Med
         override fun onTracksChanged(tracks: Tracks) = onTracks(tracks)
         override fun onPlaybackStateChanged(playbackState: Int) = onPlaybackState(playbackState)
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) emit(EngineEvent.playing())
+            if (!isPlaying) return
+            emit(EngineEvent.playing())
+            if (load?.firstFrame?.onPlaying() == true) emit(EngineEvent.firstFrame(now()))
         }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) emit(EngineEvent.paused())
         }
-        override fun onRenderedFirstFrame() = emit(EngineEvent.firstFrame(now()))
+        override fun onRenderedFirstFrame() {
+            if (load?.firstFrame?.onRendered(player?.isPlaying == true) == true) emit(EngineEvent.firstFrame(now()))
+        }
         override fun onPlayerError(error: PlaybackException) = onError(error)
         override fun onMetadata(metadata: Metadata) = this@Media3Engine.onMetadata(metadata)
         override fun onCues(cueGroup: CueGroup) = this@Media3Engine.onCues(cueGroup)
@@ -542,7 +599,7 @@ public class Media3Engine(private val context: Context, private val options: Med
         caps = c
         val exo = player ?: return
         load?.let { st -> st.lastVariant?.let { if (TrackMapper.violates(it, c)) st.constraintPending = true } }
-        exo.trackSelectionParameters = TrackMapper.withCaps(exo.trackSelectionParameters, c)
+        exo.trackSelectionParameters = viewport(TrackMapper.withCaps(exo.trackSelectionParameters, c))
     }
 
     override fun setDrmBridge(b: DrmBridge) {
@@ -608,6 +665,9 @@ public class Media3Engine(private val context: Context, private val options: Med
 
     override suspend fun destroy() {
         unload()
+        unsubscribeView?.invoke()
+        unsubscribeView = null
+        meter.detach()
         player?.release()
         player = null
         emitter.clear()

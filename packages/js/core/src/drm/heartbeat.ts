@@ -8,7 +8,7 @@
  * Request: POST JSON `{session_id, device_id, user_id, content_id, state, position_s, ts}` (+ `device_mac` only
  * under in-trai-sch10, which browsers cannot read), `Authorization: Bearer <token>` from the `drm` token provider
  * when the host registered one (purpose `heartbeat`). user_id follows identity.hash: client → sha256 hex of
- * `salt:id` (or of the id without a salt), server → the raw id, none → null.
+ * `salt:id` (or of the id without a salt), server and none → the raw id (config.schema.json identity.hash).
  *
  * Answers: `allow: true` schedules the next heartbeat; a non-null fingerprintToken replaces ${wm.token};
  * `allow: false` applies onDenied — stop-with-message: fatal 4020; pause: the player pauses and 4020 is raised

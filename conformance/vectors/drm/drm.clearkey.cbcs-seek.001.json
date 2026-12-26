@@ -1,0 +1,179 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "drm.clearkey.cbcs-seek.001",
+  "title": "ClearKey DASH cbcs: after a seek to 20 s, segments 11 and 12 decrypt and play",
+  "spec": [
+    "S6.2",
+    "S6.4",
+    "S3",
+    "S19.3"
+  ],
+  "specVersion": "1.0",
+  "tiers": [
+    1,
+    2
+  ],
+  "platforms": "all",
+  "requires": [
+    "realMedia",
+    "format:dash",
+    "keySystem:clearkey",
+    "encryptionScheme:clearkey.cbcs",
+    "stateCapture"
+  ],
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": {
+      "muted": true,
+      "autoRetry": {
+        "maxAttempts": 0
+      }
+    },
+    "drm": {
+      "preferred": {
+        "default": [
+          "clearkey"
+        ]
+      },
+      "keySystems": {
+        "clearkey": {}
+      }
+    }
+  },
+  "source": {
+    "url": "local:/streams/dash-clearkey-cbcs/manifest.mpd",
+    "type": "dash",
+    "contentId": "dash-clearkey-cbcs"
+  },
+  "steps": [
+    {
+      "call": "load",
+      "saveAs": "load1",
+      "timeoutMs": 20000
+    },
+    {
+      "call": "play",
+      "saveAs": "play1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "firstframe"
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 1
+          }
+        }
+      },
+      "timeoutMs": 15000
+    },
+    {
+      "call": "seek",
+      "args": [
+        20
+      ],
+      "saveAs": "seek1",
+      "timeoutMs": 20000
+    },
+    {
+      "waitFor": {
+        "event": "timeupdate",
+        "match": {
+          "position": {
+            "$gte": 21.5
+          }
+        }
+      },
+      "timeoutMs": 15000
+    }
+  ],
+  "expect": {
+    "events": [
+      {
+        "mode": "subsequence",
+        "items": [
+          {
+            "type": "drm:licenseresponse",
+            "match": {
+              "keySystem": "clearkey",
+              "status": 200
+            }
+          },
+          "firstframe",
+          {
+            "type": "seeking",
+            "match": {
+              "to": 20,
+              "method": "api"
+            }
+          },
+          {
+            "type": "seeked",
+            "match": {
+              "position": {
+                "approx": 20,
+                "tol": 0.5
+              }
+            }
+          },
+          {
+            "type": "statechange",
+            "match": {
+              "from": "seeking",
+              "to": "playing"
+            }
+          }
+        ]
+      },
+      {
+        "mode": "subsequence",
+        "items": [],
+        "absent": [
+          {
+            "type": "statechange",
+            "match": {
+              "to": "error"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "pointer": "/seek1/status",
+        "match": "fulfilled"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "urlPattern": "/fault/[^/]+/license/clearkey$",
+        "body": {
+          "kids": [
+            "b3BlbnBsYXllci1raWQwMg"
+          ]
+        }
+      }
+    ],
+    "state": {
+      "state": "playing",
+      "position": {
+        "$gte": 21.5,
+        "$lt": 30
+      }
+    },
+    "errors": []
+  },
+  "notes": [
+    "Stream dash-clearkey-cbcs (tools/test-streams): the dash-clearkey-cenc media encrypted with the cbcs scheme by tools/test-streams/lib/cenc.mjs — AES-128-CBC, tenc version 1 with a 16-byte constant IV; video: subsample encryption with pattern 1:9 (in each protected range of a slice NAL unit the first of every ten 16-byte blocks is encrypted); audio: pattern 0:0 (every complete block of a sample). One key for audio and video, KID 6f70656e-706c-6179-6572-2d6b69643032 (b3BlbnBsYXllci1raWQwMg); the MPD's mp4protection descriptor has value cbcs, with DASH-IF ClearKey (dashif:Laurl {{server}}/license/clearkey) and the W3C common PSSH; the media server's licence fixture holds the key (§S6.12).",
+    "The vector requires encryptionScheme:clearkey.cbcs (§S6.2: vectors that need cbcs declare it, so platforms without it — ClearKey on Android supports cenc only — report not-applicable); keySystem:clearkey alone means ClearKey with cenc.",
+    "20 s is the start of segment 11 (2 s segments, $Number$ from 1). Playing to 21.5 s needs segment 11 and the start of segment 12 of video and audio to decrypt after the seek; the licence obtained before the seek still holds the only key.",
+    "§S3: seeking.to is the requested 20 s, method api; seeked lands within 0.5 s of it (a segment boundary); seeking → playing because the play intent holds. seek() resolves at seeked."
+  ]
+}

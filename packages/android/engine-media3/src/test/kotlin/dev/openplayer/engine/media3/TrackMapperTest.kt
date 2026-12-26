@@ -75,6 +75,31 @@ class TrackMapperTest {
     }
 
     @Test
+    fun `the active video track is the variant being played, not every track of an adaptive selection`() {
+        val ladder = arrayOf(video("0", 1280, 720, 2_512_589, "avc1.64001f"), video("1", 854, 480, 1_204_919, "avc1.4d401f"), video("2", 640, 360, 601_213, "avc1.42c01e"))
+        val adaptive = Tracks(ImmutableList.of(Tracks.Group(TrackGroup("0", *ladder), true, IntArray(3) { C.FORMAT_HANDLED }, BooleanArray(3) { true })))
+        // Before the first downstream format nothing is known to play.
+        assertEquals(listOf(false, false, false), TrackMapper.lists(adaptive).video!!.map { it.active })
+        assertEquals(listOf(false, true, false), TrackMapper.lists(adaptive, "1").video!!.map { it.active })
+        // A fixed selection (one selected track) names the variant.
+        assertEquals(listOf(false, false, true), TrackMapper.lists(tracks).video!!.map { it.active })
+    }
+
+    @Test
+    fun `capToViewport sets or clears the viewport`() {
+        val base = TrackSelectionParameters.DEFAULT
+        val capped = TrackMapper.withViewport(base, true, 1680, 945)
+        assertEquals(1680, capped.viewportWidth)
+        assertEquals(945, capped.viewportHeight)
+        assertFalse(capped.viewportOrientationMayChange)
+        val off = TrackMapper.withViewport(capped, false, 1680, 945)
+        assertEquals(Int.MAX_VALUE, off.viewportWidth)
+        assertEquals(Int.MAX_VALUE, off.viewportHeight)
+        // Unknown view size: the parameters stay as they are (Media3's default is the physical display).
+        assertEquals(capped, TrackMapper.withViewport(capped, true, null, null))
+    }
+
+    @Test
     fun `selection overrides and finds tracks by ID`() {
         val base = TrackSelectionParameters.DEFAULT
         val (g, i) = TrackMapper.findVideo(tracks, "1")!!

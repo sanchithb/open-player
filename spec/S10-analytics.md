@@ -117,7 +117,7 @@ Every `heartbeatIntervalSec` (VOD 30, live 10) while a session is active, with *
 ## S10.6 Sessions, identity and groups
 
 - `session_id` (UUIDv7) per `load()`; zapping starts a new session and records `previous_session_id`; live sessions rotate every `analytics.session.maxHours` (default 12, reason `rotation`).
-- Device ID per [§S16.4](S16-security.md#s164-device-identity). User/subscriber/household IDs come from the host. `identity.hash`: `client` (lower-case hex `sha256(identity.salt + ":" + id)`, or `sha256(id)` when no salt is set; `identity.salt` must come from a signed layer), `server` (raw IDs over TLS to a first-party collector that hashes before storage — recommended when joining with the SMS), or `none`.
+- Device ID per [§S16.4](S16-security.md#s164-device-identity). User/subscriber/household IDs come from the host. `identity.hash`: `client` (lower-case hex `sha256(identity.salt + ":" + id)`, or `sha256(id)` when no salt is set; `identity.salt` must come from a signed layer), `server` (raw IDs over TLS to a first-party collector that hashes before storage — recommended when joining with the SMS), or `none` (raw IDs to first-party sinks only, under a documented legal basis; nothing is hashed).
 - **Per-individual analytics** = filter by `user.id`, `device.id`, `subscriber_id` or `household_id`. **Group analytics** = aggregate by `user.groups` (static config + host groups) and by server-side enrichment (authoritative join of user → plan, region, LCO/MSO, cohort in the collector) — see BE-5.
 
 ## S10.7 Transport (normative)

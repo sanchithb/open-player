@@ -79,12 +79,35 @@
       "timeoutMs": 5000
     },
     {
+      "waitFor": {
+        "event": "tracks",
+        "match": {
+          "text": {
+            "$contains": {
+              "language": "hi",
+              "forced": true,
+              "active": true
+            }
+          }
+        }
+      },
+      "timeoutMs": 5000,
+      "comment": "Selection events fire when the player makes the selection; the engine applies it later (Media3 on its playback thread). Wait for the engine's tracks update before checking its requests (§S19.1)."
+    },
+    {
       "call": "getAudioTracks",
       "saveAs": "at2"
     },
     {
       "call": "getTextTracks",
       "saveAs": "tt2"
+    },
+    {
+      "waitFor": {
+        "state": "playing"
+      },
+      "timeoutMs": 10000,
+      "comment": "Switching audio can rebuffer briefly (MSE flushes the old audio); playback must resume."
     }
   ],
   "expect": {

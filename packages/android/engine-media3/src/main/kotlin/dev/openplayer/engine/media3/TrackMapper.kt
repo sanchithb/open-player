@@ -20,6 +20,9 @@ import dev.openplayer.core.engine.EngineVideoTrack
  *  - Video tracks are the video formats (variants) of every video group; an ID names the video stream: the format's
  *    `id` (DASH Representation@id, HLS variant) when it is unique, else "<group id>/<track index>". IDs are stable for a
  *    loaded source (Media3 keeps the period's groups for the life of the source).
+ *  - The active video track is the variant being played: the one of the last downstream video format ([lists]
+ *    `playingVideoId`); before the first one, the selected track when the group's selection holds exactly one (a fixed
+ *    selection). Media3 reports every track of an adaptive selection as selected, so none of them is active then.
  *  - Audio and text tracks are groups (adaptation sets / renditions): ID = TrackGroup.id; one entry per group whatever its
  *    bitrate ladder; language, label, codecs and channels of its first format; kind from the role flags (main, description,
  *    commentary, alternate, dub; text: captions for CAPTION/DESCRIBES_MUSIC_AND_SOUND, else subtitles); forced from
@@ -28,6 +31,9 @@ import dev.openplayer.core.engine.EngineVideoTrack
  *    clears the video override, a video ID overrides its group with that one format (audio selection is kept).
  *  - ABR caps: maxBitrateKbps/minBitrateKbps → max/minVideoBitrate (bps), maxWidth/maxHeight → maxVideoSize, minHeight →
  *    minVideoSize(0, h), maxFrameRate → maxVideoFrameRate. Absent caps clear the limit.
+ *  - streaming.abr.capToViewport (§S5.1 rule 4): true → the viewport is the view size × device pixel ratio in physical
+ *    pixels (Media3 keeps every rung up to the smallest one that fills it: the next rung up is allowed); false → no
+ *    viewport constraint. With an unknown view size, Media3's default (the physical display size) stays.
  */
 @OptIn(UnstableApi::class)
 public object TrackMapper {
@@ -120,8 +126,8 @@ public object TrackMapper {
         )
     }
 
-    /** The engine lists of the player's current tracks. */
-    public fun lists(tracks: Tracks): EngineTrackLists {
+    /** The engine lists of the player's current tracks; [playingVideoId] names the variant being played (see the object rules). */
+    public fun lists(tracks: Tracks, playingVideoId: String? = null): EngineTrackLists {
         val video = mutableListOf<EngineVideoTrack>()
         val audio = mutableListOf<EngineAudioTrack>()
         val text = mutableListOf<EngineTextTrack>()
@@ -131,10 +137,14 @@ public object TrackMapper {
         tracks.groups.forEachIndexed { index, g ->
             val gid = groupId(g, index)
             when (g.type) {
-                C.TRACK_TYPE_VIDEO -> for (i in 0 until g.length) {
-                    val f = g.getTrackFormat(i)
-                    if (f.roleFlags and C.ROLE_FLAG_TRICK_PLAY != 0) continue
-                    video.add(videoTrack(f, videoTrackId(f, gid, i, unique), g.isTrackSelected(i)))
+                C.TRACK_TYPE_VIDEO -> {
+                    val fixed = (0 until g.length).count { g.isTrackSelected(it) } == 1
+                    for (i in 0 until g.length) {
+                        val f = g.getTrackFormat(i)
+                        if (f.roleFlags and C.ROLE_FLAG_TRICK_PLAY != 0) continue
+                        val id = videoTrackId(f, gid, i, unique)
+                        video.add(videoTrack(f, id, if (playingVideoId != null) id == playingVideoId else fixed && g.isTrackSelected(i)))
+                    }
                 }
                 C.TRACK_TYPE_AUDIO -> if (g.length > 0) audio.add(audioTrack(gid, g.getTrackFormat(0), g.isSelected))
                 C.TRACK_TYPE_TEXT -> if (g.length > 0) text.add(textTrack(gid, g.getTrackFormat(0), g.isSelected))
@@ -194,6 +204,13 @@ public object TrackMapper {
             .setMinVideoSize(0, i(c.minHeight) ?: 0)
             .setMaxVideoFrameRate(i(c.maxFrameRate) ?: Int.MAX_VALUE)
             .build()
+    }
+
+    /** capToViewport (see the object rules): [widthPx] × [heightPx] physical pixels, or null when the view size is unknown. */
+    public fun withViewport(p: TrackSelectionParameters, capToViewport: Boolean, widthPx: Int?, heightPx: Int?): TrackSelectionParameters = when {
+        !capToViewport -> p.buildUpon().clearViewportSizeConstraints().build()
+        widthPx != null && heightPx != null && widthPx > 0 && heightPx > 0 -> p.buildUpon().setViewportSize(widthPx, heightPx, false).build()
+        else -> p
     }
 
     /** True when a video format is outside the caps (the next switch is reported with reason `constraint`, C28). */

@@ -5,9 +5,10 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { before, describe, test } from "node:test";
 import { CONTENT, LADDER, STREAM_IDS, THUMBNAILS, generate, mpdRepresentations } from "../generate.mjs";
-import { describeTracks, readPssh, topLevelTypes } from "../lib/mp4.mjs";
-import { loadKeys } from "../lib/keys.mjs";
-import { REPO_ROOT, ffprobe, listFiles } from "../lib/util.mjs";
+import { describeTracks, parseBoxes, readPssh, topLevelTypes } from "../lib/mp4.mjs";
+import { keyForStream, loadKeys } from "../lib/keys.mjs";
+import { DEFAULT_STREAMS_DIR, REPO_ROOT, ffprobe, listFiles } from "../lib/util.mjs";
+import { decryptSample, nalHeadersClear, readProtectedInit, readSamples } from "./_cenc-reader.mjs";
 import { GENERATE_TIMEOUT, SKIP_WITHOUT_FFMPEG, STREAMS_DIR, ensureGenerated, loadValidator, streamDir } from "./_helpers.mjs";
 
 const KEYS = loadKeys();
@@ -16,6 +17,12 @@ const near = (actual, expected, tol, what) => assert.ok(Math.abs(actual - expect
 const read = (id, rel) => readFile(path.join(streamDir(id), rel), "utf8");
 let manifest;
 const facts = (id) => manifest.streams.find((s) => s.id === id);
+/** The ClearKey streams: the same media as dash-clear-vod (representations 0–3), encrypted by lib/cenc.mjs. */
+const PROTECTED = [
+  ["dash-clearkey-cenc", "cenc"],
+  ["dash-clearkey-cbcs", "cbcs"],
+];
+const segName = (rep, n) => `seg-${rep}-${String(n).padStart(5, "0")}.m4s`;
 
 describe("generated streams", { skip: SKIP_WITHOUT_FFMPEG }, () => {
   before(async () => {
@@ -34,7 +41,7 @@ describe("generated streams", { skip: SKIP_WITHOUT_FFMPEG }, () => {
     assert.equal(manifest.content.durationSec, 30);
   });
 
-  for (const id of ["dash-clear-vod", "dash-clearkey-cenc"]) {
+  for (const id of ["dash-clear-vod", ...PROTECTED.map(([p]) => p)]) {
     test(`${id}: every representation matches manifest.json (ffprobe, init segment, segment count)`, async () => {
       const f = facts(id);
       const mpd = await read(id, "manifest.mpd");
@@ -85,33 +92,99 @@ describe("generated streams", { skip: SKIP_WITHOUT_FFMPEG }, () => {
     }
   });
 
-  test("dash-clearkey-cenc: cenc boxes, pssh and ContentProtection carry the fixture KID", async () => {
-    const f = facts("dash-clearkey-cenc");
-    const kid = KEYS.clearkey[0];
-    assert.deepEqual(f.protection.kids, [kid.kid]);
-    const mpd = await read("dash-clearkey-cenc", "manifest.mpd");
-    const sets = [...mpd.matchAll(/<AdaptationSet\b[\s\S]*?<\/AdaptationSet>/g)].map((m) => m[0]);
-    assert.equal(sets.length, 2);
-    for (const set of sets) {
-      assert.ok(set.includes(`<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="cenc" cenc:default_KID="${kid.kidUuid}"/>`));
-      assert.match(set, /schemeIdUri="urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e" value="ClearKey1.0">\s*<dashif:Laurl Lic_type="EME-1.0">\{\{server\}\}\/license\/clearkey<\/dashif:Laurl>/);
-      const pssh = /schemeIdUri="urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b">\s*<cenc:pssh>([^<]+)<\/cenc:pssh>/.exec(set)?.[1];
-      assert.ok(pssh, "W3C common PSSH");
-      assert.deepEqual(readPssh(Buffer.from(pssh, "base64")), [{ systemId: "1077efecc0b24d02ace33c1e52e2fb4b", version: 1, kids: [kid.kid], dataSize: 0 }]);
-    }
-    assert.match(mpd, /xmlns:cenc="urn:mpeg:cenc:2013"/);
-    assert.match(mpd, /xmlns:dashif="https:\/\/dashif.org\/CPS"/);
-    for (const fact of [...f.video, ...f.audio]) {
-      const init = await readFile(path.join(streamDir("dash-clearkey-cenc"), fact.init));
-      const [track] = describeTracks(init);
-      assert.equal(track.scheme, "cenc");
-      assert.ok(["encv", "enca"].includes(track.sampleEntry));
-      assert.equal(track.tenc.kid, kid.kid);
-      assert.equal(track.tenc.isProtected, 1);
-      assert.deepEqual(readPssh(init).map((p) => p.kids), [[kid.kid]]);
-      assert.equal(fact.encryption.kid, kid.kid);
-    }
-  });
+  for (const [id, scheme] of PROTECTED) {
+    test(`${id}: ${scheme} boxes, pssh and ContentProtection carry the fixture KID`, async () => {
+      const f = facts(id);
+      const kid = keyForStream(KEYS, id);
+      assert.equal(kid?.kind, "clearkey");
+      assert.equal(f.protection.scheme, scheme);
+      assert.deepEqual(f.protection.kids, [kid.kid]);
+      const mpd = await read(id, "manifest.mpd");
+      const sets = [...mpd.matchAll(/<AdaptationSet\b[\s\S]*?<\/AdaptationSet>/g)].map((m) => m[0]);
+      assert.equal(sets.length, 2);
+      for (const set of sets) {
+        assert.ok(set.includes(`<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="${scheme}" cenc:default_KID="${kid.kidUuid}"/>`));
+        assert.match(set, /schemeIdUri="urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e" value="ClearKey1.0">\s*<dashif:Laurl Lic_type="EME-1.0">\{\{server\}\}\/license\/clearkey<\/dashif:Laurl>/);
+        const pssh = /schemeIdUri="urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b">\s*<cenc:pssh>([^<]+)<\/cenc:pssh>/.exec(set)?.[1];
+        assert.ok(pssh, "W3C common PSSH");
+        assert.deepEqual(readPssh(Buffer.from(pssh, "base64")), [{ systemId: "1077efecc0b24d02ace33c1e52e2fb4b", version: 1, kids: [kid.kid], dataSize: 0 }]);
+      }
+      assert.match(mpd, /xmlns:cenc="urn:mpeg:cenc:2013"/);
+      assert.match(mpd, /xmlns:dashif="https:\/\/dashif.org\/CPS"/);
+      for (const fact of [...f.video, ...f.audio]) {
+        const init = await readFile(path.join(streamDir(id), fact.init));
+        const [track] = describeTracks(init);
+        assert.equal(track.scheme, scheme);
+        assert.equal(track.sampleEntry, track.handler === "vide" ? "encv" : "enca");
+        assert.equal(track.originalFormat, track.handler === "vide" ? "avc1" : "mp4a");
+        assert.equal(track.tenc.kid, kid.kid);
+        assert.equal(track.tenc.isProtected, 1);
+        if (scheme === "cenc") {
+          assert.deepEqual([track.tenc.perSampleIvSize, track.tenc.cryptByteBlock, track.tenc.constantIv], [8, undefined, undefined]);
+        } else {
+          assert.equal(track.tenc.perSampleIvSize, 0);
+          assert.match(track.tenc.constantIv, /^[0-9a-f]{32}$/);
+          assert.deepEqual([track.tenc.cryptByteBlock, track.tenc.skipByteBlock], track.handler === "vide" ? [1, 9] : [0, 0]);
+        }
+        assert.deepEqual(readPssh(init).map((p) => p.kids), [[kid.kid]]);
+        assert.equal(fact.encryption.kid, kid.kid);
+        assert.equal(fact.encryption.scheme, scheme);
+      }
+    });
+
+    test(`${id}: every sample of every segment has consistent auxiliary information and decrypts to the sample of dash-clear-vod`, async () => {
+      const f = facts(id);
+      const key = Buffer.from(keyForStream(KEYS, id).key, "hex");
+      const ivs = new Set();
+      let total = 0;
+      for (const fact of [...f.video, ...f.audio]) {
+        const rep = fact.representationId;
+        const init = await readFile(path.join(streamDir(id), fact.init));
+        const clearInit = await readFile(path.join(streamDir("dash-clear-vod"), fact.init));
+        const tracks = readProtectedInit(init);
+        const [p] = Object.values(tracks);
+        const video = p.format === "avc1";
+        // The init segment is the clear one with encv/enca + sinf and a pssh: same top-level boxes, larger moov.
+        assert.deepEqual(parseBoxes(init).map((b) => b.type), parseBoxes(clearInit).map((b) => b.type));
+        for (let n = 1; n <= SEGMENTS; n++) {
+          const name = segName(rep, n);
+          const enc = await readFile(path.join(streamDir(id), name));
+          const clear = await readFile(path.join(streamDir("dash-clear-vod"), name));
+          const encBoxes = parseBoxes(enc);
+          assert.deepEqual(encBoxes.map((b) => b.type), parseBoxes(clear).map((b) => b.type), `${name}: same top-level boxes`);
+          const sidx = encBoxes.find((b) => b.type === "sidx");
+          if (sidx) {
+            // One reference covering moof + mdat of the encrypted segment.
+            const first = encBoxes.find((b) => b.type === "moof");
+            const ref = enc.readUInt32BE(sidx.end - 12) & 0x7fffffff;
+            assert.equal(ref, enc.length - first.start, `${name}: sidx referenced_size`);
+          }
+          const es = readSamples(enc, tracks);
+          const cs = readSamples(clear, null);
+          assert.equal(es.length, cs.length, `${name}: sample count`);
+          es.forEach((s, i) => {
+            const plain = clear.subarray(cs[i].pos, cs[i].pos + cs[i].size);
+            assert.equal(s.size, plain.length, `${name} sample ${i}: size`);
+            const mdat = encBoxes.find((b) => b.type === "mdat" && s.pos >= b.start + b.header && s.pos + s.size <= b.end);
+            assert.ok(mdat, `${name} sample ${i}: trun points into the mdat`);
+            const data = enc.subarray(s.pos, s.pos + s.size);
+            if (video) {
+              assert.equal(s.subsamples.reduce((a, [c, pr]) => a + c + pr, 0), s.size, `${name} sample ${i}: subsample sizes add up to the sample size`);
+              assert.ok(s.subsamples.every(([, pr]) => pr % 16 === 0), `${name} sample ${i}: protected ranges are whole blocks`);
+              assert.ok(nalHeadersClear(plain, s, p.lengthSize), `${name} sample ${i}: NAL lengths and headers are clear`);
+            } else {
+              assert.equal(s.subsamples, null, `${name} sample ${i}: audio is encrypted whole`);
+            }
+            if (scheme === "cenc") ivs.add(s.iv.toString("hex"));
+            assert.ok(decryptSample(p, s, data, key).equals(plain), `${name} sample ${i}: decrypts to the clear sample`);
+          });
+          total += es.length;
+        }
+      }
+      assert.ok(total > 3000, `${total} samples`);
+      if (scheme === "cenc") assert.equal(ivs.size, total, "every IV is unique across representations (one key for all)");
+    });
+  }
 
   test("hls-clear-vod: master with audio and subtitle groups; every media playlist matches manifest.json", async () => {
     const f = facts("hls-clear-vod");
@@ -216,7 +289,7 @@ describe("generated streams", { skip: SKIP_WITHOUT_FFMPEG }, () => {
   test("a second run skips everything (idempotent) and leaves the files untouched", async () => {
     const before = (await stat(path.join(streamDir("dash-clear-vod"), "manifest.mpd"))).mtimeMs;
     const lines = [];
-    await generate({ log: (l) => lines.push(l) });
+    await generate({ outDir: STREAMS_DIR, log: (l) => lines.push(l) });
     assert.deepEqual(lines, STREAM_IDS.map((id) => `${id}: up to date`));
     assert.equal((await stat(path.join(streamDir("dash-clear-vod"), "manifest.mpd"))).mtimeMs, before);
   });
@@ -241,8 +314,8 @@ describe("generated streams", { skip: SKIP_WITHOUT_FFMPEG }, () => {
       assert.deepEqual(e.codecs.video, [...new Set(video)], `${f.id} video codecs`);
       assert.deepEqual(e.codecs.audio, [...new Set(audio)], `${f.id} audio codecs`);
       assert.deepEqual(e.codecs.text, f.text?.length ? ["wvtt"] : [], `${f.id} text`);
-      if (f.protection?.system === "clearkey") assert.deepEqual(e.drm, [{ system: "clearkey", scheme: "cenc", licenseUrl: "local:/license/clearkey" }]);
+      if (f.protection?.system === "clearkey") assert.deepEqual(e.drm, [{ system: "clearkey", scheme: f.protection.scheme, licenseUrl: "local:/license/clearkey" }]);
     }
-    assert.ok(STREAMS_DIR.endsWith(path.join("conformance", "streams", "generated")));
+    assert.ok(DEFAULT_STREAMS_DIR.endsWith(path.join("conformance", "streams", "generated")));
   });
 });

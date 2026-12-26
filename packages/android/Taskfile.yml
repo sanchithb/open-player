@@ -69,6 +69,14 @@ tasks:
     cmds:
       - node conformance/scripts/e2e-jvm.mjs --vectors "{{.VECTORS}}" --report conformance/reports/jvm.json --junit conformance/reports/jvm.junit.xml {{.CLI_ARGS}}
 
+  e2e:android:
+    desc: Run every conformance vector on the attached emulator or device through the Android agent (builds the APK, runner with the embedded media server, adb reverse; exit 0 only when every applicable vector passes)
+    # The repository root from this file's own location (see e2e:jvm). The script builds the APK itself (Gradle skips
+    # unchanged sources); pass options after --, e.g. task android:e2e:android -- --only <id> --verbose --serial <s>.
+    dir: "{{.TASKFILE_DIR}}/../.."
+    cmds:
+      - node conformance/scripts/e2e-android.mjs --vectors "{{.VECTORS}}" --report conformance/reports/android.json --junit conformance/reports/android.junit.xml {{.CLI_ARGS}}
+
   agent:jvm:
     desc: Start the JVM agent against a running runner (RUNNER=ws://host:7700/agent)
     dir: "{{.TASKFILE_DIR}}"

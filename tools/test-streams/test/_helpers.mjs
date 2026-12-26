@@ -4,7 +4,11 @@ import { generate } from "../generate.mjs";
 import { DEFAULT_STREAMS_DIR, REPO_ROOT, hasTool } from "../lib/util.mjs";
 import { startServer } from "../server.mjs";
 
-export const STREAMS_DIR = DEFAULT_STREAMS_DIR;
+/**
+ * Output root of the FFmpeg suites: OP_TEST_STREAMS_DIR when set (for example a scratch folder while the default root
+ * is being served to a device), else the generator's default, conformance/streams/generated.
+ */
+export const STREAMS_DIR = process.env.OP_TEST_STREAMS_DIR ? path.resolve(process.env.OP_TEST_STREAMS_DIR) : DEFAULT_STREAMS_DIR;
 export const HAVE_FFMPEG = (await hasTool("ffmpeg")) && (await hasTool("ffprobe"));
 /** node:test skip value for suites that need FFmpeg. */
 export const SKIP_WITHOUT_FFMPEG = HAVE_FFMPEG ? false : "ffmpeg/ffprobe not on PATH";
@@ -16,7 +20,7 @@ let generated;
 export function ensureGenerated() {
   generated ??= (async () => {
     const lines = [];
-    const manifest = await generate({ log: (l) => lines.push(l) });
+    const manifest = await generate({ outDir: STREAMS_DIR, log: (l) => lines.push(l) });
     return { manifest, lines };
   })();
   return generated;
@@ -24,9 +28,9 @@ export function ensureGenerated() {
 
 export const streamDir = (id) => path.join(STREAMS_DIR, id);
 
-/** Runs fn({origin, …}) against a server on a free port, then closes it. */
+/** Runs fn({origin, …}) against a server on a free port (serving STREAMS_DIR unless options.root is given), then closes it. */
 export async function withServer(options, fn) {
-  const srv = await startServer({ port: 0, ...options });
+  const srv = await startServer({ port: 0, root: STREAMS_DIR, ...options });
   try {
     return await fn(srv);
   } finally {

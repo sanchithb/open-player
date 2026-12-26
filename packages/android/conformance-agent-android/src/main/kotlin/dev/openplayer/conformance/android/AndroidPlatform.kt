@@ -23,6 +23,7 @@ import dev.openplayer.core.platform.JdkCrypto
 import dev.openplayer.core.testing.MockHttp
 import dev.openplayer.engine.media3.Media3Engine
 import dev.openplayer.engine.media3.Media3EngineFactory
+import dev.openplayer.engine.media3.Media3Options
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -37,9 +38,10 @@ import kotlin.math.roundToInt
 /**
  * The Android product agent's platform (§S19.2): platform android, family android, the device's model and OS; product
  * engine Media3 (real media, §S19.3) next to the harness's scripted engine; the §S5 flags of the Media3 engine; a
- * SurfaceView per real-media player inside the activity's container.
+ * SurfaceView per real-media player inside the activity's container. [verbose] attaches Media3's EventLogger (logcat
+ * tag EventLogger) to every player.
  */
-class AndroidPlatform(private val context: Context, private val container: FrameLayout) : AgentPlatform {
+class AndroidPlatform(private val context: Context, private val container: FrameLayout, private val verbose: Boolean = false) : AgentPlatform {
     override val kind: String = "product"
     override val packageName: String = PACKAGE
     override val version: String = VERSION
@@ -66,7 +68,7 @@ class AndroidPlatform(private val context: Context, private val container: Frame
     ) + Media3Engine.CAPABILITIES.names()
     override val crypto: CryptoService = JdkCrypto()
 
-    override fun engines(engine: String?): List<EngineFactory> = listOf(Media3EngineFactory(context))
+    override fun engines(engine: String?): List<EngineFactory> = listOf(Media3EngineFactory(context, Media3Options(eventLogger = verbose)))
 
     override suspend fun productDisplay(view: HarnessView): ProductDisplay = AndroidDisplay(container, view)
 
@@ -82,6 +84,9 @@ class AndroidPlatform(private val context: Context, private val container: Frame
 /**
  * The view of a real-media player: a FrameLayout of the harness view size (logical pixels = dp) holding a SurfaceView
  * (ANDROID-1: "Surface. Always SurfaceView"). view.resize sets the new size and reports it (the requested logical size).
+ * A view larger than the screen is laid out scaled down to fit it, keeping its aspect ratio: the reported (logical)
+ * size is unchanged, but the surface the video is rendered into stays within the screen — the default 1920×1080 view
+ * would otherwise be a 5040×2835-pixel surface at density 2.625, which an emulator composes in software.
  */
 class AndroidDisplay(private val container: FrameLayout, view: HarnessView) : ProductDisplay {
     private val density = container.resources.displayMetrics.density
@@ -92,10 +97,17 @@ class AndroidDisplay(private val container: FrameLayout, view: HarnessView) : Pr
 
     init {
         frame.addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        container.addView(frame, FrameLayout.LayoutParams(px(view.width), px(view.height)))
+        container.addView(frame, layoutFor(view.width, view.height))
     }
 
-    private fun px(dp: Double): Int = (dp * density).roundToInt().coerceAtLeast(1)
+    /** Layout of a logical size: dp → pixels, scaled down to fit the screen. */
+    private fun layoutFor(width: Double, height: Double): FrameLayout.LayoutParams {
+        val metrics = container.resources.displayMetrics
+        val w = width * density
+        val h = height * density
+        val scale = minOf(1.0, metrics.widthPixels / w, metrics.heightPixels / h).takeIf { it.isFinite() && it > 0 } ?: 1.0
+        return FrameLayout.LayoutParams((w * scale).roundToInt().coerceAtLeast(1), (h * scale).roundToInt().coerceAtLeast(1))
+    }
 
     override fun mediaView(): Any = surface
 
@@ -109,7 +121,7 @@ class AndroidDisplay(private val container: FrameLayout, view: HarnessView) : Pr
     override val overlayScopes: List<String> = listOf("player", "app")
 
     override suspend fun resizeView(width: Double, height: Double) {
-        frame.layoutParams = FrameLayout.LayoutParams(px(width), px(height))
+        frame.layoutParams = layoutFor(width, height)
         frame.requestLayout()
         size = Size(width, height)
         for (cb in listeners) cb(size)

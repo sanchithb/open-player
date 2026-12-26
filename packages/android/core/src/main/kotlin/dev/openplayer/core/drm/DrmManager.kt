@@ -18,6 +18,7 @@ import dev.openplayer.core.util.asNumber
 import dev.openplayer.core.util.asString
 import dev.openplayer.core.util.jsonNum
 import dev.openplayer.core.util.jsonObjectOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -47,13 +48,23 @@ public interface DrmManagerHost {
     public fun capsChanged()
     public fun onFingerprintToken(token: String)
     public fun isLive(): Boolean
+    /** The player's scope (its thread): heartbeat exchanges run there. */
+    public val scope: CoroutineScope
+    /** Fields of a concurrency heartbeat (§S6.7). */
+    public fun heartbeatFacts(): HeartbeatFacts
+    /** onDenied pause: pauses playback as pause() does. */
+    public fun pausePlayback()
+    /** SHA-256 hex of the host's subscriber ID (§S10.10 rule 2), or null. */
+    public fun subscriberIdHash(): String?
 }
 
 /**
  * DrmManager (§S5 DrmBridge, §S6; port of packages/js/core/src/drm/manager.ts for the reference agents): license
  * URL precedence, the license pipeline with retries, failover, JSON formats and filters, server certificates,
- * HLS AES-128 keys, inline ClearKey keys, key statuses and the output policy, and the §S6.3 order. Not ported
- * here (TypeScript only so far): platform probes, HDCP queries, prefetchLicense, the concurrency heartbeat.
+ * HLS AES-128 keys, inline ClearKey keys, key statuses and the output policy, the §S6.3 order and the §S6.7
+ * concurrency heartbeat ([ConcurrencyHeartbeat]: started at the first `playing` of a load, stopped at unload, at the
+ * end of the media and on fatal errors). Not ported here (TypeScript only so far): platform probes, HDCP queries,
+ * prefetchLicense.
  */
 public class DrmManager(private val h: DrmManagerHost) {
     private class LoadState(val source: JsonObject, val cfg: JsonObject) {
@@ -73,6 +84,27 @@ public class DrmManager(private val h: DrmManagerHost) {
     private var apiResponseFilter: DrmResponseFilter? = null
     private val certificates = HashMap<String, Pair<Double, ByteArray>>()
 
+    private val heartbeat = ConcurrencyHeartbeat(object : HeartbeatDeps {
+        override val clock: Clock get() = h.clock
+        override val scope: CoroutineScope get() = h.scope
+        override fun settings(): JsonObject = config()["concurrency"] as? JsonObject ?: JsonObject(emptyMap())
+        override fun facts(): HeartbeatFacts = h.heartbeatFacts()
+        override suspend fun build(urlTemplate: String): HeartbeatTarget {
+            val e = h.expand(urlTemplate, mapOf("Authorization" to "Bearer \${token:drm|}"), emptyList(), ExpandOptions(purpose = "heartbeat", refresh = false))
+            val auth = e.headers["Authorization"] ?: ""
+            return HeartbeatTarget(e.url, if (auth.length > "Bearer ".length) auth else null)
+        }
+        override suspend fun send(url: String, headers: Map<String, String>, body: ByteArray, timeoutMs: Double): HttpResponse =
+            h.send("POST", url, headers, body, "heartbeat", timeoutMs)
+        override fun onToken(token: String) = h.onFingerprintToken(token)
+        override fun onDenied(action: String, message: String?) = this@DrmManager.onDenied(action, message)
+        override fun onLost(sinceFirstFailureMs: Double) {
+            val e = error(4021, ErrorExtras(message = "concurrency heartbeat unreachable for ${Math.round(sinceFirstFailureMs / 1000)} s (drm.concurrency.offlineGraceSec)", severity = "fatal"))
+            h.fatal(e)
+        }
+        override fun log(level: String, message: String) = h.log(level, "heartbeat: $message")
+    })
+
     public val bridge: DrmBridge = object : DrmBridge {
         override suspend fun selectKeySystem(signals: List<ContentProtectionSignal>, media: SelectionMedia?): KeySystemSelection? = this@DrmManager.selectKeySystem(signals)
         override suspend fun getServerCertificate(keySystem: String): ByteArray? = this@DrmManager.getServerCertificate(keySystem)
@@ -90,11 +122,26 @@ public class DrmManager(private val h: DrmManagerHost) {
     }
 
     public fun endLoad() {
+        heartbeat.stop()
         val l = load ?: return
         l.aborted = true
         load = null
         if (l.securityCap != null || l.policyCap != null) h.capsChanged()
     }
+
+    /** Playback started (a `playing` of the load): starts the concurrency heartbeat when it is not running (§S6.7). */
+    public fun onPlaybackStarted() {
+        val l = load
+        if (l != null && !l.aborted) heartbeat.start()
+    }
+
+    /** The media ended or a fatal error stopped the load. */
+    public fun onPlaybackStopped() {
+        heartbeat.stop()
+    }
+
+    /** True while the concurrency heartbeat runs. */
+    public val heartbeatActive: Boolean get() = heartbeat.active
 
     public fun addPluginFilters(req: DrmRequestFilter?, resp: DrmResponseFilter?) {
         req?.let { pluginRequestFilters.add(it) }
@@ -380,6 +427,21 @@ public class DrmManager(private val h: DrmManagerHost) {
                 if (n >= 2) h.fatal(error(4012, ErrorExtras(message = "CDM internal error for key $kid after one session recreation", severity = "fatal", keySystem = ks)))
                 else h.log("warn", "CDM internal error for key $kid: the engine recreates the session once")
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ concurrency (§S6.7)
+
+    private fun onDenied(action: String, message: String?) {
+        h.analytics("concurrency_denied", jsonObjectOf("action" to JsonPrimitive(action), "subscriber_id_hash" to (h.subscriberIdHash()?.let { JsonPrimitive(it) } ?: JsonNull)), "compliance")
+        val text = message ?: "error.concurrency"
+        when (action) {
+            "stop-with-message" -> h.fatal(error(4020, ErrorExtras(message = "concurrency limit: $text", severity = "fatal")))
+            "pause" -> {
+                h.pausePlayback()
+                h.raise(error(4020, ErrorExtras(message = "concurrency limit (paused): $text", severity = "recoverable")))
+            }
+            else -> h.raise(error(4020, ErrorExtras(message = "concurrency limit (logged): $text", severity = "warning")))
         }
     }
 }

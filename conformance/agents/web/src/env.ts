@@ -7,6 +7,7 @@
  *   engineFormat:<e>.<f>      engine e plays format f when playback.engine (or Source.engine) names it
  *   <§S5 flags>               the engine flags of the default engine (Shaka)
  *   keySystem:clearkey        EME offers org.w3.clearkey for H.264/AAC in MP4 (requestMediaKeySystemAccess)
+ *   encryptionScheme:clearkey.cbcs  the same, for cbcs content, confirmed by getConfiguration()
  *   keySystem:hls-aes-128     HLS AES-128 plays: Shaka over MSE with WebCrypto (crypto.subtle), or native HLS
  *
  * Detection uses the same probes the engines use: MediaSource / ManagedMediaSource isTypeSupported() for Shaka,
@@ -88,7 +89,22 @@ export async function keySystemCapabilities(s: MediaSupport, plugins: Plugin[], 
   if (typeof nav.requestMediaKeySystemAccess === "function") {
     const probe = nav.requestMediaKeySystemAccess("org.w3.clearkey", [{ initDataTypes: ["cenc"], videoCapabilities: [{ contentType: `video/mp4; codecs="${AVC[2]}"` }], audioCapabilities: [{ contentType: `audio/mp4; codecs="${AAC}"` }] }]).then(() => true, () => false);
     const ok = await Promise.race([probe, new Promise<boolean>((r) => setTimeout(() => r(false), timeoutMs))]);
-    if (ok) out.push("keySystem:clearkey");
+    if (ok) {
+      out.push("keySystem:clearkey");
+      // The reference streams also exist in cbcs (§S6.2). Browsers that ignore encryptionScheme grant the request
+      // anyway, so the scheme counts only when getConfiguration() confirms it on every capability.
+      const cbcs = nav
+        .requestMediaKeySystemAccess("org.w3.clearkey", [{ initDataTypes: ["cenc"], videoCapabilities: [{ contentType: `video/mp4; codecs="${AVC[2]}"`, encryptionScheme: "cbcs" }], audioCapabilities: [{ contentType: `audio/mp4; codecs="${AAC}"`, encryptionScheme: "cbcs" }] }])
+        .then(
+          (access) => {
+            const c = access.getConfiguration();
+            const caps = [...(c.videoCapabilities ?? []), ...(c.audioCapabilities ?? [])] as Array<{ encryptionScheme?: string | null }>;
+            return caps.length > 0 && caps.every((x) => x.encryptionScheme === "cbcs");
+          },
+          () => false,
+        );
+      if (await Promise.race([cbcs, new Promise<boolean>((r) => setTimeout(() => r(false), timeoutMs))])) out.push("encryptionScheme:clearkey.cbcs");
+    }
   }
   const subtle = typeof crypto !== "undefined" && typeof crypto.subtle?.decrypt === "function";
   if ((ids.includes("shaka") && s.mseAvcAac && subtle) || (ids.includes("native") && s.nativeHls)) out.push("keySystem:hls-aes-128");

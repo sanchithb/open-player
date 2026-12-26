@@ -72,8 +72,8 @@ type ResponseFilter = (r: NetResponse) => NetResponse | Promise<NetResponse>;
 | `manifestloaded` | `url, format, isLive, durationSec, variants[], audio[], text[], protection[], timing{requestMs,parseMs}` |
 | `tracks` | `video[], audio[], text[]` |
 | `variantchange` | `from, to, reason: abr \| manual \| constraint \| drm \| startup`; `constraint` for the first switch after a change of ABR caps (configuration or `setAbrConstraints`) excluded the playing variant — a switch that relaxed caps merely allow stays `abr` |
-| `firstframe` | `monoTs` |
-| `playing` · `paused` · `waiting` · `seeking{to}` · `seeked{position}` · `timeupdate{position}` · `ratechange` · `volumechange` · `ended` | — |
+| `firstframe` | `monoTs`; the first video frame shown after playback started: an engine whose platform renders a frame while buffering or paused reports it once the player plays and a frame has been rendered, whichever comes second, once per load (first-frame callbacks after seeks are not reported) |
+| `playing` · `paused` · `waiting` · `seeking{to}` · `seeked{position}` · `timeupdate{position}` · `ratechange` · `volumechange` · `ended` | —; an engine that reports positions periodically sends the current position before `waiting` when it moved since its last report, so the [§S3](S03-playback-state-machine.md) rule-2 debounce counts from the real last advance |
 | `request` | `requestType: manifest\|init\|segment\|license\|certificate\|key\|thumbnail\|other, url, status, startTs, ttfbMs, durationMs, bytes, fromCache, cdnHost, cmsd?` |
 | `metadata` | `source: emsg\|eventstream\|daterange\|id3\|scte35\|tsprivate\|interstitial, scheme, value, id, startTime, endTime?, utc?, payload`; per source: `daterange` — one event per tag when the playlist loads, `scheme` = `CLASS` or `urn:openplayer:hls:daterange`, `startTime` = START-DATE minus the wall-clock time of position 0, `payload` = every attribute as strings; `id3` — `scheme` = frame ID, `value` = description or owner; `scte35` — `scheme` = `urn:scte:scte35:2013:bin`, `payload` = the decoded splice command as JSON; `emsg` and `eventstream` — `payload` = message data in base64 |
 | `cues` | `trackId, cues[]` |

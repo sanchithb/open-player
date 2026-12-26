@@ -6,16 +6,18 @@
 // Encodes 30 s of licence-free content once (FFmpeg testsrc2 with a burned-in timecode and frame counter,
 // sine tones with a beep every second) into a mezzanine, then packages it into
 // conformance/streams/generated/<id>/ and writes conformance/streams/generated/manifest.json with the
-// facts measured on the output (ffprobe and an ISO-BMFF reader). Up-to-date streams are skipped
-// unless --force is given. Details: tools/test-streams/README.md.
+// facts measured on the output (ffprobe and an ISO-BMFF reader). FFmpeg only packages clear media; the
+// ClearKey streams are encrypted afterwards by lib/cenc.mjs, so they do not depend on the FFmpeg version.
+// Up-to-date streams are skipped unless --force is given. Details: tools/test-streams/README.md.
 //
 // Exit codes: 0 success, 1 generation failed, 2 usage error or missing ffmpeg/ffprobe/libx264.
 import { createCipheriv } from "node:crypto";
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { encryptInit, encryptSegment } from "./lib/cenc.mjs";
 import { loadKeys, keyForStream } from "./lib/keys.mjs";
-import { COMMON_PSSH_SYSTEM_ID, DASHIF_CLEARKEY_SYSTEM_ID, appendToMoov, buildPssh, describeTracks, readPssh, topLevelTypes } from "./lib/mp4.mjs";
+import { COMMON_PSSH_SYSTEM_ID, DASHIF_CLEARKEY_SYSTEM_ID, buildPssh, describeTracks, readPssh, readSenc, topLevelTypes } from "./lib/mp4.mjs";
 import {
   DEFAULT_KEYS_FILE,
   DEFAULT_STREAMS_DIR,
@@ -130,7 +132,15 @@ export const STREAMS = Object.freeze([
     format: "dash",
     container: "cmaf",
     title: "DASH CMAF, ClearKey cenc (AES-CTR), one key for audio and video, H.264 720p/480p/360p, AAC en",
-    build: (ctx, dir) => buildDash(ctx, dir, { video: LADDER.map((r) => r.name), audio: ["en"], text: [], protection: ctx.keyFor("dash-clearkey-cenc", "clearkey") }),
+    build: (ctx, dir) => buildDash(ctx, dir, { video: LADDER.map((r) => r.name), audio: ["en"], text: [], protection: { ...ctx.keyFor("dash-clearkey-cenc", "clearkey"), scheme: "cenc" } }),
+  },
+  {
+    id: "dash-clearkey-cbcs",
+    entry: "manifest.mpd",
+    format: "dash",
+    container: "cmaf",
+    title: "DASH CMAF, ClearKey cbcs (AES-CBC, 1:9 pattern for video, constant IV), one key for audio and video, H.264 720p/480p/360p, AAC en",
+    build: (ctx, dir) => buildDash(ctx, dir, { video: LADDER.map((r) => r.name), audio: ["en"], text: [], protection: { ...ctx.keyFor("dash-clearkey-cbcs", "clearkey"), scheme: "cbcs" } }),
   },
   {
     id: "hls-aes128",
@@ -195,7 +205,7 @@ async function findFont() {
 
 /** Hash of this tool's own sources and key fixture: any change regenerates everything. */
 async function sourceHash(keysFile) {
-  const files = [fileURLToPath(import.meta.url), ...["mp4.mjs", "util.mjs", "keys.mjs"].map((f) => path.join(PACKAGE_DIR, "lib", f)), keysFile];
+  const files = [fileURLToPath(import.meta.url), ...["mp4.mjs", "util.mjs", "keys.mjs", "cenc.mjs"].map((f) => path.join(PACKAGE_DIR, "lib", f)), keysFile];
   const parts = [];
   for (const f of files) parts.push(sha256(await readFile(f)));
   return sha256(parts.join(","));
@@ -401,11 +411,11 @@ export function mpdRepresentations(xml) {
   return reps;
 }
 
-/** ContentProtection descriptors of §S6.2 for one ClearKey key: mp4protection, DASH-IF ClearKey (Laurl), W3C common PSSH. */
+/** ContentProtection descriptors of §S6.2 for one ClearKey key: mp4protection (scheme), DASH-IF ClearKey (Laurl), W3C common PSSH. */
 function clearKeyDescriptors(key, indent) {
   const pssh = buildPssh([key.kid]).toString("base64");
   return [
-    `<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="cenc" cenc:default_KID="${key.kidUuid}"/>`,
+    `<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="${key.scheme}" cenc:default_KID="${key.kidUuid}"/>`,
     `<ContentProtection schemeIdUri="urn:uuid:${hexToUuid(DASHIF_CLEARKEY_SYSTEM_ID)}" value="ClearKey1.0">`,
     `\t<dashif:Laurl Lic_type="EME-1.0">${SERVER_PLACEHOLDER}${CLEARKEY_LICENSE_PATH}</dashif:Laurl>`,
     `</ContentProtection>`,
@@ -461,13 +471,37 @@ function patchMpd(xml, { title, audio, text, protection }) {
   return out;
 }
 
+/**
+ * Encrypts every representation of a clear DASH output in place (lib/cenc.mjs): init-<rep>.mp4 gets encv/enca with
+ * sinf and the W3C common pssh (so EME "encrypted" events carry the KID); every seg-<rep>-*.m4s gets senc/saiz/saio
+ * and encrypted samples. One key for all representations, one IV seed per representation (unique cenc IVs).
+ */
+async function encryptRepresentations(dir, protection, streamId) {
+  const files = await listFiles(dir);
+  const pssh = buildPssh([protection.kid]);
+  const inits = files.filter((f) => /^init-[^/]+\.mp4$/.test(f));
+  if (!inits.length) throw new Error(`${streamId}: no init segments to encrypt`);
+  for (const init of inits) {
+    const rep = /^init-(.+)\.mp4$/.exec(init)[1];
+    const { data, tracks } = encryptInit(await readFile(path.join(dir, init)), { scheme: protection.scheme, kid: protection.kid, pssh: [pssh] });
+    await writeFile(path.join(dir, init), data);
+    const segs = files.filter((f) => f.startsWith(`seg-${rep}-`) && f.endsWith(".m4s"));
+    if (!segs.length) throw new Error(`${streamId}: representation ${rep} has no media segments`);
+    for (const seg of segs) {
+      const p = path.join(dir, seg);
+      await writeFile(p, encryptSegment(await readFile(p), { tracks, key: protection.key, ivSeed: `${streamId}/${rep}` }).data);
+    }
+  }
+}
+
 async function buildDash(ctx, dir, { video, audio, text, protection }) {
   const inputs = [...video.map((n) => ctx.mez.files.video[n]), ...audio.map((l) => ctx.mez.files.audio[l])];
   const args = inputs.flatMap((f) => ["-i", f]);
   inputs.forEach((_, i) => args.push("-map", `${i}:0`));
   const sets = [`id=0,streams=${video.map((_, i) => i).join(",")}`, ...audio.map((_, j) => `id=${j + 1},streams=${video.length + j}`)];
+  // Always clear: protected streams are encrypted below by lib/cenc.mjs, not by FFmpeg (whose CENC output differs
+  // between versions; FFmpeg 8.0.1 writes video subsample sizes that do not add up to the sample size).
   const formatOptions = ["movflags=+cmaf"];
-  if (protection) formatOptions.push("encryption_scheme=cenc-aes-ctr", `encryption_key=${protection.key}`, `encryption_kid=${protection.kid}`);
   args.push(
     "-c", "copy", "-f", "dash", "-seg_duration", String(CONTENT.segmentSec), "-use_template", "1", "-use_timeline", "0",
     "-adaptation_sets", sets.join(" "),
@@ -476,14 +510,7 @@ async function buildDash(ctx, dir, { video, audio, text, protection }) {
   );
   await ff(args, dir);
 
-  const files = await listFiles(dir);
-  if (protection) {
-    // FFmpeg writes tenc/senc but no pssh; add the W3C common PSSH so EME "encrypted" events carry the KID.
-    for (const f of files.filter((x) => /^init-.*\.mp4$/.test(x))) {
-      const p = path.join(dir, f);
-      await writeFile(p, appendToMoov(await readFile(p), buildPssh([protection.kid])));
-    }
-  }
+  if (protection) await encryptRepresentations(dir, protection, ctx.stream.id);
   const textFacts = [];
   const textTracks = [];
   for (const t of text) {
@@ -526,14 +553,26 @@ async function buildDash(ctx, dir, { video, audio, text, protection }) {
     };
     if (r.set.contentType === "audio") fact.language = r.set.lang;
     if (protection) {
-      fact.encryption = { scheme: track.scheme, kid: track.tenc?.kid ?? null, perSampleIvSize: track.tenc?.perSampleIvSize ?? null, pssh: readPssh(initBuf) };
+      const t = track.tenc ?? {};
+      const senc = readSenc(await readFile(path.join(dir, segs[0])));
+      fact.encryption = {
+        scheme: track.scheme,
+        kid: t.kid ?? null,
+        perSampleIvSize: t.perSampleIvSize ?? null,
+        pattern: t.cryptByteBlock === undefined ? null : `${t.cryptByteBlock}:${t.skipByteBlock}`,
+        constantIv: t.constantIv ?? null,
+        senc: senc.length > 0,
+        subsamples: senc.some((x) => x.subsamples),
+        pssh: readPssh(initBuf),
+      };
     }
     out[r.set.contentType].push(fact);
   }
   if (protection) {
     out.protection = {
       system: "clearkey",
-      scheme: "cenc",
+      scheme: protection.scheme,
+      encryptedBy: "tools/test-streams/lib/cenc.mjs",
       kids: [protection.kid],
       defaultKid: protection.kidUuid,
       contentProtection: ["urn:mpeg:dash:mp4protection:2011", `urn:uuid:${hexToUuid(DASHIF_CLEARKEY_SYSTEM_ID)}`, `urn:uuid:${hexToUuid(COMMON_PSSH_SYSTEM_ID)}`],

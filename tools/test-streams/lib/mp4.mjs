@@ -1,5 +1,5 @@
 // Minimal ISO-BMFF reader/writer: enough to read codec strings and protection boxes (tenc, schm, pssh)
-// from init segments and to add a pssh box to a fragmented init segment. Not a general MP4 library.
+// from init segments and to build pssh boxes. Not a general MP4 library (encryption: cenc.mjs).
 
 /** W3C "common" PSSH system ID (Clear Key, https://www.w3.org/TR/eme-initdata-cenc/). */
 export const COMMON_PSSH_SYSTEM_ID = "1077efecc0b24d02ace33c1e52e2fb4b";
@@ -68,11 +68,15 @@ export function describeTracks(buf) {
     else if (box.type === "tenc") {
       const version = buf.readUInt8(body);
       const pattern = buf.readUInt8(body + 5);
+      const isProtected = buf.readUInt8(body + 6);
+      const perSampleIvSize = buf.readUInt8(body + 7);
+      const constantIvSize = isProtected && perSampleIvSize === 0 ? buf.readUInt8(body + 24) : 0;
       cur.tenc = {
-        isProtected: buf.readUInt8(body + 6),
-        perSampleIvSize: buf.readUInt8(body + 7),
+        isProtected,
+        perSampleIvSize,
         kid: buf.subarray(body + 8, body + 24).toString("hex"),
         ...(version > 0 ? { cryptByteBlock: pattern >> 4, skipByteBlock: pattern & 15 } : {}),
+        ...(constantIvSize ? { constantIv: buf.subarray(body + 25, body + 25 + constantIvSize).toString("hex") } : {}),
       };
     } else if (box.type === "avcC") {
       cur.codec = `avc1.${buf.subarray(body + 1, body + 4).toString("hex")}`;
@@ -150,15 +154,13 @@ export function buildPssh(kidsHex, systemIdHex = COMMON_PSSH_SYSTEM_ID) {
   return b;
 }
 
-/**
- * Appends a box as the last child of the top-level moov of a fragmented init segment and fixes the
- * moov size. Only for init segments: sample tables there are empty, so no chunk offset moves.
- */
-export function appendToMoov(buf, box) {
-  const moov = parseBoxes(buf).find((b) => b.type === "moov");
-  if (!moov) throw new Error("no moov box");
-  if (moov.header !== 8) throw new Error("64-bit moov size is not supported");
-  const out = Buffer.concat([buf.subarray(0, moov.end), box, buf.subarray(moov.end)]);
-  out.writeUInt32BE(moov.size + box.length, moov.start);
+/** senc boxes of a media segment, in order: [{sampleCount, subsamples}] (subsamples: flag 0x2, UseSubSampleEncryption). */
+export function readSenc(buf) {
+  const out = [];
+  walkBoxes(buf, (box) => {
+    if (box.type !== "senc") return;
+    const body = box.start + box.header;
+    out.push({ sampleCount: buf.readUInt32BE(body + 4), subsamples: Boolean(buf.readUInt32BE(body) & 2) });
+  });
   return out;
 }

@@ -24,6 +24,7 @@ import dev.openplayer.core.drm.DrmRequestFilter
 import dev.openplayer.core.drm.DrmResponse
 import dev.openplayer.core.drm.DrmResponseFilter
 import dev.openplayer.core.drm.Expanded
+import dev.openplayer.core.drm.HeartbeatFacts
 import dev.openplayer.core.drm.drmRequestJson
 import dev.openplayer.core.drm.drmRequestOf
 import dev.openplayer.core.drm.drmResponseJson
@@ -369,6 +370,16 @@ internal class PlayerImpl private constructor(
                 wmToken = token
             }
             override fun isLive(): Boolean = sm.isLive()
+            override val scope: CoroutineScope get() = self.scope
+            override fun heartbeatFacts(): HeartbeatFacts = self.heartbeatFacts()
+            override fun pausePlayback() {
+                try {
+                    sm.pause()
+                } catch (_: OpenPlayerException) {
+                    // destroyed
+                }
+            }
+            override fun subscriberIdHash(): String? = host["subscriberId"].asString()?.let { Digest.sha256Hex(it) }
         })
         engineServices = object : EngineServices {
             override val platform: PlatformServices get() = services
@@ -578,10 +589,36 @@ internal class PlayerImpl private constructor(
                 stats.rebufferMs += data["durationMs"].asNumber() ?: 0.0
             }
             "loaded" -> tracksPublished = true
-            "statechange" -> if (data["to"].asString() == "error") stateBeforeError = data["from"].asString()
+            "statechange" -> {
+                val to = data["to"].asString()
+                if (to == "error") stateBeforeError = data["from"].asString()
+                // §S6.7: the heartbeat runs from the first `playing` of a load (and again after `ended` or a denial pause).
+                if (to == "playing") drmManager.onPlaybackStarted()
+                if (to == "error" || to == "ended" || to == "stopped") drmManager.onPlaybackStopped()
+            }
         }
         emit(type, data)
         if (type == "error") maybeAutoRetry(data)
+    }
+
+    /** Fields of a concurrency heartbeat (§S6.7). */
+    private fun heartbeatFacts(): HeartbeatFacts {
+        val st = sm.state
+        val state = if (st == "playing" || st == "paused" || st == "buffering" || st == "seeking") st else "paused"
+        val ident = section("identity")
+        val mode = ident["hash"].asString() ?: "client"
+        val uid = host["userId"].asString()?.takeIf { it.isNotEmpty() }
+        val salt = ident["salt"].asString()?.takeIf { it.isNotEmpty() }
+        val userId = if (uid == null) null else if (mode == "client") Digest.sha256Hex(if (salt != null) "$salt:$uid" else uid) else uid
+        return HeartbeatFacts(
+            sessionId = sessionId,
+            deviceId = deviceId,
+            userId = userId,
+            contentId = source?.get("contentId").asString()?.takeIf { it.isNotEmpty() },
+            state = state,
+            positionSec = if (sm.firstFrameShown) sm.position else null,
+            ts = Time.isoMs(clock.wallNow()),
+        )
     }
 
     private fun onFirstFrame() {

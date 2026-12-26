@@ -50,6 +50,7 @@
             "persistentLicenses",
             "keySystem:widevine",
             "keySystem:clearkey",
+            "encryptionScheme:clearkey.cbcs",
             "keySystem:hls-aes-128",
             "keySystem:playready",
             "keySystem:wiseplay",
@@ -104,11 +105,12 @@
             "errorMapping:roku",
             "errorMapping:harmony",
             "keySystem:clearkey",
+            "encryptionScheme:clearkey.cbcs",
             "keySystem:hls-aes-128"
           ]
         }
       }
     }
   },
-  "notes": "DRAFT for the ANDROID track (ANDROID-1, dev.openplayer:openplayer-android): the Android product agent (packages/android/conformance-agent-android, kind product) on an emulator or a device, matched by its package. Its first engine is media3, so vectors without harness.engine (real media, configuration and error-mapping vectors) are judged against the media3 lists, and vectors with harness.engine scripted against the scripted lists, which equal the JVM reference agent's except that only the Android error-mapping source is required. Real media (§S19.3): realMedia, format:dash, format:hls, format:progressive and engineFormat:media3.<format> are required — Media3 1.11.2 plays the DASH, HLS (fMP4 and TS) and progressive MP4 reference streams on every supported API level (minSdk 24). The §S5 flags the ANDROID-1 engine declares (networkHooks: ResolvingDataSource request filter; requestTimings: AnalyticsListener.onLoadCompleted; inbandEvents: emsg, EventStream, ID3 and EXT-X-DATERANGE) are required; scte35 and cea608 are declared too but no vector needs them yet. testPlugins (the test-drm-filters plugin the shared harness registers) is required as in the JVM matrix. Optional until their phases: keySystem:* (clearkey, hls-aes-128, widevine, playready, wiseplay) and keyStatusEvents, hdcpQuery, persistentLicenses (ANDROID-2), ackCapture and overlayScope:system (ANDROID-3), screenshot and inputKeys (ANDROID-5 UI; the agent answers screenshot -32601), netProfile (no in-app shaping), lowLatency and trickPlay (ANDROID-8), pip and secureSurface. Error-mapping sources of other ecosystems are optional (the agent bundles the whole table, so they pass where run)."
+  "notes": "DRAFT for the ANDROID track (ANDROID-1, dev.openplayer:openplayer-android): the Android product agent (packages/android/conformance-agent-android, kind product) on an emulator or a device, matched by its package. Its first engine is media3, so vectors without harness.engine (real media, configuration and error-mapping vectors) are judged against the media3 lists, and vectors with harness.engine scripted against the scripted lists, which equal the JVM reference agent's except that only the Android error-mapping source is required. Real media (§S19.3): realMedia, format:dash, format:hls, format:progressive and engineFormat:media3.<format> are required — Media3 1.11.2 plays the DASH, HLS (fMP4 and TS) and progressive MP4 reference streams on every supported API level (minSdk 24). The §S5 flags the ANDROID-1 engine declares (networkHooks: ResolvingDataSource request filter; requestTimings: AnalyticsListener.onLoadCompleted; inbandEvents: emsg, EventStream, ID3 and EXT-X-DATERANGE) are required; scte35 and cea608 are declared too but no vector needs them yet. testPlugins (the test-drm-filters plugin the shared harness registers) is required as in the JVM matrix. Optional until their phases: keySystem:* (clearkey, hls-aes-128, widevine, playready, wiseplay) and keyStatusEvents, hdcpQuery, persistentLicenses (ANDROID-2), ackCapture and overlayScope:system (ANDROID-3), screenshot and inputKeys (ANDROID-5 UI; the agent answers screenshot -32601), netProfile (no in-app shaping), lowLatency and trickPlay (ANDROID-8), pip and secureSurface. Error-mapping sources of other ecosystems are optional (the agent bundles the whole table, so they pass where run). encryptionScheme:clearkey.cbcs is optional: the Android ClearKey plugin decrypts AES-CTR (cenc) only, so ClearKey cbcs vectors are not-applicable (§S6.2: ClearKey on Android uses DASH cenc)."
 }
