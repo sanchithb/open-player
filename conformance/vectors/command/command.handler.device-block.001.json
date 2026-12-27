@@ -1,0 +1,104 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.device-block.001",
+  "title": "§S12.3 device.block stops playback (7012, device_blocked) and persists across players until device.unblock",
+  "spec": ["S12.3", "S13", "S10.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": [
+    "commandChannel",
+    "commandTransport:websocket",
+    "virtualClock",
+    "ackCapture",
+    "scriptedEngine",
+    "analyticsCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "command": {
+        "type": "device.block",
+        "payload": { "reason": "non-payment", "message": "Your account is suspended" }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "call": "load", "expectError": 7012 },
+    { "destroy": true },
+    { "create": {} },
+    { "call": "load", "expectError": 7012, "comment": "the stored block applies to a new player" },
+    { "command": { "type": "device.unblock", "payload": { "reason": "paid" } }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "executed" } }, "timeoutMs": 10000 },
+    { "call": "load", "await": false, "saveAs": "load3" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [],
+          "text": []
+        }
+      ]
+    },
+    { "waitFor": { "call": "load3" } }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "error", "match": { "code": 7012, "severity": "fatal" } },
+        { "type": "error", "match": { "code": 7012 } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "device_blocked",
+        "data": {
+          "source": "command",
+          "command_id": "cmd-1",
+          "issuer": "sms.test",
+          "reason": "non-payment",
+          "until": null
+        },
+        "count": 1
+      }
+    ],
+    "results": [{ "pointer": "/load3/status", "match": "fulfilled" }]
+  }
+}

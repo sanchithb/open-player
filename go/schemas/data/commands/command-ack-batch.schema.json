@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/command-ack-batch/v1.json",
+  "title": "CommandAckBatch",
+  "description": "Batch of command acknowledgements (§S12.4): the body of POST commands.ackUrl (reference backend /v1/acks, BE-2), the acks member of a WebSocket ack message, or the payload of an MQTT message on op/v1/acks/{deviceIdHash}. At most 20 acks per batch; acks are persisted and retried with the analytics backoff (§S10.7 rule 3) until the server accepts the batch (HTTP 2xx, WebSocket acked, MQTT PUBACK).",
+  "x-spec": "S12.4",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "acks": {
+      "description": "Acknowledgements in the order the statuses were reached (§S12.4).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CommandAck"
+      },
+      "minItems": 1,
+      "maxItems": 20
+    }
+  },
+  "required": [
+    "acks"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "CommandAck": {
+      "title": "CommandAck",
+      "description": "One acknowledgement of one command (§S12.4). Every parseable envelope (a JSON object whose id, issuer and seq have valid types) that is rejected is acked rejected with its reason, whatever its ack request says; positive statuses are sent only as requested by CommandEnvelope.ack.",
+      "type": "object",
+      "properties": {
+        "cmdId": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId",
+          "description": "id of the command envelope (§S12.4)."
+        },
+        "issuer": {
+          "description": "issuer of the command envelope (§S12.4).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,253}$"
+        },
+        "seq": {
+          "description": "seq of the command envelope (§S12.4).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "deviceId": {
+          "description": "Security device ID of the acknowledging device (§S16.4); acks travel over authenticated connections, so it is not hashed.",
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "$ref": "#/$defs/CommandAckStatus",
+          "description": "Status reached (§S12.4)."
+        },
+        "reason": {
+          "description": "Why the command was rejected, expired or failed, as a kebab-case code (schemas/commands/README.md lists the codes per verification step); null for positive statuses (§S12.4).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "ts": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+          "description": "When the status was reached, on the device clock corrected by the server clock offset (§S10.8)."
+        },
+        "details": {
+          "description": "Status-specific details; null or absent when there are none (§S12.4).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandAckDetails"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "cmdId",
+        "issuer",
+        "seq",
+        "deviceId",
+        "status",
+        "ts"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "description": "Negative statuses carry a reason.",
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "rejected",
+                  "expired",
+                  "failed"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          }
+        }
+      ]
+    },
+    "CommandAckStatus": {
+      "title": "CommandAckStatus",
+      "description": "Acknowledgement status (§S12.4).",
+      "type": "string",
+      "enum": [
+        "received",
+        "executed",
+        "displayed",
+        "completed",
+        "rejected",
+        "expired",
+        "failed"
+      ],
+      "x-enum-descriptions": {
+        "received": "Passed verification steps 1–7 (§S12.2), or held until notBefore.",
+        "executed": "The handler finished: the command took effect (message.mail: stored).",
+        "displayed": "The first instance of the resulting overlay became visible (message.mail: opened by the viewer).",
+        "completed": "The last instance ended, or a forced message was acknowledged.",
+        "rejected": "Refused during verification (§S12.2 steps 1–7); reason names the step.",
+        "expired": "Accepted, but it or the overlay it created expired before it could take effect or be displayed (6102, 6002).",
+        "failed": "The handler failed (6106 or the error of the handler, e.g. 6004 for an invalid overlay patch)."
+      }
+    },
+    "CommandAckDetails": {
+      "title": "CommandAckDetails",
+      "description": "Extension point: details of an acknowledgement. The listed members have fixed meanings; handlers may add other members, which servers store as they are (§S12.4).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode",
+          "description": "OpenPlayer error code raised for a rejected, expired or failed command (§S13.3)."
+        },
+        "message": {
+          "description": "Developer-facing explanation in English, redacted per logging.redact (§S12.4).",
+          "type": "string"
+        },
+        "instance": {
+          "description": "Overlay instance (1…n) a displayed or completed status refers to (§S7.7 rule 4).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "ticket": {
+          "description": "Upload ticket returned for logs.upload (§S11).",
+          "type": "string"
+        },
+        "applied": {
+          "description": "markers.*: false when the content or channel was not loaded, so nothing changed (§S12.4).",
+          "type": "boolean"
+        },
+        "unknownIds": {
+          "description": "markers.update and markers.remove: ids that matched no marker (§S12.4).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

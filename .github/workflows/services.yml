@@ -1,0 +1,101 @@
+# The shared Go module (go/) on Linux, Windows and macOS; the reference services (services/) on Linux and Windows;
+# their container images on Linux. Every module is built on its own (GOWORK=off), as the images build it.
+name: services
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "go/**"
+      - "services/**"
+      - "schemas/**"
+      - "go.work"
+      - ".github/workflows/services.yml"
+  pull_request:
+    paths:
+      - "go/**"
+      - "services/**"
+      - "schemas/**"
+      - "go.work"
+      - ".github/workflows/services.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: services-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOWORK: "off"
+
+jobs:
+  go-module:
+    name: go/ (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: gofmt
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: go vet
+        run: go vet ./...
+      - name: go test (RFC 8785 and JOSE vectors, V8 comparison, embedded-schema staleness)
+        run: go test ./...
+
+  services:
+    name: services (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: services
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: services/go.mod
+          cache-dependency-path: |
+            services/go.sum
+            go/go.sum
+      - name: gofmt
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test ./...
+      - name: go build
+        run: go build -trimpath -o "${{ runner.temp }}/bin/" ./config-svc ./collector
+
+  images:
+    name: container images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: docker compose file
+        run: docker compose -f services/deploy/docker-compose.yml config --quiet
+      - name: Build config-svc
+        run: docker build -f services/Dockerfile --build-arg SERVICE=config-svc -t openplayer/config-svc:ci .
+      - name: Build collector
+        run: docker build -f services/Dockerfile --build-arg SERVICE=collector -t openplayer/collector:ci .

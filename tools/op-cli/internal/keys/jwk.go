@@ -73,7 +73,13 @@ var ErrExists = errors.New("key file already exists")
 // into dir, creating dir when needed. It never overwrites: if either file exists, it
 // writes nothing and returns an error wrapping ErrExists.
 func WriteFiles(dir string, private, public JWK) (privatePath, publicPath string, err error) {
-	privName, pubName := FileNames(private.Kid)
+	return WritePair(dir, private.Kid, private.Marshal(), public.Marshal())
+}
+
+// WritePair writes the serialised private and public halves of key kid like WriteFiles does
+// (used for keys of every algorithm).
+func WritePair(dir, kid string, private, public []byte) (privatePath, publicPath string, err error) {
+	privName, pubName := FileNames(kid)
 	privatePath, publicPath = filepath.Join(dir, privName), filepath.Join(dir, pubName)
 	for _, p := range []string{privatePath, publicPath} {
 		if _, err := os.Lstat(p); err == nil {
@@ -85,10 +91,10 @@ func WriteFiles(dir string, private, public JWK) (privatePath, publicPath string
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", "", err
 	}
-	if err := writeExclusive(privatePath, private.Marshal(), 0o600); err != nil {
+	if err := writeExclusive(privatePath, private, 0o600); err != nil {
 		return "", "", err
 	}
-	if err := writeExclusive(publicPath, public.Marshal(), 0o644); err != nil {
+	if err := writeExclusive(publicPath, public, 0o644); err != nil {
 		_ = os.Remove(privatePath) // keep the pair atomic from the caller's point of view
 		return "", "", err
 	}

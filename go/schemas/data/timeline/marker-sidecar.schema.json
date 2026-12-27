@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/marker-sidecar/v1.json",
+  "title": "MarkerSidecar",
+  "description": "Sidecar marker document served at a markers source URL (§S8.2): fetched at load and, for live content, polled every refreshSec with If-None-Match. Each fetch replaces the markers previously read from the same URL.",
+  "x-spec": "S8.2",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "version": {
+      "description": "Document format version; 1 in this specification (§S8.2).",
+      "const": 1
+    },
+    "markers": {
+      "description": "Every marker of the content known to the server at this time (§S8.1); marker ids are unique within the document.",
+      "type": "array",
+      "items": {
+        "$ref": "https://openplayer.dev/schemas/marker/v1.json"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "markers"
+  ],
+  "additionalProperties": false
+}

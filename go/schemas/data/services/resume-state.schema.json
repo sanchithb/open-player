@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/resume-state/v1.json",
+  "title": "ResumeState",
+  "description": "Saved playback position of one content item for the current viewer (§S4.7 playback.resume). Read: GET playback.resume.readUrl (templated, e.g. …/resume/${content.id}) answers 200 with this object, or 404 when nothing is saved. Write: POST playback.resume.writeUrl with this object as body, every playback.resume.writeIntervalSec while playing, on pause and at session end; the server answers 2xx (204 recommended) and keeps the newest updatedAt. Both carry playback.resume.headers: the account is identified by the token, never by the URL or this body (§S4.5). Only for content with a finite duration (vod, catch-up), and only with personalisation consent (§S17.1). The player resumes from a state only when completed is false and positionSec ≥ playback.resume.minPositionSec; any failure of the read starts playback at the default position without an error.",
+  "x-spec": "S4.7",
+  "type": "object",
+  "properties": {
+    "contentId": { "type": "string", "minLength": 1, "description": "Source.contentId of the item (§S2.1)." },
+    "positionSec": { "type": "number", "minimum": 0, "x-unit": "s", "description": "Content position, ad time excluded (§S9.3)." },
+    "durationSec": { "type": ["number", "null"], "minimum": 0, "x-unit": "s", "description": "Content duration when known; null otherwise." },
+    "updatedAt": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Device wall-clock time when the position was taken; the server may replace it with its receipt time." },
+    "completed": { "type": "boolean", "description": "True once the viewer reached the end (state ended, §S3) or the start of a credits range marker (§S14.6); a later restart writes false again." },
+    "profileId": { "type": "string", "minLength": 1, "description": "HostContext.profileId when the host set one: the viewer profile inside the account identified by the token (§S2.1); absent otherwise." }
+  },
+  "required": ["contentId", "positionSec", "durationSec", "updatedAt", "completed"],
+  "additionalProperties": false
+}

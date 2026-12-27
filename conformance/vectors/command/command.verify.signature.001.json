@@ -1,0 +1,63 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.signature.001",
+  "title": "§S12.2 step 2: a missing, corrupt or unknown-key signature is rejected (6101 signature-missing, signature-invalid, key-unknown)",
+  "spec": ["S12.2", "S16.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} }, "sign": false },
+    { "command": { "type": "ping", "payload": {} }, "sign": { "kid": "test-cmd-2026", "corrupt": true } },
+    { "command": { "type": "ping", "payload": {} }, "sign": "test-cfg-2026", "comment": "a key that is in no keyset" },
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-4", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-1", "status": "rejected", "reason": "signature-missing" },
+        "count": 1
+      },
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-2", "status": "rejected", "reason": "signature-invalid" },
+        "count": 1
+      },
+      { "source": "server", "match": { "cmdId": "cmd-3", "status": "rejected", "reason": "key-unknown" }, "count": 1 },
+      { "source": "server", "match": { "cmdId": "cmd-4" }, "order": ["received", "executed"] }
+    ],
+    "errors": [6101, 6101, 6101],
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-1", "code": 6101, "reason": "signature-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-2", "code": 6101, "reason": "signature-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-3", "code": 6101, "reason": "signature-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.forced-values-conflict.001",
+  "title": "§S7.4 further rules: covert only for fingerprints, preset/grid/random-hop parameters, jitter ≤ interval, known time zones (6004)",
+  "spec": ["S7.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "covert-osd",
+          "kind": "osd",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "VALIDATION OK" },
+          "visibility": "covert"
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "preset-missing",
+          "kind": "osd",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "VALIDATION OK" },
+          "layout": { "mode": "preset" }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "hop-missing",
+          "kind": "osd",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "VALIDATION OK" },
+          "layout": { "mode": "random-hop" }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "jitter",
+          "kind": "osd",
+          "timing": { "durationMs": 1000, "repeat": { "count": 3, "intervalMs": 1000, "jitterMs": 1500 } },
+          "content": { "text": "VALIDATION OK" }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "tz",
+          "kind": "osd",
+          "timing": { "durationMs": 1000, "window": { "from": "08:00", "to": "20:00", "tz": "Mars/Olympus" } },
+          "content": { "text": "VALIDATION OK" }
+        }
+      ],
+      "expectError": 6004
+    }
+  ],
+  "expect": {
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "covert-osd", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "preset-missing", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "hop-missing", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "jitter", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "tz", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      }
+    ],
+    "events": { "mode": "subsequence", "items": [], "absent": ["overlay:shown"] }
+  }
+}

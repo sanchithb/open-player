@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/parental-pin-verify-request/v1.json",
+  "title": "ParentalPinVerifyRequest",
+  "description": "Body of POST parental.pin.verifyUrl (§S14.6 Parental PIN), Content-Type application/json, authenticated like the other first-party services by the token in the request headers (parental.pin.headers, G0 proposal); the account comes from the token, never from the URL or this body (§S4.5). The PIN travels as entered, protected by TLS (§S16.3), and is never logged (pin belongs in logging.redact), stored or sent to analytics. It is not hashed on the device: a 4–8 digit PIN has at most 10⁸ values, so any client-side hash is reversed by enumeration and would itself become a replayable password; protection comes from TLS, the server's attempt limit and lockout (retriesLeft, lockedUntil) and server-side storage with a salted slow hash.",
+  "x-spec": "S14.6",
+  "type": "object",
+  "properties": {
+    "pin": { "type": "string", "minLength": 1, "pattern": "^[0-9]{4,8}$", "description": "The PIN exactly as entered: 4–8 digits." },
+    "purpose": { "type": "string", "enum": ["content", "settings", "kids-mode-exit"], "description": "What the PIN unlocks: content above parental.maxAllowedRating (7013); changing parental settings; leaving kids or minor mode (§S18.8)." },
+    "contentId": { "type": "string", "minLength": 1, "description": "Source.contentId of the content to unlock; present for purpose content when known." },
+    "rating": { "$ref": "https://openplayer.dev/schemas/source/v1.json#/$defs/ContentRating", "description": "Rating that requires the PIN; present for purpose content." },
+    "profileId": { "type": "string", "minLength": 1, "description": "HostContext.profileId when the account has viewer profiles with their own PIN; absent otherwise." }
+  },
+  "required": ["pin", "purpose"],
+  "additionalProperties": false
+}

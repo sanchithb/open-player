@@ -1,0 +1,74 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.emm-persist-restore.001",
+  "title": "§S7.7 rule 9: a command-channel overlay with remaining instances is persisted and restored by the next player",
+  "spec": ["S7.7", "S16.5", "S12.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": [
+    "commandChannel",
+    "commandTransport:poll",
+    "virtualClock",
+    "ackCapture",
+    "overlayScheduler",
+    "analyticsCapture"
+  ],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    {
+      "command": {
+        "type": "overlay.show",
+        "payload": {
+          "id": "emm-rep",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 2000, "repeat": { "count": 3, "intervalMs": 60000, "jitterMs": 0 } },
+          "content": { "text": "SUB-0012345678" }
+        }
+      }
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    { "advanceMs": 2000 },
+    { "destroy": true },
+    { "create": {} },
+    { "advanceMs": 60000 },
+    { "advanceMs": 2000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "emm-rep", "instance": 1 } },
+        { "type": "overlay:hidden", "match": { "id": "emm-rep", "reason": "expired", "instance": 1 } },
+        { "type": "overlay:shown", "match": { "id": "emm-rep", "instance": 2, "source": "command" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "emm-rep",
+          "instance": 2,
+          "shown_at": "2026-12-18T10:01:00.000Z",
+          "source": "command",
+          "issuer": "sms.test",
+          "command_seq": 1001
+        },
+        "count": 1
+      }
+    ]
+  },
+  "notes": [
+    "Instance 2 is due at 10:01:00 on the wall clock (10:00:00 + 60 s); the second player's virtual clock starts again at harness.now, so it starts 60 s after the create."
+  ]
+}

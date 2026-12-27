@@ -17,6 +17,12 @@ export interface Captures {
   state: Record<string, unknown> | null;
   rects: Array<Record<string, unknown>>;
   results: Record<string, unknown>;
+  /** capture.acks of the agent (§S12.4), in queue order. */
+  acks?: Array<Record<string, unknown>>;
+  /** Acks the runner's command server received, in arrival order (with via and batchId). */
+  serverAcks?: Array<Record<string, unknown>>;
+  /** overlay.host result (capability overlayDom); undefined when not captured. */
+  overlayHost?: unknown;
 }
 
 export interface Failure {
@@ -239,6 +245,35 @@ function evaluateAll(expect: Record<string, unknown>, c: Captures, where: string
     if (mm.length) out.push({ where: `${where}.state`, message: mm.map(describe).join("; "), expected: expect.state, actual: c.state });
   }
   if (isObj(expect.rects)) out.push(...evaluateRects(expect.rects, c.rects, `${where}.rects`));
+  if (Array.isArray(expect.acks)) {
+    expect.acks.forEach((spec: Record<string, unknown>, i: number) => {
+      const list = spec.source === "server" ? c.serverAcks ?? [] : c.acks ?? [];
+      const hits = list.filter((a) => match(spec.match, a).length === 0);
+      const brief = list.map((a) => `${String(a.cmdId)}:${String(a.status)}${a.reason ? `:${String(a.reason)}` : ""}`);
+      const w = `${where}.acks[${i}]`;
+      if (spec.absent === true) {
+        if (hits.length) out.push({ where: w, message: `ack must not occur: ${JSON.stringify(hits[0])}`, expected: spec, actual: brief });
+        return;
+      }
+      if (typeof spec.count === "number" ? hits.length !== spec.count : hits.length === 0) {
+        out.push({ where: w, message: `${hits.length} matching ack(s)${typeof spec.count === "number" ? `, ${spec.count} expected` : ", at least 1 expected"} (${spec.source === "server" ? "server" : "agent"}: ${brief.join(", ") || "none"})`, expected: spec, actual: brief });
+        return;
+      }
+      if (Array.isArray(spec.order)) {
+        const got = hits.map((a) => (a.reason ? `${String(a.status)}:${String(a.reason)}` : String(a.status)));
+        const want = spec.order.map(String);
+        const ok = got.length === want.length && got.every((g, k) => g === want[k] || String(hits[k]!.status) === want[k]);
+        if (!ok) out.push({ where: `${w}.order`, message: `statuses [${got.join(", ")}], expected [${want.join(", ")}]`, expected: want, actual: got });
+      }
+    });
+  }
+  if (expect.overlayHost !== undefined) {
+    if (c.overlayHost === undefined) out.push({ where: `${where}.overlayHost`, message: "the agent did not report overlay.host (capability overlayDom)" });
+    else {
+      const mm = match(expect.overlayHost, c.overlayHost);
+      if (mm.length) out.push({ where: `${where}.overlayHost`, message: mm.map(describe).join("; "), expected: expect.overlayHost, actual: c.overlayHost });
+    }
+  }
   if (expect.errors !== undefined) {
     const codes = errorCodes(c.events);
     if (Array.isArray(expect.errors)) {

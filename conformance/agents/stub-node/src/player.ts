@@ -32,7 +32,8 @@ import {
   type PlayerInternals,
   type ScalingMode,
 } from "@openplayer/core";
-import { HarnessDisplay, MockHttp, ScriptedEngine, harnessTokenProviders, scriptedEngineFactory, testDrmFiltersPlugin } from "@openplayer/core/testing";
+import { HarnessDisplay, MockHttp, ScriptedEngine, harnessTokenProviders, scriptedEngineFactory, testCommandHandlersPlugin, testDrmFiltersPlugin } from "@openplayer/core/testing";
+import { nodeStreams } from "./net.js";
 import type { Resources } from "./resources.js";
 
 export const STUB_VERSION = "0.0.0";
@@ -70,6 +71,10 @@ export interface AgentServices {
   emit: (type: string, data: JsonObject) => void;
   log: (record: LogRecord) => void;
   analytics: (record: { sink: string; purpose: string; event: JsonObject }) => void;
+  /** Command acknowledgements as the player queues them (capture.acks). */
+  acks: (ack: JsonObject) => void;
+  /** Storage shared by the players of one vector (persisted overlays, the ledger, the inbox, the device block); reset clears it. */
+  storage: MemoryStorage;
   /** Directory that bundle:// URLs resolve against (conformance/bundle). */
   bundleDir: string;
   /** Platform defaults (layer 2) of this agent when the harness does not replace them. */
@@ -132,8 +137,9 @@ export class HarnessPlayer {
     const display = new HarnessDisplay(view.width, view.height, ["player", "app"]);
     const services: PlatformServices = {
       http: s.http,
-      storage: new MemoryStorage(),
+      storage: s.storage,
       crypto: nodeCrypto,
+      streams: nodeStreams(),
       clock,
       device: {
         info: () => ({
@@ -163,6 +169,7 @@ export class HarnessPlayer {
     const hooks: NonNullable<Parameters<typeof createPlayer>[3]>["hooks"] = {
       onEvent: (type, data) => s.emit(type, data),
       onAnalytics: (rec) => s.analytics(rec),
+      onAck: (ack) => s.acks(ack),
       onLog: (rec) => s.log(rec),
       fixedTextMetrics: h.fixedTextMetrics === true,
       scaling: view.scaling ?? "contain",
@@ -174,7 +181,7 @@ export class HarnessPlayer {
     const createOptions: Parameters<typeof createPlayer>[0] = {
       config: isPlainObject(params.config) ? params.config : {},
       tokenProviders: harnessTokenProviders(h.tokenProviders, () => clock),
-      plugins: [testDrmFiltersPlugin()],
+      plugins: [testDrmFiltersPlugin(), testCommandHandlersPlugin()],
     };
     if (isPlainObject(params.configOverrides)) createOptions.configOverrides = params.configOverrides;
     if (isPlainObject(params.host)) createOptions.host = params.host;

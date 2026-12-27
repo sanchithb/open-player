@@ -36,12 +36,19 @@ for (const b of browsers) {
 const reportsDir = path.resolve(repo, opt("--reports", "conformance/reports"));
 
 // Capabilities each browser must report: the matrix (web.json) has to keep format:dash/hls optional for WebKit on
-// Windows (no MediaSource), so the floor per browser keeps Chromium and Firefox from silently losing them.
+// Windows (no MediaSource), so the floor per browser keeps Chromium and Firefox from silently losing them. The overlay
+// and command capabilities are optional in every matrix (the JVM and Android agents lack them); every browser must
+// keep them (OVERLAY_FLOOR).
+const OVERLAY_FLOOR = [
+  "ackCapture", "appLifecycle", "overlayInput", "overlaySurface", "overlayDom", "overlayTamper", "overlayScheduler", "inbandOverlays",
+  "commandChannel", "commandTransport:websocket", "commandTransport:sse", "commandTransport:poll",
+];
 const FLOOR = {
   chromium: ["realMedia", "format:dash", "format:hls", "format:progressive", "engineFormat:shaka.dash", "engineFormat:shaka.hls", "engineFormat:native.progressive", "keySystem:clearkey", "encryptionScheme:clearkey.cbcs", "keySystem:hls-aes-128", "testPlugins", "screenshot"],
   firefox: ["realMedia", "format:dash", "format:hls", "format:progressive", "engineFormat:shaka.dash", "engineFormat:shaka.hls", "engineFormat:native.progressive", "keySystem:clearkey", "encryptionScheme:clearkey.cbcs", "keySystem:hls-aes-128", "testPlugins", "screenshot"],
   webkit: ["realMedia", "format:progressive", "engineFormat:native.progressive", "screenshot"],
 };
+for (const b of Object.keys(FLOOR)) FLOOR[b].push(...OVERLAY_FLOOR);
 
 const sh = (cmd, args) => spawnSync(cmd, args, { cwd: repo, stdio: "inherit", shell: process.platform === "win32" });
 

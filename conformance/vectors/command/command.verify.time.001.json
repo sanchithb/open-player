@@ -1,0 +1,59 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.time.001",
+  "title": "§S12.2 step 4: issuedAt beyond the clock skew → issued-in-future, expiresAt passed → expired (6102)",
+  "spec": ["S12.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "ping", "payload": {}, "issuedAt": "2026-12-18T10:10:00.000Z" } },
+    {
+      "command": {
+        "type": "ping",
+        "payload": {},
+        "issuedAt": "2026-12-18T09:00:00.000Z",
+        "expiresAt": "2026-12-18T09:59:59.000Z"
+      }
+    },
+    { "command": { "type": "ping", "payload": {}, "issuedAt": "2026-12-18T10:04:00.000Z" } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-1", "status": "rejected", "reason": "issued-in-future" },
+        "count": 1
+      },
+      { "source": "server", "match": { "cmdId": "cmd-2", "status": "rejected", "reason": "expired" }, "count": 1 },
+      { "source": "server", "match": { "cmdId": "cmd-3", "status": "executed" }, "count": 1 }
+    ],
+    "errors": [6102, 6102],
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-1", "code": 6102, "reason": "issued-in-future" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-2", "code": 6102, "reason": "expired" },
+        "count": 1
+      }
+    ]
+  },
+  "notes": ["commands.maxClockSkewSec defaults to 300: issuedAt 10:04 (+240 s) is accepted, 10:10 (+600 s) is not."]
+}

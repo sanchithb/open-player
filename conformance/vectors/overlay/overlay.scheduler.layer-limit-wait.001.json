@@ -1,0 +1,85 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.layer-limit-wait.001",
+  "title": "§S7.7 rules 1–2: the osd layer shows two instances; a third without preempt waits and starts when a slot frees",
+  "spec": ["S7.7"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "a",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "FIRST" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "b",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 10000 },
+          "content": { "text": "SECOND" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "c",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "THIRD" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 4999 },
+    {
+      "assert": {
+        "events": {
+          "mode": "subsequence",
+          "items": [],
+          "absent": [{ "type": "overlay:shown", "match": { "id": "c" } }]
+        }
+      }
+    },
+    { "advanceMs": 1, "comment": "t = 5 s: a ends, c takes its slot" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown", "overlay:hidden"],
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "a", "layer": "osd" } },
+        { "type": "overlay:shown", "match": { "id": "b" } },
+        { "type": "overlay:hidden", "match": { "id": "a", "reason": "expired" } },
+        { "type": "overlay:shown", "match": { "id": "c", "instance": 1 } }
+      ]
+    },
+    "rects": { "mode": "contains", "items": [{ "id": "b", "layer": "osd" }, { "id": "c", "layer": "osd" }] }
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.inband.dedupe-and-foreign.001",
+  "title": "§S7.5: an event id is used once per content (a repeated delivery is ignored); other schemes and classes are ignored",
+  "spec": ["S7.5"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["inbandOverlays", "scriptedEngine", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/inband.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "emit": [
+        {
+          "type": "metadata",
+          "source": "emsg",
+          "scheme": "https://openplayer.dev/scheme/overlay/v1",
+          "value": "json",
+          "id": "7",
+          "startTime": 2,
+          "payload": {
+            "$base64": {
+              "$signed": {
+                "id": "ib-once",
+                "kind": "osd",
+                "timing": { "durationMs": 10000 },
+                "content": { "text": "ONLY ONCE" },
+                "meta": { "issuer": "packager.test" }
+              },
+              "kid": "test-ovl-2026"
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "source": "emsg",
+          "scheme": "urn:example:other",
+          "value": "json",
+          "id": "8",
+          "startTime": 2,
+          "payload": {
+            "$base64": {
+              "$signed": {
+                "id": "ib-foreign",
+                "kind": "osd",
+                "timing": { "durationMs": 3000 },
+                "content": { "text": "NOT OURS" },
+                "meta": { "issuer": "packager.test" }
+              },
+              "kid": "test-ovl-2026"
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "source": "daterange",
+          "scheme": "com.example.other",
+          "id": "9",
+          "startTime": 2,
+          "payload": {
+            "ID": "9",
+            "CLASS": "com.example.other",
+            "X-OP-PAYLOAD": {
+              "$base64url": {
+                "$signed": {
+                  "id": "ib-foreign-hls",
+                  "kind": "osd",
+                  "timing": { "durationMs": 3000 },
+                  "content": { "text": "NOT OURS" },
+                  "meta": { "issuer": "packager.test" }
+                },
+                "kid": "test-ovl-2026"
+              }
+            }
+          }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "emit": { "type": "timeupdate", "position": 2 } },
+    { "advanceMs": 0 },
+    {
+      "emit": {
+        "type": "metadata",
+        "source": "emsg",
+        "scheme": "https://openplayer.dev/scheme/overlay/v1",
+        "value": "json",
+        "id": "7",
+        "startTime": 2,
+        "payload": {
+          "$base64": {
+            "$signed": {
+              "id": "ib-once",
+              "kind": "osd",
+              "timing": { "durationMs": 10000 },
+              "content": { "text": "ONLY ONCE" },
+              "meta": { "issuer": "packager.test" }
+            },
+            "kid": "test-ovl-2026"
+          }
+        }
+      },
+      "comment": "the same event again (engines re-deliver events after a seek or a manifest refresh)"
+    },
+    { "advanceMs": 0 },
+    { "emit": { "type": "timeupdate", "position": 3 } },
+    { "advanceMs": 0 },
+    { "advanceMs": 2000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown", "overlay:hidden"],
+      "items": [{ "type": "overlay:shown", "match": { "id": "ib-once", "instance": 1, "source": "inband-dash" } }]
+    },
+    "errors": []
+  }
+}

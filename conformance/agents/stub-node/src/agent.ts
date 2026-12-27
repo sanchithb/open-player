@@ -5,7 +5,8 @@
  */
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { isPlainObject, type JsonObject, type JsonValue, type LogRecord } from "@openplayer/core";
+import { MemoryStorage, isPlainObject, type JsonObject, type JsonValue, type LogRecord } from "@openplayer/core";
+import { commandServerFallback } from "./net.js";
 import { MockHttp } from "@openplayer/core/testing";
 import { HarnessPlayer, NotSupportedError, PlayerCallError, SPEC_VERSION, STUB_VERSION, UnknownMethodError, toJson, type AgentServices, type CreateParams } from "./player.js";
 import type { Resources } from "./resources.js";
@@ -46,6 +47,8 @@ export class StubAgent {
   private eventSeq = 0;
   private readonly analytics: JsonObject[] = [];
   private readonly logs: JsonObject[] = [];
+  private readonly acks: JsonObject[] = [];
+  private storage = new MemoryStorage();
   readonly capabilities: string[];
 
   constructor(
@@ -54,9 +57,12 @@ export class StubAgent {
     private readonly opts: { bundleDir?: string; verbose?: boolean } = {},
   ) {
     this.http = new MockHttp();
+    this.http.fallback = commandServerFallback;
     this.capabilities = [
       "scriptedEngine", "virtualClock", "seededRandom", "fixedTextMetrics", "netMock", "overlayRects", "stateCapture",
       "analyticsCapture", "logCapture", "viewResize", "tokenProviders", "platformDefaults", "profileInjection", "testPlugins",
+      "ackCapture", "appLifecycle", "overlayInput", "overlaySurface", "overlayScheduler", "inbandOverlays", "commandChannel",
+      "commandTransport:websocket", "commandTransport:sse", "commandTransport:poll",
       ...resources.mapper.sourceIds().map((s) => `errorMapping:${s}`),
     ];
   }
@@ -178,6 +184,33 @@ export class StubAgent {
         if (p.clear === true) this.logs.length = 0;
         return { records };
       }
+      case "capture.acks": {
+        const acks = [...this.acks];
+        if (p.clear === true) this.acks.length = 0;
+        return { acks };
+      }
+      case "overlay.host":
+        return { host: this.player ? (this.player.internals.overlayHost() as JsonValue) : null };
+      case "overlay.input": {
+        const pl = this.requirePlayer();
+        if (typeof p.id !== "string" || (p.action !== "acknowledge" && p.action !== "dismiss")) throw new RpcError(RPC.INVALID_PARAMS, "id and action (acknowledge, dismiss) are required");
+        const applied = await pl.internals.overlayAction(p.id, p.action, typeof p.input === "string" ? p.input : "remote");
+        await pl.flush();
+        return { applied };
+      }
+      case "app.lifecycle": {
+        const pl = this.requirePlayer();
+        pl.internals.setAppBackground(p.background === true);
+        await pl.flush();
+        return {};
+      }
+      case "overlay.surface": {
+        const pl = this.requirePlayer();
+        if (typeof p.surface !== "string") throw new RpcError(RPC.INVALID_PARAMS, "surface is required");
+        pl.internals.setUnrenderableSurface(p.on === true, p.surface);
+        await pl.flush();
+        return {};
+      }
       case "capture.requests": {
         const requests = this.http.captured.map((r) => ({ ...r }));
         if (p.clear === true) this.http.captured.length = 0;
@@ -237,6 +270,8 @@ export class StubAgent {
         this.http.reset();
         this.analytics.length = 0;
         this.logs.length = 0;
+        this.acks.length = 0;
+        this.storage = new MemoryStorage();
         this.subscribed = null;
         return {};
       }
@@ -259,6 +294,8 @@ export class StubAgent {
       emit: (type: string, data: JsonObject) => this.emitEvent(type, data),
       log: (record: LogRecord) => this.log(record),
       analytics: (r: { sink: string; purpose: string; event: JsonObject }) => this.analytics.push({ sink: r.sink, purpose: r.purpose, event: r.event }),
+      acks: (a: JsonObject) => this.acks.push(a),
+      storage: this.storage,
       bundleDir: this.opts.bundleDir ?? path.join(this.resources.repoRoot, "conformance", "bundle"),
       platformDefaults: {},
     };

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.schema-invalid.001",
+  "title": "§S12.2 step 1: an envelope or payload that fails the schema is rejected schema-invalid (6107)",
+  "spec": ["S12.2", "S12.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "overlay.hide", "payload": {} }, "comment": "payload.id is required" },
+    { "command": { "type": "ping", "payload": {} }, "omit": ["expiresAt"] },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "rejected" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-1", "status": "rejected", "reason": "schema-invalid", "details": { "code": 6107 } },
+        "count": 1
+      },
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-2", "status": "rejected", "reason": "schema-invalid" },
+        "count": 1
+      }
+    ],
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "command:rejected", "match": { "id": "cmd-1", "reason": "schema-invalid", "code": 6107 } },
+        { "type": "command:rejected", "match": { "id": "cmd-2", "reason": "schema-invalid", "code": 6107 } }
+      ]
+    },
+    "errors": [6107, 6107],
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-1", "code": 6107, "reason": "invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-2", "code": 6107, "reason": "invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.unparseable.001",
+  "title": "§S12.2: messages without a parseable envelope header are ignored without an ack; later commands still run",
+  "spec": ["S12.2", "S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "raw": "{not json", "via": "poll" },
+    { "command": { "type": "ping", "payload": {} }, "omit": ["id", "issuer", "seq"], "sign": false },
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "cmdId": { "$not": "cmd-3" } }, "absent": true },
+      { "source": "server", "match": { "cmdId": "cmd-3" }, "order": ["received", "executed"] }
+    ],
+    "errors": []
+  }
+}

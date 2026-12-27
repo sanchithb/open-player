@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/diagnostics-bundle/v1.json",
+  "title": "DiagnosticsBundle",
+  "description": "On-demand diagnostics upload (§S11): the ring buffer plus a snapshot, sent for a logs.upload command, DiagnosticsApi.uploadLogs() or Report a problem (§S13.5). POSTed as application/json (gzip when the platform can compress) to logging.remote.url, which answers 200 with a DiagnosticsBundleResponse carrying the support ticket ID; without logging.remote.url, uploadLogs() rejects with 9002 and logs.upload is acked failed. Diagnostics data: sent only with diagnostics consent (§S17.1).",
+  "x-spec": "S11",
+  "type": "object",
+  "properties": {
+    "schema": { "type": "string", "minLength": 1, "pattern": "^openplayer\\.diagnostics/1\\.(0|[1-9][0-9]*)$", "description": "Diagnostics format version openplayer.diagnostics/1.<minor>; this schema describes 1.0." },
+    "bundle_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7", "description": "Unique bundle ID; a re-send keeps it." },
+    "created_at": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Time the bundle was assembled." },
+    "trigger": { "type": "string", "enum": ["command", "api", "user"], "description": "command: logs.upload (§S12.3); api: DiagnosticsApi.uploadLogs(); user: Report a problem on the error screen or in settings (§S13.5, §S14.6)." },
+    "ticket": { "type": ["string", "null"], "minLength": 1, "description": "Ticket reference supplied by the requester (logs.upload ticket or uploadLogs option); null when none." },
+    "command_id": { "type": ["string", "null"], "minLength": 1, "description": "Envelope id of the logs.upload command; null for other triggers." },
+    "range": {
+      "title": "DiagnosticsBundleRange",
+      "description": "Selection applied to the ring buffer.",
+      "x-spec": "S12.3",
+      "type": "object",
+      "properties": {
+        "since": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+            { "type": "null" }
+          ],
+          "description": "Oldest record time included; null for the start of the ring buffer."
+        },
+        "until": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+            { "type": "null" }
+          ],
+          "description": "Newest record time included; null for now."
+        },
+        "level": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LogLevel", "description": "Lowest level included." }
+      },
+      "required": ["since", "until", "level"],
+      "additionalProperties": false
+    },
+    "context": { "$ref": "https://openplayer.dev/schemas/log-record/v1.json#/$defs/LogContext", "description": "Device, app and package." },
+    "snapshot": { "$ref": "#/$defs/DiagnosticsBundleSnapshot", "description": "State of the player when the bundle was made (§S11)." },
+    "logs": {
+      "type": "array",
+      "items": { "$ref": "https://openplayer.dev/schemas/log-record/v1.json", "description": "A record without its context member." },
+      "description": "Ring-buffer records selected by range, oldest first."
+    },
+    "dead_letters": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/DiagnosticsDeadLetter", "description": "A rejected batch." },
+      "description": "Batches of critical sinks rejected with HTTP 400 and kept in the dead-letter store (§S10.7 rule 3)."
+    }
+  },
+  "required": ["schema", "bundle_id", "created_at", "trigger", "ticket", "command_id", "range", "context", "snapshot", "logs", "dead_letters"],
+  "additionalProperties": false,
+  "$defs": {
+    "DiagnosticsBundleSnapshot": {
+      "title": "DiagnosticsBundleSnapshot",
+      "description": "Diagnostics snapshot (§S11): versions, configuration hash, capabilities, current stats and the last errors.",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "versions": { "$ref": "https://openplayer.dev/schemas/log-record/v1.json#/$defs/DiagnosticsVersions", "description": "Versions." },
+        "config_hash": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex", "description": "SHA-256 of the JCS (RFC 8785) serialisation of the merged configuration (§S4.2), as in player_init." },
+        "compliance_profiles": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }, "uniqueItems": true, "description": "Active compliance profiles (§S18)." },
+        "capabilities": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/CapabilityReportData", "description": "Capabilities, as in the capability_report event." },
+        "stats": { "$ref": "#/$defs/DiagnosticsBundleStats", "description": "Current playback statistics." },
+        "errors": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DiagnosticsBundleError", "description": "An error." },
+          "maxItems": 20,
+          "description": "The last errors of any severity, oldest first: at most 20 (§S11)."
+        }
+      },
+      "required": ["versions", "config_hash", "compliance_profiles", "capabilities", "stats", "errors"],
+      "additionalProperties": false
+    },
+    "DiagnosticsBundleStats": {
+      "title": "DiagnosticsBundleStats",
+      "description": "Current statistics: the content of the stats overlay (§S11).",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7" },
+            { "type": "null" }
+          ],
+          "description": "Active session; null when none."
+        },
+        "state": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsPlayerState", "description": "State-machine state." },
+        "playback": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEventPlayback" },
+            { "type": "null" }
+          ],
+          "description": "Playback state as in analytics events; null without a session."
+        },
+        "format": { "type": ["string", "null"], "enum": ["dash", "hls", "mss", "progressive", "mpegts-udp", "rtp", "rtsp", "whep", "local", null], "description": "Detected format; null without a source." },
+        "key_system": { "type": ["string", "null"], "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name in use; null for clear content." },
+        "robustness": { "type": ["string", "null"], "minLength": 1, "description": "Video robustness in use; null when none." },
+        "security_level": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsSecurityLevel" },
+            { "type": "null" }
+          ],
+          "description": "DRM security level; null for clear content."
+        },
+        "hdcp": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsHdcpVersion" },
+            { "type": "null" }
+          ],
+          "description": "HDCP version of the output; null when unknown."
+        },
+        "decoded_frames": { "type": ["integer", "null"], "minimum": 0, "description": "Decoded frames since the session started; null when unknown." },
+        "dropped_frames": { "type": ["integer", "null"], "minimum": 0, "description": "Dropped frames since the session started; null when unknown." }
+      },
+      "required": [
+        "session_id", "state", "playback", "format", "key_system", "robustness", "security_level", "hdcp", "decoded_frames", "dropped_frames"
+      ],
+      "additionalProperties": false
+    },
+    "DiagnosticsBundleError": {
+      "title": "DiagnosticsBundleError",
+      "description": "One recent error.",
+      "x-spec": "S11",
+      "type": "object",
+      "properties": {
+        "ts": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "When it was raised." },
+        "session_id": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7" },
+            { "type": "null" }
+          ],
+          "description": "Session; null when none."
+        },
+        "error": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/ErrorData", "description": "The error, as in the analytics error event." }
+      },
+      "required": ["ts", "session_id", "error"],
+      "additionalProperties": false
+    },
+    "DiagnosticsDeadLetter": {
+      "title": "DiagnosticsDeadLetter",
+      "description": "A batch a critical sink rejected with HTTP 400 (§S10.7 rule 3).",
+      "x-spec": "S10.7",
+      "type": "object",
+      "properties": {
+        "sink_id": { "type": "string", "minLength": 1, "description": "analytics.sinks[].id." },
+        "rejected_at": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "When the sink rejected it." },
+        "http_status": { "type": "integer", "minimum": 400, "maximum": 499, "description": "Status of the rejection (400)." },
+        "batch": { "$ref": "https://openplayer.dev/schemas/analytics-batch/v1.json", "description": "The rejected batch, unchanged." }
+      },
+      "required": ["sink_id", "rejected_at", "http_status", "batch"],
+      "additionalProperties": false
+    }
+  }
+}

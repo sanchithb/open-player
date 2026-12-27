@@ -1,0 +1,43 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.inband.real-dash.001",
+  "title": "§S7.5 with a real engine: DASH MPD EventStream and emsg (JSON, CBOR, ID3 TXXX and PRIV) overlays from the reference stream",
+  "spec": ["S7.5", "S5", "S19.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["realMedia", "inbandOverlays", "analyticsCapture", "format:dash"],
+  "clock": "real",
+  "config": { "$ref": "configs/inband.json", "playback": { "muted": true }, "streaming": { "stallWatchdogMs": 30000 } },
+  "source": "stream:dash-overlay-events",
+  "steps": [
+    { "call": "load", "saveAs": "load1", "timeoutMs": 20000 },
+    { "call": "play", "saveAs": "play1", "timeoutMs": 20000 },
+    { "waitFor": { "event": "overlay:shown", "match": { "id": "ib-id3-priv" } }, "timeoutMs": 40000 },
+    {
+      "waitFor": { "analytics": "command_rejected", "data": { "command_id": "ib-dash-unsigned" } },
+      "timeoutMs": 40000,
+      "comment": "the unsigned overlay is rejected (6001)"
+    }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "ib-dash-mpd", "source": "inband-dash" } },
+        { "type": "overlay:shown", "match": { "id": "ib-dash-emsg", "source": "inband-dash" } },
+        { "type": "overlay:shown", "match": { "id": "ib-dash-cbor", "source": "inband-dash" } },
+        { "type": "overlay:shown", "match": { "id": "ib-id3-txxx", "source": "inband-id3" } },
+        { "type": "overlay:shown", "match": { "id": "ib-id3-priv", "source": "inband-id3" } }
+      ],
+      "absent": [{ "type": "overlay:shown", "match": { "id": "ib-dash-unsigned" } }]
+    },
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "inband", "command_id": "ib-dash-unsigned", "code": 6001, "reason": "signature-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.host.dom-app-scope.001",
+  "title": "§S7.6 web: app scope is a fixed, full-viewport host at overlays.host.zIndex appended to document.body",
+  "spec": ["S7.6"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayDom", "overlayScheduler", "virtualClock", "fixedTextMetrics"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "host": { "scope": "app", "zIndex": 2147480000 } }
+  },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "app-osd",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "APP SCOPE" }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "overlayHost": {
+      "scope": "app",
+      "parent": "body",
+      "position": "fixed",
+      "zIndex": 2147480000,
+      "attached": true,
+      "instances": { "$len": 1 }
+    }
+  }
+}

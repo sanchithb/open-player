@@ -1,0 +1,35 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.transport.poll.001",
+  "title": "§S12.1 poll: X-OpenPlayer-Cursor and If-None-Match after the first poll, the next poll at intervalSec × U(0.9, 1.1)",
+  "spec": ["S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:poll"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 53999 },
+    { "sleepMs": 300 },
+    { "assert": { "requests": [{ "method": "GET", "urlPattern": "/poll$", "count": 1 }] } },
+    { "command": { "type": "ping", "payload": {} }, "via": "poll" },
+    { "advanceMs": 12001, "comment": "≤ 66 s: the second poll" },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "requests": [
+      { "method": "GET", "urlPattern": "/poll$", "headers": { "x-openplayer-cursor": null } },
+      { "method": "GET", "urlPattern": "/poll$", "headers": { "x-openplayer-cursor": "c1", "if-none-match": "\"c1\"" } }
+    ]
+  }
+}

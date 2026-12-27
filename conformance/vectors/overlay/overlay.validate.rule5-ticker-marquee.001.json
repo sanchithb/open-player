@@ -1,0 +1,113 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule5-ticker-marquee.001",
+  "title": "§S7.4 rule 5: a ticker needs motion scroll; a marquee needs motion marquee or bounce and layout.maxWidth (6004)",
+  "spec": ["S7.4", "S7.9"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [{ "id": "tk-none", "kind": "ticker", "content": { "text": "BREAKING NEWS" } }],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "tk-marquee",
+          "kind": "ticker",
+          "content": { "text": "BREAKING NEWS" },
+          "motion": { "type": "marquee" }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [{ "id": "mq-width", "kind": "marquee", "content": { "text": "SALE" }, "motion": { "type": "marquee" } }],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "mq-scroll",
+          "kind": "marquee",
+          "content": { "text": "SALE" },
+          "motion": { "type": "scroll" },
+          "layout": { "maxWidth": "40%" }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "tk-ok",
+          "kind": "ticker",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "BREAKING NEWS" },
+          "motion": { "type": "scroll" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "mq-ok",
+          "kind": "marquee",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "SALE" },
+          "motion": { "type": "bounce" },
+          "layout": { "maxWidth": "40%" }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "mq-ok", "layer": "osd" } },
+        { "type": "overlay:shown", "match": { "id": "tk-ok", "layer": "ticker" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "tk-none", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "tk-marquee", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "mq-width", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "mq-scroll", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.window-skip.001",
+  "title": "§S7.7 rule 5: instances outside timing.window are skipped, not shifted (instance numbers still count)",
+  "spec": ["S7.7", "S7.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "win",
+          "kind": "osd",
+          "scope": "global",
+          "timing": {
+            "durationMs": 5000,
+            "repeat": { "count": 4, "intervalMs": 600000, "jitterMs": 0 },
+            "window": { "from": "10:15", "to": "10:25", "tz": "UTC" }
+          },
+          "content": { "text": "IN WINDOW" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1800000, "comment": "10:00 and 10:10 skipped, 10:20 shown, 10:30 skipped" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown"],
+      "items": [{ "type": "overlay:shown", "match": { "id": "win", "instance": 3 } }]
+    },
+    "analytics": [
+      { "event": "overlay_displayed", "data": { "overlay_id": "win" }, "count": 1 },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "win", "instance": 3, "shown_at": "2026-12-18T10:20:00.000Z" },
+        "count": 1
+      }
+    ]
+  }
+}

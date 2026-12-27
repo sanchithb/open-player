@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/streams-catalogue/v1.json",
+  "title": "StreamsCatalogue",
+  "description": "Reference stream catalogue, conformance/streams.json (§S19.3): every stream a vector can name as source \"stream:<id>\", with its URL, format, codecs, protection, features and licence. BE-7 generates the project's streams from openly licensed films; public test assets are listed under their own terms. A stream stays status planned (url null) until its recipe has run and the result is published.",
+  "x-spec": "S19.3",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string", "const": "https://openplayer.dev/schemas/streams-catalogue/v1.json", "description": "This schema's $id." },
+    "specVersion": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion", "description": "Spec version of the catalogue." },
+    "streams": { "type": "array", "items": { "$ref": "#/$defs/StreamsCatalogueEntry" }, "description": "Streams; ids are unique." }
+  },
+  "required": ["streams"],
+  "additionalProperties": false,
+  "$defs": {
+    "StreamsCatalogueEntry": {
+      "title": "StreamsCatalogueEntry",
+      "description": "One reference stream.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64, "description": "Stream id used as stream:<id>." },
+        "title": { "type": "string", "minLength": 1, "description": "Human-readable description." },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "available"],
+          "x-enum-descriptions": { "planned": "Specified, not yet produced: url is null; vectors with a real engine that name it end as error.", "available": "Published at url." },
+          "description": "Production status."
+        },
+        "url": {
+          "description": "Manifest or file URL; null while planned. A URL of the form local:/<path> names a resource of the local media server of tools/test-streams (BE-7, §S19.3): a runner resolves it by appending <path> to that server's base URL, which is its origin (default http://127.0.0.1:8700) optionally followed by a fault prefix /fault/<spec>.",
+          "oneOf": [{ "type": "string", "format": "uri", "pattern": "^((https|http|udp|rtp|rtsp)://|local:/[^/])" }, { "type": "null" }]
+        },
+        "format": {
+          "type": "string",
+          "enum": ["dash", "hls", "ll-dash", "ll-hls", "mss", "progressive", "mpegts-udp", "rtp"],
+          "description": "Delivery format (§S19.3 Formats)."
+        },
+        "container": { "type": "string", "enum": ["fmp4", "cmaf", "ts", "mp4", "webm", "mp3", "aac"], "description": "Segment or file container." },
+        "codecs": {
+          "title": "StreamsCatalogueCodecs",
+          "description": "Codecs by track type, RFC 6381 strings where they exist (avc1.64001f, hvc1.2.4.L123.B0, mp4a.40.2, ec-3 …) and format names for text (wvtt, stpp, cea-608 …).",
+          "type": "object",
+          "properties": {
+            "video": { "type": "array", "items": { "type": "string", "minLength": 1 }, "default": [], "description": "Video codecs." },
+            "audio": { "type": "array", "items": { "type": "string", "minLength": 1 }, "default": [], "description": "Audio codecs." },
+            "text": { "type": "array", "items": { "type": "string", "minLength": 1 }, "default": [], "description": "Text formats." }
+          },
+          "additionalProperties": false
+        },
+        "hdr": { "type": "array", "items": { "type": "string", "enum": ["hdr10", "hdr10plus", "hlg", "dolby-vision-5", "dolby-vision-8.1"] }, "uniqueItems": true, "default": [], "description": "HDR formats (§S19.3 HDR)." },
+        "drm": {
+          "description": "Protection: one entry per key system and scheme; empty for clear content.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/StreamsCatalogueProtection" },
+          "default": []
+        },
+        "features": {
+          "description": "Features the stream exercises, kebab-case (multi-period, segment-timeline, byte-ranges, discontinuities, i-frame-playlist, key-rotation, clear-lead, multi-key, overlay-events-dash, overlay-events-hls, overlay-events-id3, overlay-events-ts, scte35, interstitials, alternative-mpd, thumbnails-sprite, thumbnails-bif, thumbnails-vtt, thumbnails-dash-tiles, thumbnails-hls-image, multi-audio, audio-description, subtitles …).",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "uniqueItems": true,
+          "default": []
+        },
+        "durationSec": { "type": ["number", "null"], "minimum": 0, "x-unit": "s", "description": "Duration; null for live." },
+        "live": { "type": "boolean", "default": false, "description": "Live (or simulated live) presentation." },
+        "licence": { "$ref": "#/$defs/StreamsCatalogueLicence", "description": "Licence of the content." },
+        "generator": { "type": ["string", "null"], "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "BE-7 recipe that produces the stream (op-cli streams build <recipe>); null for third-party assets." },
+        "notes": { "type": "string", "description": "Free text." }
+      },
+      "required": ["id", "title", "status", "url", "format", "codecs", "drm", "features", "licence", "generator"],
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "type": "object", "properties": { "status": { "const": "planned" } }, "required": ["status"] }, "then": { "type": "object", "properties": { "url": { "type": "null" } } } },
+        { "if": { "type": "object", "properties": { "status": { "const": "available" } }, "required": ["status"] }, "then": { "type": "object", "properties": { "url": { "type": "string" } } } }
+      ]
+    },
+    "StreamsCatalogueProtection": {
+      "title": "StreamsCatalogueProtection",
+      "description": "One protection of a stream.",
+      "type": "object",
+      "properties": {
+        "system": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/KeySystemName", "description": "Key system." },
+        "scheme": { "type": "string", "enum": ["cenc", "cbcs", "cbc1", "cens", "aes-128", "sample-aes"], "description": "Encryption scheme." },
+        "licenseUrl": { "type": ["string", "null"], "description": "Lab license service URL (§S6.12), or local:/<path> on the local media server (resolved as url is); null while planned." }
+      },
+      "required": ["system", "scheme"],
+      "additionalProperties": false
+    },
+    "StreamsCatalogueLicence": {
+      "title": "StreamsCatalogueLicence",
+      "description": "Licence of the content.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "SPDX identifier where one exists (CC-BY-3.0, CC-BY-4.0), otherwise the licence name." },
+        "url": { "type": "string", "format": "uri", "description": "Licence text." },
+        "attribution": { "type": "string", "description": "Attribution required by the licence." }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    }
+  }
+}

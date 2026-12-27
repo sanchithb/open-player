@@ -1,0 +1,33 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.ack.retry.001",
+  "title": "§S12.4: a failed ack POST is retried after max(backoff, Retry-After) and the batch delivered",
+  "spec": ["S12.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:poll"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "commandServer": { "acks": [{ "status": 503, "retryAfterSec": 5, "times": 1 }, { "status": 200 }] },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" }, "source": "agent" }, "timeoutMs": 10000 },
+    { "sleepMs": 300, "comment": "the first POST is answered 503 (Retry-After 5)" },
+    { "advanceMs": 4999 },
+    { "assert": { "acks": [{ "source": "server", "match": { "cmdId": "cmd-1" }, "absent": true }] } },
+    { "advanceMs": 1 },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [{ "source": "server", "match": { "cmdId": "cmd-1" }, "order": ["received", "executed"] }],
+    "requests": [{ "method": "POST", "urlPattern": "/cmd/command\\.ack\\.retry\\.001/acks$", "count": 2 }]
+  }
+}

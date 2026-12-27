@@ -2,6 +2,7 @@
 #pragma once
 
 #include "openplayer/schema/generated/schema_support.hpp"
+#include "openplayer/schema/generated/command_ws_message.hpp"
 #include "openplayer/schema/generated/common.hpp"
 #include "openplayer/schema/generated/harness_protocol.hpp"
 #include "openplayer/schema/generated/host_context.hpp"
@@ -13,6 +14,9 @@ struct ConformanceVector;
 struct ConformanceVectorPlatforms;
 struct ConformanceVectorHarness;
 struct ConformanceVectorSource;
+struct ConformanceCommandServer;
+struct ConformanceCommandServerRefuse;
+struct ConformanceAckResponse;
 struct ConformanceExpectations;
 struct ConformanceExpectationsEvents;
 struct ConformanceEventsExpectation;
@@ -25,6 +29,7 @@ struct ConformanceRectsExpectation;
 struct ConformanceRectItem;
 struct ConformanceErrorsExpectation;
 struct ConformanceErrorsSelection;
+struct ConformanceAckExpectation;
 struct ConformanceScreenshotExpectation;
 struct ConformanceVectorNotes;
 struct ConformanceExpectedError;
@@ -46,6 +51,15 @@ struct ConformanceCreateOptions;
 struct ConformanceDestroyStep;
 struct ConformanceResetStep;
 struct ConformanceMapErrorStep;
+struct ConformanceCommandStep;
+struct ConformanceCommandServerStep;
+struct ConformanceCommandServerControl;
+struct ConformanceCommandServerControlRefuse;
+struct ConformanceCommandServerControlError;
+struct ConformanceBackgroundStep;
+struct ConformanceTamperStep;
+struct ConformanceOverlayInputStep;
+struct ConformanceSurfaceStep;
 
 /// "all", or the platform IDs the vector applies to; on other platforms the verdict is not-applicable.
 ///
@@ -108,7 +122,51 @@ struct ConformanceVectorSource {
     bool operator==(const ConformanceVectorSource&) const = default;
 };
 
-/// One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError) selects its kind; every step may carry comment.
+/// Transports that refuse service from the start.
+struct ConformanceCommandServerRefuse {
+    /// Refuse WebSocket connections.
+    std::optional<bool> websocket;
+    /// Answer 503 to SSE requests.
+    std::optional<bool> sse;
+    /// Answer 503 to polls.
+    std::optional<bool> poll;
+
+    bool operator==(const ConformanceCommandServerRefuse&) const = default;
+};
+
+/// One answer of the command server to POST acks: the status (2xx accepts the batch) and Retry-After, for times requests (absent: every following request).
+struct ConformanceAckResponse {
+    /// HTTP status.
+    std::int64_t status{};
+    /// Retry-After header.
+    std::optional<std::int64_t> retry_after_sec;
+    /// Number of requests answered so.
+    std::optional<std::int64_t> times;
+
+    bool operator==(const ConformanceAckResponse&) const = default;
+};
+
+/// The runner's per-vector command server (§S12.1, §S16.2): the keyset it serves at cmd:keyset (keys use the public halves of conformance/fixtures/keys; absent: test-cmd-2026 authorised for every type of issuer sms.test and tenant conformance, and test-ovl-2026 for overlays of tenant conformance; signedBy names the root key, default test-root-2026), and the initial behaviour of ConformanceCommandServerControl.
+struct ConformanceCommandServer {
+    /// {keys: [{kid, nbf?, exp?, op}], iat?, signedBy?}.
+    std::optional<nlohmann::json> keyset;
+    /// Transports that refuse service from the start.
+    std::optional<ConformanceCommandServerRefuse> refuse;
+    /// Answers of POST acks in order; the last one repeats (default 200).
+    std::optional<std::vector<ConformanceAckResponse>> acks;
+    /// Answer WebSocket ack batches with acked.
+    ///
+    /// Default: `true`.
+    std::optional<bool> ack_confirm;
+    /// Answer WebSocket pings with pong.
+    ///
+    /// Default: `true`.
+    std::optional<bool> pong;
+
+    bool operator==(const ConformanceCommandServer&) const = default;
+};
+
+/// One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError, command, commandServer, background, tamper, overlayInput, surface) selects its kind; every step may carry comment.
 using ConformanceStep = nlohmann::json;
 
 /// Comparison mode.
@@ -284,6 +342,32 @@ struct ConformanceErrorsExpectation {
     bool operator==(const ConformanceErrorsExpectation&) const = default;
 };
 
+/// Which capture.
+///
+/// Default: `"agent"`.
+enum class ConformanceAckExpectationSource {
+    kAgent,
+    kServer,
+};
+
+/// Expected acknowledgements (§S12.4) among those captured by the agent (source agent, capture.acks: every ack the player queued, in order) or received by the runner's command server (source server: every ack of every batch it was sent, in arrival order, with via http or websocket and the batchId). match is a ConformanceMatcher for one ack; count is exact; absent true: none may match; otherwise at least one.
+struct ConformanceAckExpectation {
+    /// Matcher for one ack.
+    ConformanceMatcher match{};
+    /// Which capture.
+    ///
+    /// Default: `"agent"`.
+    std::optional<ConformanceAckExpectationSource> source;
+    /// Exact number of matching acks.
+    std::optional<std::int64_t> count;
+    /// No ack may match.
+    std::optional<bool> absent;
+    /// Statuses (or status:reason) of the matching acks, in order (exact).
+    std::optional<std::vector<std::string>> order;
+
+    bool operator==(const ConformanceAckExpectation&) const = default;
+};
+
 /// Golden comparison of a screenshot (§S19.4): SSIM on the luma channel against conformance/expected/<platform>/<vector id>/<name>.png. Not evaluated (reported as skipped) when the agent lacks the screenshot capability.
 struct ConformanceScreenshotExpectation {
     /// Minimum SSIM.
@@ -310,6 +394,10 @@ struct ConformanceExpectations {
     std::optional<ConformanceRectsExpectation> rects;
     /// Error codes.
     std::optional<ConformanceErrorsExpectation> errors;
+    /// Command acknowledgements (§S12.4).
+    std::optional<std::vector<ConformanceAckExpectation>> acks;
+    /// Matcher for the overlay.host result's host member (capability overlayDom).
+    std::optional<ConformanceMatcher> overlay_host;
     /// Screenshot comparisons by name.
     std::optional<std::map<std::string, ConformanceScreenshotExpectation>> screenshots;
 
@@ -363,6 +451,8 @@ struct ConformanceVector {
     std::optional<HostContext> host;
     /// Source used by call steps for load without args: "stream:<id>" from conformance/streams.json, or an inline Source (§S2.1). With harness.engine scripted the stream need not exist (a planned stream's placeholder URL is used).
     std::optional<ConformanceVectorSource> source;
+    /// Keyset and initial behaviour of the runner's command server for this vector (§S12.1). Strings cmd:ws, cmd:sse, cmd:poll, cmd:acks and cmd:keyset anywhere in config, configOverrides, host, call arguments and steps are resolved to the endpoints of this vector's URL space on the command server.
+    std::optional<ConformanceCommandServer> command_server;
     /// Network trace applied before the first step (§S19.5): net.profile in the agent, or op-netem.
     ///
     /// Default: `null`.
@@ -415,7 +505,15 @@ struct ConformanceCallStep {
     bool operator==(const ConformanceCallStep&) const = default;
 };
 
-/// What waitFor waits for; exactly one of event, state, analytics and call. event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled.
+/// Where ack looks: the runner's command server or capture.acks.
+///
+/// Default: `"server"`.
+enum class ConformanceWaitConditionSource {
+    kServer,
+    kAgent,
+};
+
+/// What waitFor waits for; exactly one of event, state, analytics, call and ack. ack: at least count (default 1) acknowledgements matching the ack matcher were received by the runner's command server (source server, the default) or captured by the agent (source agent, capture.acks). event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled.
 struct ConformanceWaitCondition {
     /// Player event type.
     std::optional<std::string> event;
@@ -429,6 +527,16 @@ struct ConformanceWaitCondition {
     std::optional<ConformanceMatcher> data;
     /// saveAs of a call step with await false.
     std::optional<ConformanceSaveName> call;
+    /// Matcher for one acknowledgement {cmdId, issuer, seq, deviceId, status, reason, ts, details} (§S12.4).
+    std::optional<ConformanceMatcher> ack;
+    /// Where ack looks: the runner's command server or capture.acks.
+    ///
+    /// Default: `"server"`.
+    std::optional<ConformanceWaitConditionSource> source;
+    /// Number of matching acknowledgements to wait for.
+    ///
+    /// Default: `1`.
+    std::optional<std::int64_t> count;
 
     bool operator==(const ConformanceWaitCondition&) const = default;
 };
@@ -622,6 +730,131 @@ struct ConformanceMapErrorStep {
     bool operator==(const ConformanceMapErrorStep&) const = default;
 };
 
+/// Transport; default: the type of the vector's first commands.transports entry.
+enum class ConformanceCommandStepVia {
+    kWebsocket,
+    kSse,
+    kPoll,
+};
+
+/// Pushes one command through the runner's command server (§S12.1, conformance/README.md "Command server") on the transport via: websocket and sse deliver it to the connected client (or to the next one that connects), poll answers it on the next poll. The runner fills absent envelope members — v 1, id cmd-<n>, seq 1000 + n (n counts the vector's command steps from 1), issuer sms.test, issuedAt harness.now, expiresAt issuedAt + 24 h, target {all: true}, payload {}, ack {required: true, levels: [received, executed, displayed, completed]} — removes the members listed in omit, then signs JCS(envelope without sig) with the test key sign. Command and commandServer steps placed before the first player step run before player.create. raw sends a text message as it is instead (unparseable messages). The step returns once the command is queued.
+struct ConformanceCommandStep {
+    /// Envelope members (§S12.2); absent members are filled as described above.
+    std::optional<nlohmann::json> command;
+    /// A message delivered as it is, instead of an envelope.
+    std::optional<std::string> raw;
+    /// Transport; default: the type of the vector's first commands.transports entry.
+    std::optional<ConformanceCommandStepVia> via;
+    /// kid of a test key of conformance/fixtures/keys (default test-cmd-2026), false for no signature, or {kid, corrupt: true} for a signature that does not verify.
+    std::optional<nlohmann::json> sign;
+    /// Envelope members removed after the defaults are filled (schema-invalid envelopes).
+    std::optional<std::vector<std::string>> omit;
+    /// Saves the envelope as sent under value.
+    std::optional<ConformanceSaveName> save_as;
+    /// Free text.
+    std::optional<std::string> comment;
+
+    bool operator==(const ConformanceCommandStep&) const = default;
+};
+
+/// Close the clients of this transport now.
+enum class ConformanceCommandServerControlDisconnect {
+    kWebsocket,
+    kSse,
+};
+
+/// Transports that refuse service.
+struct ConformanceCommandServerControlRefuse {
+    /// Refuse WebSocket connections.
+    std::optional<bool> websocket;
+    /// Answer 503 to SSE requests.
+    std::optional<bool> sse;
+    /// Answer 503 to polls.
+    std::optional<bool> poll;
+
+    bool operator==(const ConformanceCommandServerControlRefuse&) const = default;
+};
+
+/// WebSocket error sent to the connected clients, which are then closed.
+struct ConformanceCommandServerControlError {
+    /// Error code.
+    CommandWsErrorCode code{};
+    /// Retry delay.
+    std::optional<std::int64_t> retry_after_sec;
+
+    bool operator==(const ConformanceCommandServerControlError&) const = default;
+};
+
+/// Command-server behaviour: disconnect closes the connected clients of a transport; refuse makes a transport refuse connections and requests (WebSocket upgrades fail, sse and poll answer 503) until set back to false; error sends a WebSocket error message (§S12.1 codes) and closes; acks replaces the answers to ack POSTs; ackConfirm and pong turn WebSocket acked and pong replies on or off.
+struct ConformanceCommandServerControl {
+    /// Close the clients of this transport now.
+    std::optional<ConformanceCommandServerControlDisconnect> disconnect;
+    /// Transports that refuse service.
+    std::optional<ConformanceCommandServerControlRefuse> refuse;
+    /// WebSocket error sent to the connected clients, which are then closed.
+    std::optional<ConformanceCommandServerControlError> error;
+    /// Answers of POST acks in order; the last one repeats.
+    std::optional<std::vector<ConformanceAckResponse>> acks;
+    /// Answer WebSocket ack batches with acked (default true).
+    std::optional<bool> ack_confirm;
+    /// Answer WebSocket pings with pong (default true).
+    std::optional<bool> pong;
+
+    bool operator==(const ConformanceCommandServerControl&) const = default;
+};
+
+/// Changes the behaviour of the runner's command server from now on.
+struct ConformanceCommandServerStep {
+    /// The change.
+    ConformanceCommandServerControl command_server{};
+    /// Free text.
+    std::optional<std::string> comment;
+
+    bool operator==(const ConformanceCommandServerStep&) const = default;
+};
+
+/// app.lifecycle: the app goes to the background (true) or returns (false) (§S7.7 rule 10).
+struct ConformanceBackgroundStep {
+    /// In the background.
+    bool background{};
+    /// Free text.
+    std::optional<std::string> comment;
+
+    bool operator==(const ConformanceBackgroundStep&) const = default;
+};
+
+/// overlay.tamper: tampers with the overlay host (§S7.12).
+struct ConformanceTamperStep {
+    /// The tamper.
+    HarnessOverlayTamperParams tamper{};
+    /// Free text.
+    std::optional<std::string> comment;
+
+    bool operator==(const ConformanceTamperStep&) const = default;
+};
+
+/// overlay.input: a viewer acknowledges or dismisses an overlay (§S7.1); the HarnessOverlayInputResult is saved under saveAs as value.
+struct ConformanceOverlayInputStep {
+    /// The action.
+    HarnessOverlayInputParams overlay_input{};
+    /// Save the outcome.
+    std::optional<ConformanceSaveName> save_as;
+    /// Free text.
+    std::optional<std::string> comment;
+
+    bool operator==(const ConformanceOverlayInputStep&) const = default;
+};
+
+/// overlay.surface: playback enters or leaves a surface overlays cannot be drawn on (§S7.15).
+struct ConformanceSurfaceStep {
+    /// The surface change.
+    HarnessOverlaySurfaceParams surface{};
+    /// Free text.
+    std::optional<std::string> comment;
+
+    bool operator==(const ConformanceSurfaceStep&) const = default;
+};
+
 void to_json(nlohmann::json& j, const ConformanceVector& x);
 void from_json(const nlohmann::json& j, ConformanceVector& x);
 void to_json(nlohmann::json& j, const ConformanceVectorPlatforms& x);
@@ -634,6 +867,12 @@ void to_json(nlohmann::json& j, const ConformanceVectorHarnessEngine& x);
 void from_json(const nlohmann::json& j, ConformanceVectorHarnessEngine& x);
 void to_json(nlohmann::json& j, const ConformanceVectorSource& x);
 void from_json(const nlohmann::json& j, ConformanceVectorSource& x);
+void to_json(nlohmann::json& j, const ConformanceCommandServer& x);
+void from_json(const nlohmann::json& j, ConformanceCommandServer& x);
+void to_json(nlohmann::json& j, const ConformanceCommandServerRefuse& x);
+void from_json(const nlohmann::json& j, ConformanceCommandServerRefuse& x);
+void to_json(nlohmann::json& j, const ConformanceAckResponse& x);
+void from_json(const nlohmann::json& j, ConformanceAckResponse& x);
 void to_json(nlohmann::json& j, const ConformanceExpectations& x);
 void from_json(const nlohmann::json& j, ConformanceExpectations& x);
 void to_json(nlohmann::json& j, const ConformanceExpectationsEvents& x);
@@ -664,6 +903,10 @@ void to_json(nlohmann::json& j, const ConformanceErrorsExpectation& x);
 void from_json(const nlohmann::json& j, ConformanceErrorsExpectation& x);
 void to_json(nlohmann::json& j, const ConformanceErrorsSelection& x);
 void from_json(const nlohmann::json& j, ConformanceErrorsSelection& x);
+void to_json(nlohmann::json& j, const ConformanceAckExpectation& x);
+void from_json(const nlohmann::json& j, ConformanceAckExpectation& x);
+void to_json(nlohmann::json& j, const ConformanceAckExpectationSource& x);
+void from_json(const nlohmann::json& j, ConformanceAckExpectationSource& x);
 void to_json(nlohmann::json& j, const ConformanceScreenshotExpectation& x);
 void from_json(const nlohmann::json& j, ConformanceScreenshotExpectation& x);
 void to_json(nlohmann::json& j, const ConformanceVectorNotes& x);
@@ -674,6 +917,8 @@ void to_json(nlohmann::json& j, const ConformanceCallStep& x);
 void from_json(const nlohmann::json& j, ConformanceCallStep& x);
 void to_json(nlohmann::json& j, const ConformanceWaitCondition& x);
 void from_json(const nlohmann::json& j, ConformanceWaitCondition& x);
+void to_json(nlohmann::json& j, const ConformanceWaitConditionSource& x);
+void from_json(const nlohmann::json& j, ConformanceWaitConditionSource& x);
 void to_json(nlohmann::json& j, const ConformanceWaitForStep& x);
 void from_json(const nlohmann::json& j, ConformanceWaitForStep& x);
 void to_json(nlohmann::json& j, const ConformanceAdvanceStep& x);
@@ -708,6 +953,28 @@ void to_json(nlohmann::json& j, const ConformanceResetStep& x);
 void from_json(const nlohmann::json& j, ConformanceResetStep& x);
 void to_json(nlohmann::json& j, const ConformanceMapErrorStep& x);
 void from_json(const nlohmann::json& j, ConformanceMapErrorStep& x);
+void to_json(nlohmann::json& j, const ConformanceCommandStep& x);
+void from_json(const nlohmann::json& j, ConformanceCommandStep& x);
+void to_json(nlohmann::json& j, const ConformanceCommandStepVia& x);
+void from_json(const nlohmann::json& j, ConformanceCommandStepVia& x);
+void to_json(nlohmann::json& j, const ConformanceCommandServerStep& x);
+void from_json(const nlohmann::json& j, ConformanceCommandServerStep& x);
+void to_json(nlohmann::json& j, const ConformanceCommandServerControl& x);
+void from_json(const nlohmann::json& j, ConformanceCommandServerControl& x);
+void to_json(nlohmann::json& j, const ConformanceCommandServerControlDisconnect& x);
+void from_json(const nlohmann::json& j, ConformanceCommandServerControlDisconnect& x);
+void to_json(nlohmann::json& j, const ConformanceCommandServerControlRefuse& x);
+void from_json(const nlohmann::json& j, ConformanceCommandServerControlRefuse& x);
+void to_json(nlohmann::json& j, const ConformanceCommandServerControlError& x);
+void from_json(const nlohmann::json& j, ConformanceCommandServerControlError& x);
+void to_json(nlohmann::json& j, const ConformanceBackgroundStep& x);
+void from_json(const nlohmann::json& j, ConformanceBackgroundStep& x);
+void to_json(nlohmann::json& j, const ConformanceTamperStep& x);
+void from_json(const nlohmann::json& j, ConformanceTamperStep& x);
+void to_json(nlohmann::json& j, const ConformanceOverlayInputStep& x);
+void from_json(const nlohmann::json& j, ConformanceOverlayInputStep& x);
+void to_json(nlohmann::json& j, const ConformanceSurfaceStep& x);
+void from_json(const nlohmann::json& j, ConformanceSurfaceStep& x);
 
 inline void to_json(nlohmann::json& j, const ConformanceVector& x) {
     j = nlohmann::json::object();
@@ -726,6 +993,7 @@ inline void to_json(nlohmann::json& j, const ConformanceVector& x) {
     if (x.config_overrides) j["configOverrides"] = detail::write(*x.config_overrides);
     if (x.host) j["host"] = detail::write(*x.host);
     if (x.source) j["source"] = detail::write(*x.source);
+    if (x.command_server) j["commandServer"] = detail::write(*x.command_server);
     if (x.network) j["network"] = detail::write(*x.network);
     j["steps"] = detail::write(x.steps);
     j["expect"] = detail::write(x.expect);
@@ -749,6 +1017,7 @@ inline void from_json(const nlohmann::json& j, ConformanceVector& x) {
     x.config_overrides = detail::read_optional<nlohmann::json>(j, "configOverrides");
     x.host = detail::read_optional<HostContext>(j, "host");
     x.source = detail::read_optional<ConformanceVectorSource>(j, "source");
+    x.command_server = detail::read_optional<ConformanceCommandServer>(j, "commandServer");
     x.network = detail::read_optional<std::string>(j, "network");
     x.steps = detail::read_required<std::vector<ConformanceStep>>(j, "steps", "ConformanceVector");
     x.expect = detail::read_required<ConformanceExpectations>(j, "expect", "ConformanceVector");
@@ -837,6 +1106,52 @@ inline void from_json(const nlohmann::json& j, ConformanceVectorSource& x) {
     detail::fail("ConformanceVectorSource", std::string("unexpected JSON ") + j.type_name());
 }
 
+inline void to_json(nlohmann::json& j, const ConformanceCommandServer& x) {
+    j = nlohmann::json::object();
+    if (x.keyset) j["keyset"] = detail::write(*x.keyset);
+    if (x.refuse) j["refuse"] = detail::write(*x.refuse);
+    if (x.acks) j["acks"] = detail::write(*x.acks);
+    if (x.ack_confirm) j["ackConfirm"] = detail::write(*x.ack_confirm);
+    if (x.pong) j["pong"] = detail::write(*x.pong);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandServer& x) {
+    detail::expect_object(j, "ConformanceCommandServer");
+    x.keyset = detail::read_optional<nlohmann::json>(j, "keyset");
+    x.refuse = detail::read_optional<ConformanceCommandServerRefuse>(j, "refuse");
+    x.acks = detail::read_optional<std::vector<ConformanceAckResponse>>(j, "acks");
+    x.ack_confirm = detail::read_optional<bool>(j, "ackConfirm");
+    x.pong = detail::read_optional<bool>(j, "pong");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceCommandServerRefuse& x) {
+    j = nlohmann::json::object();
+    if (x.websocket) j["websocket"] = detail::write(*x.websocket);
+    if (x.sse) j["sse"] = detail::write(*x.sse);
+    if (x.poll) j["poll"] = detail::write(*x.poll);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandServerRefuse& x) {
+    detail::expect_object(j, "ConformanceCommandServerRefuse");
+    x.websocket = detail::read_optional<bool>(j, "websocket");
+    x.sse = detail::read_optional<bool>(j, "sse");
+    x.poll = detail::read_optional<bool>(j, "poll");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceAckResponse& x) {
+    j = nlohmann::json::object();
+    j["status"] = detail::write(x.status);
+    if (x.retry_after_sec) j["retryAfterSec"] = detail::write(*x.retry_after_sec);
+    if (x.times) j["times"] = detail::write(*x.times);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceAckResponse& x) {
+    detail::expect_object(j, "ConformanceAckResponse");
+    x.status = detail::read_required<std::int64_t>(j, "status", "ConformanceAckResponse");
+    x.retry_after_sec = detail::read_optional<std::int64_t>(j, "retryAfterSec");
+    x.times = detail::read_optional<std::int64_t>(j, "times");
+}
+
 inline void to_json(nlohmann::json& j, const ConformanceExpectations& x) {
     j = nlohmann::json::object();
     if (x.events) j["events"] = detail::write(*x.events);
@@ -846,6 +1161,8 @@ inline void to_json(nlohmann::json& j, const ConformanceExpectations& x) {
     if (x.state) j["state"] = detail::write(*x.state);
     if (x.rects) j["rects"] = detail::write(*x.rects);
     if (x.errors) j["errors"] = detail::write(*x.errors);
+    if (x.acks) j["acks"] = detail::write(*x.acks);
+    if (x.overlay_host) j["overlayHost"] = detail::write(*x.overlay_host);
     if (x.screenshots) j["screenshots"] = detail::write(*x.screenshots);
 }
 
@@ -858,6 +1175,8 @@ inline void from_json(const nlohmann::json& j, ConformanceExpectations& x) {
     x.state = detail::read_optional<ConformanceMatcher>(j, "state");
     x.rects = detail::read_optional<ConformanceRectsExpectation>(j, "rects");
     x.errors = detail::read_optional<ConformanceErrorsExpectation>(j, "errors");
+    x.acks = detail::read_optional<std::vector<ConformanceAckExpectation>>(j, "acks");
+    x.overlay_host = detail::read_optional<ConformanceMatcher>(j, "overlayHost");
     x.screenshots = detail::read_optional<std::map<std::string, ConformanceScreenshotExpectation>>(j, "screenshots");
 }
 
@@ -1087,6 +1406,44 @@ inline void from_json(const nlohmann::json& j, ConformanceErrorsSelection& x) {
     x.excludes = detail::read_optional<std::vector<ErrorCode>>(j, "excludes");
 }
 
+inline void to_json(nlohmann::json& j, const ConformanceAckExpectation& x) {
+    j = nlohmann::json::object();
+    j["match"] = detail::write(x.match);
+    if (x.source) j["source"] = detail::write(*x.source);
+    if (x.count) j["count"] = detail::write(*x.count);
+    if (x.absent) j["absent"] = detail::write(*x.absent);
+    if (x.order) j["order"] = detail::write(*x.order);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceAckExpectation& x) {
+    detail::expect_object(j, "ConformanceAckExpectation");
+    x.match = detail::read_required<ConformanceMatcher>(j, "match", "ConformanceAckExpectation");
+    x.source = detail::read_optional<ConformanceAckExpectationSource>(j, "source");
+    x.count = detail::read_optional<std::int64_t>(j, "count");
+    x.absent = detail::read_optional<bool>(j, "absent");
+    x.order = detail::read_optional<std::vector<std::string>>(j, "order");
+}
+
+/// JSON text of a ConformanceAckExpectationSource value.
+inline std::string_view to_string(ConformanceAckExpectationSource value) noexcept {
+    switch (value) {
+    case ConformanceAckExpectationSource::kAgent: return "agent";
+    case ConformanceAckExpectationSource::kServer: return "server";
+    }
+    return {};
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceAckExpectationSource& x) {
+    j = std::string(to_string(x));
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceAckExpectationSource& x) {
+    const std::string& text = detail::expect_string(j, "ConformanceAckExpectationSource");
+    if (text == "agent") { x = ConformanceAckExpectationSource::kAgent; return; }
+    if (text == "server") { x = ConformanceAckExpectationSource::kServer; return; }
+    detail::fail("ConformanceAckExpectationSource", "unknown value \"" + text + "\"");
+}
+
 inline void to_json(nlohmann::json& j, const ConformanceScreenshotExpectation& x) {
     j = nlohmann::json::object();
     if (x.ssim_min) j["ssimMin"] = detail::write(*x.ssim_min);
@@ -1147,6 +1504,9 @@ inline void to_json(nlohmann::json& j, const ConformanceWaitCondition& x) {
     if (x.analytics) j["analytics"] = detail::write(*x.analytics);
     if (x.data) j["data"] = detail::write(*x.data);
     if (x.call) j["call"] = detail::write(*x.call);
+    if (x.ack) j["ack"] = detail::write(*x.ack);
+    if (x.source) j["source"] = detail::write(*x.source);
+    if (x.count) j["count"] = detail::write(*x.count);
 }
 
 inline void from_json(const nlohmann::json& j, ConformanceWaitCondition& x) {
@@ -1157,6 +1517,29 @@ inline void from_json(const nlohmann::json& j, ConformanceWaitCondition& x) {
     x.analytics = detail::read_optional<std::string>(j, "analytics");
     x.data = detail::read_optional<ConformanceMatcher>(j, "data");
     x.call = detail::read_optional<ConformanceSaveName>(j, "call");
+    x.ack = detail::read_optional<ConformanceMatcher>(j, "ack");
+    x.source = detail::read_optional<ConformanceWaitConditionSource>(j, "source");
+    x.count = detail::read_optional<std::int64_t>(j, "count");
+}
+
+/// JSON text of a ConformanceWaitConditionSource value.
+inline std::string_view to_string(ConformanceWaitConditionSource value) noexcept {
+    switch (value) {
+    case ConformanceWaitConditionSource::kServer: return "server";
+    case ConformanceWaitConditionSource::kAgent: return "agent";
+    }
+    return {};
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceWaitConditionSource& x) {
+    j = std::string(to_string(x));
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceWaitConditionSource& x) {
+    const std::string& text = detail::expect_string(j, "ConformanceWaitConditionSource");
+    if (text == "server") { x = ConformanceWaitConditionSource::kServer; return; }
+    if (text == "agent") { x = ConformanceWaitConditionSource::kAgent; return; }
+    detail::fail("ConformanceWaitConditionSource", "unknown value \"" + text + "\"");
 }
 
 inline void to_json(nlohmann::json& j, const ConformanceWaitForStep& x) {
@@ -1380,6 +1763,178 @@ inline void from_json(const nlohmann::json& j, ConformanceMapErrorStep& x) {
     detail::expect_object(j, "ConformanceMapErrorStep");
     x.map_error = detail::read_required<HarnessErrorsMapParams>(j, "mapError", "ConformanceMapErrorStep");
     x.save_as = detail::read_required<ConformanceSaveName>(j, "saveAs", "ConformanceMapErrorStep");
+    x.comment = detail::read_optional<std::string>(j, "comment");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceCommandStep& x) {
+    j = nlohmann::json::object();
+    if (x.command) j["command"] = detail::write(*x.command);
+    if (x.raw) j["raw"] = detail::write(*x.raw);
+    if (x.via) j["via"] = detail::write(*x.via);
+    if (x.sign) j["sign"] = detail::write(*x.sign);
+    if (x.omit) j["omit"] = detail::write(*x.omit);
+    if (x.save_as) j["saveAs"] = detail::write(*x.save_as);
+    if (x.comment) j["comment"] = detail::write(*x.comment);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandStep& x) {
+    detail::expect_object(j, "ConformanceCommandStep");
+    x.command = detail::read_optional<nlohmann::json>(j, "command");
+    x.raw = detail::read_optional<std::string>(j, "raw");
+    x.via = detail::read_optional<ConformanceCommandStepVia>(j, "via");
+    x.sign = detail::read_optional<nlohmann::json>(j, "sign");
+    x.omit = detail::read_optional<std::vector<std::string>>(j, "omit");
+    x.save_as = detail::read_optional<ConformanceSaveName>(j, "saveAs");
+    x.comment = detail::read_optional<std::string>(j, "comment");
+}
+
+/// JSON text of a ConformanceCommandStepVia value.
+inline std::string_view to_string(ConformanceCommandStepVia value) noexcept {
+    switch (value) {
+    case ConformanceCommandStepVia::kWebsocket: return "websocket";
+    case ConformanceCommandStepVia::kSse: return "sse";
+    case ConformanceCommandStepVia::kPoll: return "poll";
+    }
+    return {};
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceCommandStepVia& x) {
+    j = std::string(to_string(x));
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandStepVia& x) {
+    const std::string& text = detail::expect_string(j, "ConformanceCommandStepVia");
+    if (text == "websocket") { x = ConformanceCommandStepVia::kWebsocket; return; }
+    if (text == "sse") { x = ConformanceCommandStepVia::kSse; return; }
+    if (text == "poll") { x = ConformanceCommandStepVia::kPoll; return; }
+    detail::fail("ConformanceCommandStepVia", "unknown value \"" + text + "\"");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceCommandServerStep& x) {
+    j = nlohmann::json::object();
+    j["commandServer"] = detail::write(x.command_server);
+    if (x.comment) j["comment"] = detail::write(*x.comment);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandServerStep& x) {
+    detail::expect_object(j, "ConformanceCommandServerStep");
+    x.command_server = detail::read_required<ConformanceCommandServerControl>(j, "commandServer", "ConformanceCommandServerStep");
+    x.comment = detail::read_optional<std::string>(j, "comment");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceCommandServerControl& x) {
+    j = nlohmann::json::object();
+    if (x.disconnect) j["disconnect"] = detail::write(*x.disconnect);
+    if (x.refuse) j["refuse"] = detail::write(*x.refuse);
+    if (x.error) j["error"] = detail::write(*x.error);
+    if (x.acks) j["acks"] = detail::write(*x.acks);
+    if (x.ack_confirm) j["ackConfirm"] = detail::write(*x.ack_confirm);
+    if (x.pong) j["pong"] = detail::write(*x.pong);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandServerControl& x) {
+    detail::expect_object(j, "ConformanceCommandServerControl");
+    x.disconnect = detail::read_optional<ConformanceCommandServerControlDisconnect>(j, "disconnect");
+    x.refuse = detail::read_optional<ConformanceCommandServerControlRefuse>(j, "refuse");
+    x.error = detail::read_optional<ConformanceCommandServerControlError>(j, "error");
+    x.acks = detail::read_optional<std::vector<ConformanceAckResponse>>(j, "acks");
+    x.ack_confirm = detail::read_optional<bool>(j, "ackConfirm");
+    x.pong = detail::read_optional<bool>(j, "pong");
+}
+
+/// JSON text of a ConformanceCommandServerControlDisconnect value.
+inline std::string_view to_string(ConformanceCommandServerControlDisconnect value) noexcept {
+    switch (value) {
+    case ConformanceCommandServerControlDisconnect::kWebsocket: return "websocket";
+    case ConformanceCommandServerControlDisconnect::kSse: return "sse";
+    }
+    return {};
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceCommandServerControlDisconnect& x) {
+    j = std::string(to_string(x));
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandServerControlDisconnect& x) {
+    const std::string& text = detail::expect_string(j, "ConformanceCommandServerControlDisconnect");
+    if (text == "websocket") { x = ConformanceCommandServerControlDisconnect::kWebsocket; return; }
+    if (text == "sse") { x = ConformanceCommandServerControlDisconnect::kSse; return; }
+    detail::fail("ConformanceCommandServerControlDisconnect", "unknown value \"" + text + "\"");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceCommandServerControlRefuse& x) {
+    j = nlohmann::json::object();
+    if (x.websocket) j["websocket"] = detail::write(*x.websocket);
+    if (x.sse) j["sse"] = detail::write(*x.sse);
+    if (x.poll) j["poll"] = detail::write(*x.poll);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandServerControlRefuse& x) {
+    detail::expect_object(j, "ConformanceCommandServerControlRefuse");
+    x.websocket = detail::read_optional<bool>(j, "websocket");
+    x.sse = detail::read_optional<bool>(j, "sse");
+    x.poll = detail::read_optional<bool>(j, "poll");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceCommandServerControlError& x) {
+    j = nlohmann::json::object();
+    j["code"] = detail::write(x.code);
+    if (x.retry_after_sec) j["retryAfterSec"] = detail::write(*x.retry_after_sec);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceCommandServerControlError& x) {
+    detail::expect_object(j, "ConformanceCommandServerControlError");
+    x.code = detail::read_required<CommandWsErrorCode>(j, "code", "ConformanceCommandServerControlError");
+    x.retry_after_sec = detail::read_optional<std::int64_t>(j, "retryAfterSec");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceBackgroundStep& x) {
+    j = nlohmann::json::object();
+    j["background"] = detail::write(x.background);
+    if (x.comment) j["comment"] = detail::write(*x.comment);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceBackgroundStep& x) {
+    detail::expect_object(j, "ConformanceBackgroundStep");
+    x.background = detail::read_required<bool>(j, "background", "ConformanceBackgroundStep");
+    x.comment = detail::read_optional<std::string>(j, "comment");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceTamperStep& x) {
+    j = nlohmann::json::object();
+    j["tamper"] = detail::write(x.tamper);
+    if (x.comment) j["comment"] = detail::write(*x.comment);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceTamperStep& x) {
+    detail::expect_object(j, "ConformanceTamperStep");
+    x.tamper = detail::read_required<HarnessOverlayTamperParams>(j, "tamper", "ConformanceTamperStep");
+    x.comment = detail::read_optional<std::string>(j, "comment");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceOverlayInputStep& x) {
+    j = nlohmann::json::object();
+    j["overlayInput"] = detail::write(x.overlay_input);
+    if (x.save_as) j["saveAs"] = detail::write(*x.save_as);
+    if (x.comment) j["comment"] = detail::write(*x.comment);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceOverlayInputStep& x) {
+    detail::expect_object(j, "ConformanceOverlayInputStep");
+    x.overlay_input = detail::read_required<HarnessOverlayInputParams>(j, "overlayInput", "ConformanceOverlayInputStep");
+    x.save_as = detail::read_optional<ConformanceSaveName>(j, "saveAs");
+    x.comment = detail::read_optional<std::string>(j, "comment");
+}
+
+inline void to_json(nlohmann::json& j, const ConformanceSurfaceStep& x) {
+    j = nlohmann::json::object();
+    j["surface"] = detail::write(x.surface);
+    if (x.comment) j["comment"] = detail::write(*x.comment);
+}
+
+inline void from_json(const nlohmann::json& j, ConformanceSurfaceStep& x) {
+    detail::expect_object(j, "ConformanceSurfaceStep");
+    x.surface = detail::read_required<HarnessOverlaySurfaceParams>(j, "surface", "ConformanceSurfaceStep");
     x.comment = detail::read_optional<std::string>(j, "comment");
 }
 

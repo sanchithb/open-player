@@ -2,7 +2,8 @@
 
 `@openplayer/test-streams`: the minimal G1 version of BE-7 (plan.md Part IV, "packaging and test streams") plus the ClearKey part of BE-6. It lets conformance vectors play real media in browsers and on devices:
 
-- **`generate.mjs`** encodes 30 s of synthetic, licence-free content and packages it as DASH, HLS (fMP4 and MPEG-TS), progressive MP4, DASH ClearKey `cenc` and `cbcs`, HLS AES-128 and a WebVTT thumbnail track, into `conformance/streams/generated/` (git-ignored), with the measured facts in `manifest.json`.
+- **`generate.mjs`** encodes 30 s of synthetic, licence-free content and packages it as DASH, HLS (fMP4 and MPEG-TS), progressive MP4, DASH ClearKey `cenc` and `cbcs`, HLS AES-128, DASH and HLS streams carrying in-band overlay commands, and a WebVTT thumbnail track, into `conformance/streams/generated/` (git-ignored), with the measured facts in `manifest.json`.
+- **`lib/overlay-events.mjs`** writes the in-band overlay commands (§S7.5) of `dash-overlay-events` and `hls-overlay-daterange`: signed overlay objects, MPD `EventStream`, `emsg` boxes (JSON, CBOR, ID3 `TXXX` and `PRIV`) and `EXT-X-DATERANGE` ([In-band overlay events](#in-band-overlay-events)).
 - **`lib/cenc.mjs`** is the Common Encryption packager of the ClearKey streams: FFmpeg only writes clear CMAF, so the protected streams do not depend on the FFmpeg version ([lib/cenc.mjs](#libcencmjs-common-encryption)).
 - **`server.mjs`** serves them with correct MIME types, CORS, byte ranges and no caching. It also injects faults, logs every request, and is the ClearKey licence endpoint and HLS AES-128 key server.
 - **`conformance/streams.json`** lists the streams as `available` with `local:` URLs ([Catalogue URLs](#catalogue-urls-local)).
@@ -63,6 +64,8 @@ Every stream is in `conformance/streams/generated/<id>/` and is served at `/stre
 | `dash-clearkey-cenc` | `manifest.mpd` | DASH CMAF encrypted by `lib/cenc.mjs` with `cenc` (AES-CTR, 8-byte per-sample IVs, video subsample encryption, whole-sample audio), one key for audio and video (`openplayer-kid01`), 3-rung ladder and AAC en. Each AdaptationSet carries `urn:mpeg:dash:mp4protection:2011` (`value="cenc"`) with `cenc:default_KID`; DASH-IF ClearKey `urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e` (`value="ClearKey1.0"`) with `<dashif:Laurl Lic_type="EME-1.0">{{server}}/license/clearkey</dashif:Laurl>`; and the W3C common PSSH `urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b` with `cenc:pssh`. Every init segment also carries that `pssh` box | DRM: key-system selection, licence exchange, retries and faults on the licence, tokens (§S6.3, §S6.4) |
 | `dash-clearkey-cbcs` | `manifest.mpd` | The same media and descriptors (`value="cbcs"`), encrypted with `cbcs`: AES-CBC with a 16-byte constant IV (`tenc` version 1), video pattern 1:9 over the same subsamples, audio pattern 0:0 (whole blocks of each sample, no `senc`/`saiz`/`saio`). Its own key, `openplayer-kid02`, so its licence requests are told apart from `dash-clearkey-cenc`'s | `cbcs` playback (§S6.2); its vectors require `encryptionScheme:clearkey.cbcs`, because ClearKey on Android decrypts `cenc` only |
 | `hls-aes128` | `master.m3u8` | `hls-ts-vod` with `#EXT-X-KEY:METHOD=AES-128,URI="../../../keys/hls-aes128.key"`. There is **no IV attribute**, so the IV is the media sequence number (RFC 8216 §5.2), and whole segments are AES-128-CBC with PKCS#7 padding. The relative key URI resolves to `/keys/hls-aes128.key`, keeping any fault prefix | `hls-aes-128` protection (§S6.1), key fetch failures |
+| `dash-overlay-events` | `manifest.mpd` | DASH CMAF like `dash-clear-vod` with only 640×360 (`avc1.42c01e`) and AAC `en`, no text, plus in-band overlay commands: one MPD `EventStream` event and six `emsg` v1 boxes in the video segments (JSON, CBOR, ID3 `TXXX`, ID3 `PRIV`, an unsigned overlay, a foreign scheme). The video AdaptationSet declares an `InbandEventStream` for each emsg scheme. Event table: [In-band overlay events](#in-band-overlay-events) | in-band overlays from DASH events, `emsg` and ID3 (§S7.5), signature checks (§S7.4 rule 9) |
+| `hls-overlay-daterange` | `master.m3u8` | HLS fMP4 like `hls-clear-vod` with only 640×360 and the `en` audio group, no subtitles. Every media playlist starts at `#EXT-X-PROGRAM-DATE-TIME:2026-12-18T10:00:00.000Z`; the video playlist carries three `EXT-X-DATERANGE` tags with `X-OP-PAYLOAD` (an overlay, a foreign `CLASS`, an unsigned overlay) | in-band overlays from HLS date ranges (§S7.5) |
 | `thumbnails` | `thumbnails.vtt` | Thumbnails of `dash-clear-vod`: `sprite.jpg` is 800×270, 5×3 tiles of 160×90. Tile *j* is the frame at exactly 2j s (its burned-in timecode equals its cue start). `thumbnails.vtt` has cues `sprite.jpg#xywh=x,y,160,90`; `thumbnails.json` is the same sprite as a JSON sprite map (§S8.4, `thumbnail-map` schema) | thumbnails (§S8.4) |
 
 `manifest.json` holds what was measured on the output with `ffprobe` and an ISO-BMFF reader:
@@ -96,8 +99,9 @@ Exit codes: 0 success; 1 generation failed; 2 usage error or missing `ffmpeg`, `
 - the content parameters
 - the FFmpeg version
 - the overlay font
-- the sources of `generate.mjs` and `lib/` (`mp4.mjs`, `util.mjs`, `keys.mjs`, `cenc.mjs`)
+- the sources of `generate.mjs` and `lib/` (`mp4.mjs`, `util.mjs`, `keys.mjs`, `cenc.mjs`, `overlay-events.mjs`)
 - `fixtures/keys.json`
+- the overlay signing key `conformance/fixtures/keys/test-ovl-2026.private.jwk.json`
 
 Editing any of these regenerates everything. `--only <id>` after such an edit re-encodes the mezzanine and packages only `<id>`; the other streams keep the samples of the previous encode (marked stale) until they are regenerated, and two encodes of the mezzanine are not guaranteed to be byte-identical, so comparisons between streams (the tests below) need a full run. Concurrent runs, for example test files running in parallel, wait for each other on the lock directory `.work/lock`. A lock whose process is gone is removed.
 
@@ -106,6 +110,46 @@ Packaging details that are not obvious:
 - The generator removes FFmpeg's `bitstreamSwitching="true"`: the renditions have different SPS/PPS.
 - The generator maps the audio `lang` attributes to BCP 47 (`eng` → `en`).
 - FFmpeg runs without encryption options; for a protected stream `lib/cenc.mjs` encrypts the clear output in place and adds the W3C common `pssh` to every init segment (so EME `encrypted` events carry the KID). The MPD's `ContentProtection` descriptors are written by the generator.
+
+## In-band overlay events
+
+`lib/overlay-events.mjs` writes the in-band overlay commands of §S7.5 into `dash-overlay-events` and `hls-overlay-daterange`. Every carried overlay is this object, with the id, text and preset of the table below:
+
+```json
+{"id": "<id>", "kind": "osd", "timing": {"durationMs": 3000}, "content": {"text": "<text>"},
+ "layout": {"mode": "preset", "preset": "<preset>"}, "meta": {"issuer": "packager.test"}, "sig": "<JWS>"}
+```
+
+**Signature** (§S7.3 `sig`, the signature profile of §S12.2): a JWS compact serialisation with a detached, unencoded payload (RFC 7797). The protected header is `{"alg":"EdDSA","kid":"test-ovl-2026","b64":false,"crit":["b64"]}`, the payload is the UTF-8 of JCS (RFC 8785) of the overlay without `sig`, the signing input is `BASE64URL(header) || "." || payload`, and the value is `BASE64URL(header) + ".." + BASE64URL(signature)`. The key is the test overlay key `conformance/fixtures/keys/test-ovl-2026` (Ed25519, TEST ONLY). Ed25519 is deterministic, so the signatures are the same on every run. Unsigned overlays have no `sig` member. A player that checks the signature needs a keyset in which `test-ovl-2026` holds purpose `overlay` and the app's tenant (§S16.2).
+
+**`dash-overlay-events`.** Times are on the presentation timeline (the video starts at 0); segment *k* (file `seg-0-<k+1>.m4s`) covers [2k, 2k + 2) s.
+
+| Carriage | id | Scheme / value | Time | Duration | Message data | Overlay id | Text | Preset | Signed |
+|---|---|---|---|---|---|---|---|---|---|
+| MPD `EventStream` (`timescale="1000"`) | 101 | `https://openplayer.dev/scheme/overlay/v1` / `json` | 2.0 s | 3 s | element text: the JSON | `ib-dash-mpd` | MPD EVENT | top-left | yes |
+| `emsg` v1, segment 3 | 102 | overlay/v1 / `json` | 6.5 s | 3 s | UTF-8 JSON | `ib-dash-emsg` | EMSG JSON | top-right | yes |
+| `emsg` v1, segment 5 | 103 | overlay/v1 / `cbor` | 10.5 s | 3 s | CBOR | `ib-dash-cbor` | EMSG CBOR | bottom-left | yes |
+| `emsg` v1, segment 7 | 104 | `https://aomedia.org/emsg/ID3` / `""` | 14.5 s | `0xFFFFFFFF` (none) | ID3v2.4 tag, one `TXXX`: description `dev.openplayer.overlay`, value the JSON | `ib-id3-txxx` | ID3 TXXX | bottom-right | yes |
+| `emsg` v1, segment 9 | 105 | ID3 scheme / `""` | 18.5 s | `0xFFFFFFFF` | ID3v2.4 tag, one `PRIV`: owner `dev.openplayer.overlay`, data the CBOR | `ib-id3-priv` | ID3 PRIV | center | yes |
+| `emsg` v1, segment 11 | 106 | overlay/v1 / `json` | 22.5 s | 3 s | UTF-8 JSON | `ib-dash-unsigned` | UNSIGNED | top-center | **no** |
+| `emsg` v1, segment 12 | 107 | `urn:example:other` / `1` | 24.5 s | 1 s | UTF-8 `not an overlay` | — | — | — | — |
+
+- The MPD `EventStream` is the first child of the `Period`; the Event's text is the JSON with only `&`, `<` and `>` escaped (the JSON has none of them, so the text is the JSON itself). Shaka reports it at manifest parse time as `timelineregionadded`, with the `Event` node as `eventNode` (its text in `eventNode.children`).
+- The video `AdaptationSet` declares `<InbandEventStream>` for `overlay/v1` with `json` and with `cbor`, for `https://aomedia.org/emsg/ID3` (value `""`) and for `urn:example:other` (value `1`), before its `Representation`: Shaka 5.3.10 dispatches only `emsg` boxes whose scheme a stream declares (`media_source_engine.js` `parseEMSG_`). The audio segments carry no `emsg`.
+- Each `emsg` is a version 1 box (timescale 1000, 64-bit `presentation_time`, `event_duration`, `id`, `scheme_id_uri`, `value`, `message_data`) placed immediately before the first `moof` of its segment: `styp`, `sidx`, `emsg`, `moof`, `mdat`. FFmpeg's `sidx` (one reference, `first_offset` 0) indexes from the byte after it, so its `referenced_size` grows by the `emsg` size and still reaches the end of the segment.
+- CBOR (RFC 8949): definite lengths, shortest heads, text strings for strings and map keys, integers as major types 0 and 1, map members in the JSON member order. ID3: version 2.4.0, no flags, syncsafe tag and frame sizes, frame flags 0; `TXXX` uses text encoding 0x03 (UTF-8) and has no terminator after the value; the `PRIV` owner is ISO-8859-1 followed by 0x00.
+
+**`hls-overlay-daterange`.** Every media playlist has `#EXT-X-PROGRAM-DATE-TIME:2026-12-18T10:00:00.000Z` right before its first `#EXTINF` (after `#EXT-X-MAP`), so position 0 is that time; the audio playlist gets it too because Shaka syncs HLS renditions by program date time and reports a rendition without it. Both media playlists (`360p/index.m3u8` and `audio-en/index.m3u8`) carry the same date ranges, each right before the `#EXTINF` of the segment its `START-DATE` falls in (RFC 8216bis: every media playlist of a presentation carries its date ranges; Shaka 5.3.10 loads media playlists lazily and reads date ranges only from a playlist parsed after the program date time is known — the second one it loads):
+
+| `ID` | `CLASS` | `START-DATE` (position) | `DURATION` | `X-OP-PAYLOAD` | Text | Preset | Signed |
+|---|---|---|---|---|---|---|---|
+| `101` | `dev.openplayer.overlay` | 2026-12-18T10:00:02.000Z (2 s) | 3.000 | `ib-hls-dr` | HLS DATERANGE | top-left | yes |
+| `102` | `com.example.other` | 10:00:06.000Z (6 s) | 3.000 | `ib-hls-other` | OTHER CLASS | top-right | yes (not an overlay class) |
+| `103` | `dev.openplayer.overlay` | 10:00:10.000Z (10 s) | 3.000 | `ib-hls-unsigned` | UNSIGNED | bottom-left | **no** |
+
+`X-OP-PAYLOAD` is base64url without padding of the UTF-8 JSON (a client attribute of RFC 8216 §4.3.2.7). Shaka 5.3.10 reads date ranges from audio and video playlists only, needs a program date time, and reports each one at playlist parse time as `timelineregionadded` (`schemeIdUri` = `CLASS`, `values` = the attributes other than `CLASS`, `START-DATE`, `END-DATE`, `DURATION` and `END-ON-NEXT`); it also fires one `metadata` event per attribute except `ID` when the playhead enters the range, with `metadataType` = `CLASS`.
+
+`manifest.json` lists the events of both streams (`events`: carriage, id, scheme, value, time, duration, overlay id, text, preset, signed, segment and the files or playlists that carry them).
 
 ## lib/cenc.mjs (Common Encryption)
 
@@ -291,7 +335,7 @@ Other URLs are returned unchanged. `thumbnails` has no catalogue entry, because 
 
 ## Tests
 
-`node --test "tools/test-streams/test/**/*.test.mjs"` (57 tests, about a minute once the streams exist). The FFmpeg suites use `conformance/streams/generated`, or the folder named by `OP_TEST_STREAMS_DIR` (for example a scratch folder while the default one is being served to a device: they regenerate every stream that is out of date):
+`node --test "tools/test-streams/test/**/*.test.mjs"` (69 tests, about a minute once the streams exist). The FFmpeg suites use `conformance/streams/generated`, or the folder named by `OP_TEST_STREAMS_DIR` (for example a scratch folder while the default one is being served to a device: they regenerate every stream that is out of date):
 
 | File | Covers | Needs FFmpeg |
 |---|---|---|
@@ -299,6 +343,7 @@ Other URLs are returned unchanged. `thumbnails` has no catalogue entry, because 
 | `license.test.mjs` | Key fixture forms; licence happy path; padded KIDs; `persistent-license`; unknown and mixed KIDs; 400/405 cases; `?requireToken=` and `--require-token`; licence faults with `Retry-After`; AES-128 key endpoint; `local:` URL resolution | no |
 | `cenc.test.mjs` | `lib/cenc.mjs` on synthetic init and media segments built in the test (both schemes; NAL length sizes 1, 2 and 4; SEI, IDR and P slices, AUD, filler over 64 KiB, slices shorter than a block; two tracks per `moof`, two fragments and a `sidx` per segment; sample sizes from `trun`, `tfhd` and `trex`). For every sample: subsample sizes add up to the sample size, NAL lengths, headers and non-VCL NAL units are clear, protected ranges are whole blocks, `senc` equals the bytes `saiz`/`saio` point at, `trun` offsets point into the `mdat`, and an independent decryptor (`test/_cenc-reader.mjs`, `node:crypto`) gives the clear bytes back; `cbcs` leaves exactly the skip blocks clear; `cenc` IVs are unique; `sidx` sizes, `encv`/`enca`, `sinf`, `tenc`, `pssh` and the untouched boxes; determinism; every documented error | no |
 | `generate.test.mjs` | Every stream re-probed with `ffprobe` against `manifest.json` (codecs, sizes, bit rates, durations, segment counts). DASH languages, roles and sidecars. For `dash-clearkey-cenc` and `dash-clearkey-cbcs`: `tenc`/`schm`/`pssh` and the MPD descriptors carry the stream's KID and scheme; every sample of every segment of every representation has subsamples that add up to its size and keep NAL headers clear, auxiliary information that agrees between `senc` and `saiz`/`saio`, and decrypts to the same sample of `dash-clear-vod`; `cenc` IVs are unique across representations; `sidx` sizes. HLS master groups and `BANDWIDTH`. AES-128 segments decrypt to the clear TS byte for byte. Faststart. Thumbnail grid and JSON map (validated against the `thumbnail-map` schema). Idempotency. `streams.json` agrees with `manifest.json` and validates against its schema | yes (skipped without) |
+| `overlay-events.test.mjs` | `lib/overlay-events.mjs`: JCS member order and numbers, CBOR heads and a round trip through an independent decoder, ID3v2.4 `TXXX`/`PRIV` layout and syncsafe sizes, `emsg` v1 fields, `emsg` insertion before the first `moof` with `sidx` (versions 0 and 1) kept correct, signatures. On the streams (FFmpeg): the MPD `EventStream` and `InbandEventStream` descriptors; for every segment of both representations, the `emsg` boxes (only where the table says), their fields, their place before the `moof` and the `sidx` size; message data decoded as JSON, CBOR or ID3 with independent readers (`test/_overlay-reader.mjs`); every signature verifies with the public key over the canonical JSON without `sig` and fails for a changed overlay; unsigned overlays have no `sig`; the HLS master, program date times, date range attributes, placement and payloads; `manifest.json` events | partly |
 | `decrypt.test.mjs` | End to end through the server, for `cenc` and `cbcs`. The MPD's KID and `dashif:Laurl` lead to the licence, and the licence key lets FFmpeg (a decryptor independent of `lib/cenc.mjs`) decode exactly the frames of the clear stream (the three video representations and the audio); a wrong key does not. The playlist's key URI, under a fault prefix, leads to the AES key that decrypts a segment into valid MPEG-TS | yes |
 
 The FFmpeg suites generate missing streams first.
@@ -307,5 +352,6 @@ The FFmpeg suites generate missing streams first.
 
 - **Common Encryption is minimal:** `cenc` and `cbcs` for H.264 and AAC, one key per stream. Multi-key, key rotation, clear lead, `cens`/`cbc1` and HEVC need Shaka Packager or GPAC MP4Box, which are the BE-7 recipe tools. No Widevine, PlayReady or FairPlay signalling (those use lab licence services, §S6.12).
 - **`cbcs` vectors are gated:** they require the capability `encryptionScheme:clearkey.cbcs` (§S6.2), which the capability matrices list as optional and no agent reports yet, so they are not-applicable until the web agent measures it (ClearKey on Android decrypts `cenc` only).
+- In-band overlays only in DASH `EventStream`/`emsg` (with ID3 in `emsg`) and HLS `EXT-X-DATERANGE`: no MPEG-TS private sections, no ID3 PES in TS segments, no SCTE-35 `private_command()` yet (§S7.5).
 - Synthetic content only; the Blender films of §S19.3 come with the BE-7 recipes. No LL-DASH, LL-HLS, multi-period, SegmentTimeline, I-frame playlists, IMSC, CEA-608, HDR, HEVC or AV1 yet. No B-frames.
 - HTTP/1.1 only. Shaping is limited to `rate=`; trace replay belongs to `op-netem` (§S19.5).

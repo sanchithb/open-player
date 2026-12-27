@@ -1,0 +1,134 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.inband.signature-required.001",
+  "title": "§S7.4 rule 9: unsigned in-band overlays and ones signed by a key without purpose overlay are rejected (6001, command_rejected channel inband)",
+  "spec": ["S7.4", "S7.5", "S16.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["inbandOverlays", "scriptedEngine", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/inband.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "emit": [
+        {
+          "type": "metadata",
+          "source": "emsg",
+          "scheme": "https://openplayer.dev/scheme/overlay/v1",
+          "value": "json",
+          "id": "1",
+          "startTime": 2,
+          "payload": {
+            "$base64": {
+              "id": "ib-unsigned",
+              "kind": "osd",
+              "timing": { "durationMs": 3000 },
+              "content": { "text": "UNSIGNED" },
+              "meta": { "issuer": "packager.test" }
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "source": "emsg",
+          "scheme": "https://openplayer.dev/scheme/overlay/v1",
+          "value": "json",
+          "id": "2",
+          "startTime": 2,
+          "payload": {
+            "$base64": {
+              "$signed": {
+                "id": "ib-cmd-key",
+                "kind": "osd",
+                "timing": { "durationMs": 3000 },
+                "content": { "text": "WRONG PURPOSE" },
+                "meta": { "issuer": "packager.test" }
+              },
+              "kid": "test-cmd-2026"
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "source": "emsg",
+          "scheme": "https://openplayer.dev/scheme/overlay/v1",
+          "value": "json",
+          "id": "3",
+          "startTime": 2,
+          "payload": {
+            "$base64": {
+              "$signed": {
+                "id": "ib-corrupt",
+                "kind": "osd",
+                "timing": { "durationMs": 3000 },
+                "content": { "text": "CORRUPT" },
+                "meta": { "issuer": "packager.test" }
+              },
+              "kid": "test-ovl-2026",
+              "corrupt": true
+            }
+          }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "emit": { "type": "timeupdate", "position": 2.5 } },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "warning", "match": { "code": 6001 } }],
+      "absent": ["overlay:shown"]
+    },
+    "errors": [6001, 6001, 6001],
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "inband", "command_id": "ib-unsigned", "code": 6001, "reason": "signature-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "inband", "command_id": "ib-cmd-key", "code": 6001, "reason": "key-not-authorised" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "inband", "command_id": "ib-corrupt", "code": 6001, "reason": "signature-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

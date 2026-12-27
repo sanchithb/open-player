@@ -1,0 +1,88 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.overlay-update-hide.001",
+  "title": "§S12.3 overlay.update merges a patch into the issuer's overlay; overlay.hide ends it (removed); unknown ids fail overlay-not-found",
+  "spec": ["S12.3", "S7.5", "S12.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:websocket", "virtualClock", "ackCapture", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "overlay.show",
+        "payload": {
+          "id": "upd",
+          "kind": "osd",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "BEFORE UPDATE" }
+        }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    {
+      "command": {
+        "type": "overlay.update",
+        "payload": { "id": "upd", "patch": { "content": { "text": "AFTER UPDATE" } } }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 1000 },
+    { "command": { "type": "overlay.hide", "payload": { "id": "upd" } }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    { "command": { "type": "overlay.hide", "payload": { "id": "upd" } }, "via": "websocket" },
+    {
+      "command": { "type": "overlay.update", "payload": { "id": "nope", "patch": { "content": { "text": "X" } } } },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-4", "status": "failed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-5", "status": "failed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "upd", "source": "command" } },
+        { "type": "overlay:hidden", "match": { "id": "upd", "reason": "removed" } }
+      ]
+    },
+    "acks": [
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-4", "status": "failed", "reason": "overlay-not-found" },
+        "count": 1
+      },
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-5", "status": "failed", "reason": "overlay-not-found" },
+        "count": 1
+      }
+    ],
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "data": {
+          "overlay_id": "upd",
+          "hidden_reason": "removed",
+          "text_sha256": "14b362baab721d286d237d22e44c72818ef24024e5b049ea2496713ae1fa05de"
+        }
+      }
+    ]
+  }
+}

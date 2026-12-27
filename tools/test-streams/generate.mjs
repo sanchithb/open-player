@@ -19,6 +19,23 @@ import { encryptInit, encryptSegment } from "./lib/cenc.mjs";
 import { loadKeys, keyForStream } from "./lib/keys.mjs";
 import { COMMON_PSSH_SYSTEM_ID, DASHIF_CLEARKEY_SYSTEM_ID, buildPssh, describeTracks, readPssh, readSenc, topLevelTypes } from "./lib/mp4.mjs";
 import {
+  DASH_INBAND_EVENT_STREAMS,
+  DASH_OVERLAY_EVENTS,
+  EMSG_TIMESCALE,
+  HLS_OVERLAY_DATERANGES,
+  HLS_PROGRAM_DATE_TIME,
+  ID3_NO_DURATION,
+  OVERLAY_SIGNING_KEY_FILE,
+  OVERLAY_SIGNING_KID,
+  dateRangeTag,
+  emsgV1,
+  eventMessageData,
+  insertBeforeFirstMoof,
+  mpdEventStreams,
+  overlaySigningKey,
+  segmentIndexAt,
+} from "./lib/overlay-events.mjs";
+import {
   DEFAULT_KEYS_FILE,
   DEFAULT_STREAMS_DIR,
   LOCAL_URL_PREFIX,
@@ -151,6 +168,22 @@ export const STREAMS = Object.freeze([
     build: (ctx, dir) => buildHlsTs(ctx, dir, { video: ["720p", "360p"], aes: ctx.keyFor("hls-aes128", "aes128") }),
   },
   {
+    id: "dash-overlay-events",
+    entry: "manifest.mpd",
+    format: "dash",
+    container: "cmaf",
+    title: "DASH CMAF, H.264 360p, AAC en, in-band overlay commands (§S7.5): an MPD EventStream event and emsg v1 boxes (JSON, CBOR, ID3 TXXX and PRIV), signed with test-ovl-2026, plus an unsigned and a foreign-scheme event",
+    build: (ctx, dir) => buildDash(ctx, dir, { video: ["360p"], audio: ["en"], text: [], protection: null, events: DASH_OVERLAY_EVENTS }),
+  },
+  {
+    id: "hls-overlay-daterange",
+    entry: "master.m3u8",
+    format: "hls",
+    container: "fmp4",
+    title: "HLS fMP4, H.264 360p, AAC en, EXT-X-PROGRAM-DATE-TIME and EXT-X-DATERANGE overlay commands (§S7.5: CLASS dev.openplayer.overlay, X-OP-PAYLOAD), signed with test-ovl-2026, plus a foreign-class and an unsigned range",
+    build: (ctx, dir) => buildHlsFmp4(ctx, dir, { video: ["360p"], audio: ["en"], text: [], dateRanges: HLS_OVERLAY_DATERANGES }),
+  },
+  {
     id: "thumbnails",
     entry: "thumbnails.vtt",
     format: "thumbnails",
@@ -205,7 +238,7 @@ async function findFont() {
 
 /** Hash of this tool's own sources and key fixture: any change regenerates everything. */
 async function sourceHash(keysFile) {
-  const files = [fileURLToPath(import.meta.url), ...["mp4.mjs", "util.mjs", "keys.mjs", "cenc.mjs"].map((f) => path.join(PACKAGE_DIR, "lib", f)), keysFile];
+  const files = [fileURLToPath(import.meta.url), ...["mp4.mjs", "util.mjs", "keys.mjs", "cenc.mjs", "overlay-events.mjs"].map((f) => path.join(PACKAGE_DIR, "lib", f)), keysFile, OVERLAY_SIGNING_KEY_FILE];
   const parts = [];
   for (const f of files) parts.push(sha256(await readFile(f)));
   return sha256(parts.join(","));
@@ -430,7 +463,7 @@ function clearKeyDescriptors(key, indent) {
  * BCP 47 audio languages with Label and Role; ContentProtection when encrypted; text AdaptationSets
  * for the WebVTT sidecars (FFmpeg's DASH muxer has no text support).
  */
-function patchMpd(xml, { title, audio, text, protection }) {
+function patchMpd(xml, { title, audio, text, protection, eventStreams = [], inband = [] }) {
   let out = xml.replace(/ bitstreamSwitching="true"/g, "");
   out = out.replace(/<ProgramInformation>\s*<\/ProgramInformation>/, `<ProgramInformation>\n\t\t<Title>${title}</Title>\n\t</ProgramInformation>`);
   if (protection) out = out.replace(/<MPD\b/, '<MPD xmlns:cenc="urn:mpeg:cenc:2013" xmlns:dashif="https://dashif.org/CPS"');
@@ -440,7 +473,11 @@ function patchMpd(xml, { title, audio, text, protection }) {
     const type = /contentType="(\w+)"/.exec(attrsText)?.[1];
     let a = attrsText;
     const children = protection ? clearKeyDescriptors(protection, "\t\t\t") : [];
-    if (type === "video") a = a.replace(/ lang="und"/, "");
+    if (type === "video") {
+      a = a.replace(/ lang="und"/, "");
+      // InbandEventStream precedes Representation (DASH RepresentationBase order); Shaka parses emsg of declared schemes only.
+      for (const s of inband) children.push(`\t\t\t<InbandEventStream schemeIdUri="${s.schemeIdUri}" value="${s.value}"/>`);
+    }
     if (type === "audio") {
       const iso = /lang="([^"]*)"/.exec(a)?.[1];
       const spec = AUDIO.find((x) => x.iso === iso || x.lang === iso);
@@ -464,6 +501,12 @@ function patchMpd(xml, { title, audio, text, protection }) {
       .map((l) => `\t\t${l}`)
       .join("\n"),
   );
+  if (eventStreams.length) {
+    // EventStream elements come before the AdaptationSets of the Period (DASH Period element order).
+    const lines = eventStreams.flat().map((l) => `\t\t${l}`).join("\n");
+    if (!/<Period\b[^>]*>/.test(out)) throw new Error("MPD has no <Period>");
+    out = out.replace(/(<Period\b[^>]*>)/, `$1\n${lines}`);
+  }
   if (textSets.length) {
     if (!out.includes("</Period>")) throw new Error("MPD has no </Period>");
     out = out.replace(/[ \t]*<\/Period>/, `${textSets.join("\n")}\n\t</Period>`);
@@ -494,7 +537,43 @@ async function encryptRepresentations(dir, protection, streamId) {
   }
 }
 
-async function buildDash(ctx, dir, { video, audio, text, protection }) {
+/**
+ * Writes the emsg events of a DASH stream into the media segments of every video representation, immediately before
+ * the first moof (lib/overlay-events.mjs insertBeforeFirstMoof keeps the sidx correct). Segment k (file number k + 1)
+ * covers [k·segmentSec, (k + 1)·segmentSec). Returns the event facts for manifest.json.
+ */
+async function insertDashEvents(dir, mpd, events) {
+  const key = overlaySigningKey();
+  const videoReps = mpdRepresentations(mpd).filter((r) => r.set.contentType === "video").map((r) => r.id);
+  if (!videoReps.length) throw new Error("no video representation for emsg events");
+  const bySegment = new Map();
+  const facts = [];
+  for (const e of events) {
+    const fact = {
+      carriage: e.carriage, id: String(e.id), scheme: e.schemeIdUri, value: e.value, timeSec: e.timeMs / 1000,
+      durationSec: e.durationMs === ID3_NO_DURATION ? null : e.durationMs / 1000, encoding: e.encoding,
+      overlayId: e.overlayId ?? null, signed: e.signed, ...(e.overlayId ? { text: e.text, preset: e.preset } : {}),
+    };
+    if (e.carriage === "emsg") {
+      const k = segmentIndexAt(e.timeMs / 1000, CONTENT.segmentSec);
+      if (!(k >= 0 && k < SEGMENTS)) throw new Error(`event ${e.id} at ${e.timeMs} ms is outside the segments`);
+      const box = emsgV1({ timescale: EMSG_TIMESCALE, presentationTime: e.timeMs, eventDuration: e.durationMs, id: e.id, schemeIdUri: e.schemeIdUri, value: e.value, messageData: eventMessageData(e, key) });
+      if (!bySegment.has(k)) bySegment.set(k, []);
+      bySegment.get(k).push(box);
+      Object.assign(fact, { segment: k, files: videoReps.map((rep) => `seg-${rep}-${String(k + 1).padStart(5, "0")}.m4s`), emsgVersion: 1, emsgTimescale: EMSG_TIMESCALE });
+    }
+    facts.push(fact);
+  }
+  for (const rep of videoReps) {
+    for (const [k, boxes] of bySegment) {
+      const p = path.join(dir, `seg-${rep}-${String(k + 1).padStart(5, "0")}.m4s`);
+      await writeFile(p, insertBeforeFirstMoof(await readFile(p), boxes).data);
+    }
+  }
+  return facts;
+}
+
+async function buildDash(ctx, dir, { video, audio, text, protection, events = null }) {
   const inputs = [...video.map((n) => ctx.mez.files.video[n]), ...audio.map((l) => ctx.mez.files.audio[l])];
   const args = inputs.flatMap((f) => ["-i", f]);
   inputs.forEach((_, i) => args.push("-map", `${i}:0`));
@@ -520,12 +599,19 @@ async function buildDash(ctx, dir, { video, audio, text, protection }) {
     textFacts.push({ id: t.id, file: `${t.id}.vtt`, format: "wvtt", mimeType: "text/vtt", language: t.lang, label: t.name, forced: t.forced, cues: t.cues.length });
   }
   const mpdFile = path.join(dir, "manifest.mpd");
-  const mpd = patchMpd(await readFile(mpdFile, "utf8"), { title: `OpenPlayer test stream (synthetic): ${ctx.stream.id}`, audio, text: textTracks, protection });
+  const eventOptions = events ? { eventStreams: mpdEventStreams(events, overlaySigningKey()), inband: DASH_INBAND_EVENT_STREAMS } : {};
+  const mpd = patchMpd(await readFile(mpdFile, "utf8"), { title: `OpenPlayer test stream (synthetic): ${ctx.stream.id}`, audio, text: textTracks, protection, ...eventOptions });
   await writeFile(mpdFile, mpd);
+  const eventFacts = events ? await insertDashEvents(dir, mpd, events) : null;
 
   const durationSec = Number(/mediaPresentationDuration="PT([\d.]+)S"/.exec(mpd)?.[1]);
   const reps = mpdRepresentations(mpd).filter((r) => r.set.contentType === "video" || r.set.contentType === "audio");
   const out = { durationSec, segmentDurationSec: CONTENT.segmentSec, video: [], audio: [], text: textFacts };
+  if (eventFacts) {
+    out.events = eventFacts;
+    out.inbandEventStreams = DASH_INBAND_EVENT_STREAMS.map((s) => ({ ...s }));
+    out.signingKid = OVERLAY_SIGNING_KID;
+  }
   for (const r of reps) {
     const init = `init-${r.id}.mp4`;
     const segs = (await listFiles(dir)).filter((f) => f.startsWith(`seg-${r.id}-`) && f.endsWith(".m4s"));
@@ -620,20 +706,49 @@ async function hlsSubtitles(t, outDir, mpegts) {
 const attrList = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => `${k}=${v}`).join(",");
 const q = (s) => `"${s}"`;
 
-async function buildHlsFmp4(ctx, dir) {
+/**
+ * Adds EXT-X-PROGRAM-DATE-TIME (position 0 = HLS_PROGRAM_DATE_TIME) before the first segment of a media playlist and,
+ * when given, EXT-X-DATERANGE tags, each before the EXTINF of the segment its START-DATE falls in.
+ */
+async function addHlsTimedTags(file, dateRanges) {
+  const lines = (await readFile(file, "utf8")).split("\n");
+  let k = 0;
+  const out = [];
+  for (const l of lines) {
+    if (l.startsWith("#EXTINF:")) {
+      if (k === 0) out.push(`#EXT-X-PROGRAM-DATE-TIME:${HLS_PROGRAM_DATE_TIME}`);
+      for (const d of dateRanges.filter((x) => segmentIndexAt(x.startSec, CONTENT.segmentSec) === k)) out.push(dateRangeTag(d, overlaySigningKey()));
+      k++;
+    }
+    out.push(l);
+  }
+  if (k === 0) throw new Error(`${file} has no segments`);
+  for (const d of dateRanges) if (segmentIndexAt(d.startSec, CONTENT.segmentSec) >= k) throw new Error(`DATERANGE ${d.id} starts after the last segment`);
+  await writeFile(file, out.join("\n"));
+}
+
+async function buildHlsFmp4(ctx, dir, { video: videoNames = LADDER.map((r) => r.name), audio: audioLangs = AUDIO.map((a) => a.lang), text: textTracks = TEXT, dateRanges = null } = {}) {
   const video = [];
-  for (const r of LADDER) video.push({ r, stats: await hlsMedia([ctx.mez.files.video[r.name]], path.join(dir, r.name), "fmp4") });
+  for (const r of LADDER.filter((x) => videoNames.includes(x.name))) video.push({ r, stats: await hlsMedia([ctx.mez.files.video[r.name]], path.join(dir, r.name), "fmp4") });
   const audio = [];
-  for (const a of AUDIO) audio.push({ a, stats: await hlsMedia([ctx.mez.files.audio[a.lang]], path.join(dir, `audio-${a.lang}`), "fmp4") });
+  for (const a of AUDIO.filter((x) => audioLangs.includes(x.lang))) audio.push({ a, stats: await hlsMedia([ctx.mez.files.audio[a.lang]], path.join(dir, `audio-${a.lang}`), "fmp4") });
+  if (dateRanges) {
+    // Every media playlist gets the program date time and the same date ranges (RFC 8216bis: the ranges of a
+    // presentation appear in each of its media playlists). Shaka 5.3.10 loads media playlists lazily and reads date
+    // ranges only from a playlist parsed after the program date time is known, which, with separate audio, is the
+    // second playlist it loads (audio or video, whichever comes later); players de-duplicate ranges by ID.
+    for (const { r } of video) await addHlsTimedTags(path.join(dir, r.name, "index.m3u8"), dateRanges);
+    for (const { a } of audio) await addHlsTimedTags(path.join(dir, `audio-${a.lang}`, "index.m3u8"), dateRanges);
+  }
   // X-TIMESTAMP-MAP: media time of WebVTT 00:00:00.000, in 90 kHz units (0 when the video starts at 0).
-  const start = Number((await ffprobe("index.m3u8", { cwd: path.join(dir, LADDER[0].name) })).format.start_time ?? 0);
+  const start = Number((await ffprobe("index.m3u8", { cwd: path.join(dir, video[0].r.name) })).format.start_time ?? 0);
   const mpegts = Math.round(start * 90000);
   const text = [];
-  for (const t of TEXT) text.push({ t, stats: await hlsSubtitles(t, path.join(dir, t.id), mpegts) });
+  for (const t of textTracks) text.push({ t, stats: await hlsSubtitles(t, path.join(dir, t.id), mpegts) });
 
   const audioPeak = Math.max(...audio.map((x) => x.stats.peakBitrate));
   const audioAvg = Math.max(...audio.map((x) => x.stats.averageBitrate));
-  const master = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-INDEPENDENT-SEGMENTS", "## OpenPlayer test stream (synthetic, tools/test-streams): hls-clear-vod", ""];
+  const master = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-INDEPENDENT-SEGMENTS", `## OpenPlayer test stream (synthetic, tools/test-streams): ${ctx.stream.id}`, ""];
   for (const { a } of audio) {
     master.push(`#EXT-X-MEDIA:${attrList({ TYPE: "AUDIO", "GROUP-ID": q("aac"), LANGUAGE: q(a.lang), NAME: q(a.name), DEFAULT: a.role === "main" ? "YES" : "NO", AUTOSELECT: "YES", CHANNELS: q("2"), URI: q(`audio-${a.lang}/index.m3u8`) })}`);
   }
@@ -644,7 +759,7 @@ async function buildHlsFmp4(ctx, dir) {
   for (const { r, stats } of video) {
     const codecs = `${ctx.mez.codecs[r.name]},${ctx.mez.codecs.en}`;
     master.push(
-      `#EXT-X-STREAM-INF:${attrList({ BANDWIDTH: stats.peakBitrate + audioPeak, "AVERAGE-BANDWIDTH": stats.averageBitrate + audioAvg, CODECS: q(codecs), RESOLUTION: `${r.width}x${r.height}`, "FRAME-RATE": CONTENT.frameRate.toFixed(3), AUDIO: q("aac"), SUBTITLES: q("subs"), "CLOSED-CAPTIONS": "NONE" })}`,
+      `#EXT-X-STREAM-INF:${attrList({ BANDWIDTH: stats.peakBitrate + audioPeak, "AVERAGE-BANDWIDTH": stats.averageBitrate + audioAvg, CODECS: q(codecs), RESOLUTION: `${r.width}x${r.height}`, "FRAME-RATE": CONTENT.frameRate.toFixed(3), AUDIO: q("aac"), SUBTITLES: text.length ? q("subs") : undefined, "CLOSED-CAPTIONS": "NONE" })}`,
       `${r.name}/index.m3u8`,
     );
   }
@@ -661,6 +776,15 @@ async function buildHlsFmp4(ctx, dir) {
   }
   for (const { t, stats } of text) {
     facts.text.push({ id: t.id, playlist: `${t.id}/index.m3u8`, format: "wvtt", language: t.lang, label: t.name, forced: t.forced, cues: t.cues.length, segments: stats.segments, timestampMap: `MPEGTS:${mpegts},LOCAL:00:00:00.000` });
+  }
+  if (dateRanges) {
+    facts.programDateTime = HLS_PROGRAM_DATE_TIME;
+    facts.signingKid = OVERLAY_SIGNING_KID;
+    facts.events = dateRanges.map((d) => ({
+      carriage: "daterange", id: d.id, scheme: d.class, value: null, timeSec: d.startSec, durationSec: d.durationSec, encoding: "x-op-payload-base64url-json",
+      overlayId: d.overlayId, signed: d.signed, text: d.text, preset: d.preset, segment: segmentIndexAt(d.startSec, CONTENT.segmentSec),
+      playlists: video.map(({ r }) => `${r.name}/index.m3u8`),
+    }));
   }
   return facts;
 }

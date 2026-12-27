@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.example.001",
+  "title": "A command step may not carry both command and raw",
+  "spec": ["S12.2"],
+  "specVersion": "1.0",
+  "tiers": [1],
+  "platforms": "all",
+  "requires": ["commandChannel"],
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [{ "command": { "type": "ping", "payload": {} }, "raw": "{}" }],
+  "expect": {}
+}

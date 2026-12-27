@@ -10,14 +10,20 @@
  *    playing the reference streams of the local media server in real time (capability realMedia).
  *
  * Methods: agent.hello, player.create/destroy/call, events.subscribe (+ event / call.settled notifications),
- * capture.state/analytics/logs/requests, overlay.rects, clock.advance, engine.emit, view.resize, net.mock,
- * errors.map, screenshot (through the Playwright driver), reset. input.key, net.profile and capture.acks answer
- * -32601 (no UI before WEB-5, no in-page shaping, no command channel before WEB-3).
+ * capture.state/analytics/logs/requests/acks, overlay.rects/host/input/tamper/surface, app.lifecycle, clock.advance,
+ * engine.emit, view.resize, net.mock, errors.map, screenshot (through the Playwright driver), reset. input.key and
+ * net.profile answer -32601 (no UI before WEB-5, no in-page shaping).
+ *
+ * Every player gets the DOM overlay host of @openplayer/web on #player, scripted runs included (the container is
+ * sized to harness.view), so overlays are drawn, checked for tampering (§S7.12) and described by overlay.host.
+ * Requests for the runner's command server (§S12.1) go to the real network (http.ts), WebSocket and SSE through the
+ * browser's own WebSocket and streaming fetch.
  */
 import { OpenPlayerError, isPlainObject, toJsonValue, type JsonObject, type JsonValue, type LogRecord, type Plugin } from "@openplayer/core";
 import { browserDeviceInfo, bundledResources, mapWebError, specVersion as WEB_SPEC_VERSION, version as WEB_VERSION } from "@openplayer/web";
-import { createHarnessPlayer, testDrmFiltersPlugin, type HarnessOptions, type HarnessPlayerHandle } from "@openplayer/web/harness";
+import { createHarnessPlayer, testCommandHandlersPlugin, testDrmFiltersPlugin, type HarnessOptions, type HarnessPlayerHandle } from "@openplayer/web/harness";
 import { AgentHttp, parseRoutes } from "./http.js";
+import { TAMPER_ACTIONS, Tamperer, type TamperAction } from "./tamper.js";
 
 export const AGENT_PACKAGE = "@openplayer/web";
 
@@ -101,6 +107,8 @@ const PLAYER_METHODS = new Set([
 const HARNESS_CAPABILITIES = [
   "scriptedEngine", "virtualClock", "seededRandom", "fixedTextMetrics", "netMock", "overlayRects", "stateCapture", "analyticsCapture",
   "logCapture", "viewResize", "tokenProviders", "platformDefaults", "profileInjection", "testPlugins",
+  "ackCapture", "appLifecycle", "overlayInput", "overlaySurface", "overlayDom", "overlayTamper", "overlayScheduler", "inbandOverlays",
+  "commandChannel", "commandTransport:websocket", "commandTransport:sse", "commandTransport:poll",
 ];
 
 /** Clears the player's IndexedDB store (database "openplayer", store "kv" of @openplayer/web) and Web Storage. */
@@ -159,6 +167,8 @@ export class WebAgent {
   private seq = 0;
   private readonly analytics: JsonObject[] = [];
   private readonly logs: JsonObject[] = [];
+  private readonly acks: JsonObject[] = [];
+  private readonly tamper = new Tamperer(document);
   readonly capabilities: string[];
   private readonly errorSources: string[];
 
@@ -287,6 +297,42 @@ export class WebAgent {
         if (p.clear === true) this.logs.length = 0;
         return { records };
       }
+      case "capture.acks": {
+        const acks = [...this.acks];
+        if (p.clear === true) this.acks.length = 0;
+        return { acks };
+      }
+      case "overlay.host":
+        return { host: this.h?.overlayHost ? (toJson(this.h.overlayHost.describe()) as JsonObject) : null };
+      case "overlay.input": {
+        const h = this.requirePlayer();
+        if (typeof p.id !== "string" || (p.action !== "acknowledge" && p.action !== "dismiss")) throw new RpcError(RPC.INVALID_PARAMS, "id and action (acknowledge, dismiss) are required");
+        const applied = await h.internals.overlayAction(p.id, p.action, typeof p.input === "string" ? p.input : "remote");
+        await this.flush(h);
+        return { applied };
+      }
+      case "overlay.tamper": {
+        const h = this.requirePlayer();
+        const action = String(p.action);
+        if (!TAMPER_ACTIONS.has(action)) throw new RpcError(RPC.INVALID_PARAMS, `unknown tamper action ${action}`);
+        if (!h.overlayHost && action !== "clear") throw new RpcError(RPC.CAPABILITY_MISSING, "no DOM overlay host", { capability: "overlayTamper" });
+        this.tamper.apply(action as TamperAction, h.overlayHost?.element ?? null);
+        await this.flush(h);
+        return {};
+      }
+      case "overlay.surface": {
+        const h = this.requirePlayer();
+        if (typeof p.surface !== "string") throw new RpcError(RPC.INVALID_PARAMS, "surface is required");
+        h.internals.setUnrenderableSurface(p.on === true, p.surface);
+        await this.flush(h);
+        return {};
+      }
+      case "app.lifecycle": {
+        const h = this.requirePlayer();
+        h.internals.setAppBackground(p.background === true);
+        await this.flush(h);
+        return {};
+      }
       case "capture.requests": {
         const requests = this.http.captured.map((r) => ({ ...r }));
         if (p.clear === true) this.http.captured.length = 0;
@@ -342,6 +388,7 @@ export class WebAgent {
         this.http.reset();
         this.analytics.length = 0;
         this.logs.length = 0;
+        this.acks.length = 0;
         this.subscribed = null;
         await clearPlayerStorage();
         return {};
@@ -354,6 +401,7 @@ export class WebAgent {
   private async destroyPlayer(): Promise<void> {
     const h = this.h;
     this.h = null;
+    this.tamper.clear();
     if (h) {
       await h.player.destroy().catch(() => undefined);
       await h.internals.flush(settle).catch(() => undefined);
@@ -383,13 +431,14 @@ export class WebAgent {
         ...(isPlainObject(p.configOverrides) ? { configOverrides: p.configOverrides } : {}),
         ...(isPlainObject(p.host) ? { host: p.host } : {}),
         harness,
-        container: real ? c : null,
+        container: c,
         http: this.http,
         plugins: real ? this.env.plugins() : [],
-        testPlugins: [testDrmFiltersPlugin()],
+        testPlugins: [testDrmFiltersPlugin(), testCommandHandlersPlugin()],
         hooks: {
           onEvent: (type, data) => this.emitEvent(type, data),
           onAnalytics: (r) => this.analytics.push({ sink: r.sink, purpose: r.purpose, event: r.event }),
+          onAck: (ack) => this.acks.push(toJson(ack) as JsonObject),
           onLog: (r: LogRecord) => {
             this.logs.push(toJson(r) as JsonObject);
             if (this.verbose) console.debug(`[agent] log ${r.level} ${r.cat} ${r.msg}`);
@@ -413,7 +462,12 @@ export class WebAgent {
     const width = Number(p.width);
     const height = Number(p.height);
     if (!(Number.isInteger(width) && width >= 1 && Number.isInteger(height) && height >= 1)) throw new RpcError(RPC.INVALID_PARAMS, "width and height must be integers ≥ 1");
-    if (h.scripted || !this.env.container.firstElementChild) h.resize(width, height);
+    if (h.scripted || !this.env.container.querySelector("video")) {
+      // Scripted runs: the settable display is the view; the container (the DOM overlay host's parent) follows it.
+      this.env.container.style.width = `${width}px`;
+      this.env.container.style.height = `${height}px`;
+      h.resize(width, height);
+    }
     else {
       // Real media: the VideoHost measures the container (ResizeObserver), as for any page layout change.
       this.env.container.style.width = `${width}px`;

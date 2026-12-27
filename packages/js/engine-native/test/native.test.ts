@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PlatformErrorMapper, VirtualClock, type EngineEvent, type EngineLoadRequest, type EngineServices, type PlatformServices } from "@openplayer/core";
-import { audioTracksOf, metadataFromCue, nativeCanPlay, resolveStart, textTracksOf } from "../src/index.js";
+import { audioTracksOf, metadataFromCue, metadataFromCues, nativeCanPlay, resolveStart, textTracksOf } from "../src/index.js";
 import { NativeEngine } from "../src/native-engine.js";
 import { noCapabilities } from "@openplayer/core";
 
@@ -188,6 +188,15 @@ describe("native engine helpers", () => {
       type: "metadata", source: "id3", scheme: "PRIV", startTime: 5, payload: "AQI=", value: "com.example",
     });
     expect(metadataFromCue({ id: "ad-1", startTime: 10, endTime: 40, type: "com.apple.quicktime.HLS", value: { key: "X-AD-ID", data: "42" } })).toMatchObject({ source: "daterange", scheme: "X-AD-ID", id: "ad-1", endTime: 40, payload: "42" });
+    // One DATERANGE tag = one §S5 event: Safari's per-attribute cues are grouped by id and start.
+    expect(metadataFromCues([
+      { id: "101", startTime: 2, endTime: 5, type: "com.apple.quicktime.HLS", value: { key: "CLASS", data: "dev.openplayer.overlay" } },
+      { id: "101", startTime: 2, endTime: 5, type: "com.apple.quicktime.HLS", value: { key: "X-OP-PAYLOAD", data: "eyJ9" } },
+      { startTime: 3, endTime: 3, type: "org.id3", value: { key: "TXXX", info: "dev.openplayer.overlay", data: "{}" } },
+    ])).toEqual([
+      { type: "metadata", source: "daterange", scheme: "dev.openplayer.overlay", id: "101", startTime: 2, endTime: 5, payload: { ID: "101", CLASS: "dev.openplayer.overlay", "X-OP-PAYLOAD": "eyJ9" } },
+      { type: "metadata", source: "id3", scheme: "TXXX", value: "dev.openplayer.overlay", startTime: 3, payload: "{}" },
+    ]);
   });
 
   it("resolves start positions and canPlay preferences", () => {

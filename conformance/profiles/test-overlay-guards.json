@@ -1,0 +1,60 @@
+{
+  "$schema": "https://openplayer.dev/schemas/compliance-profile/v1.json",
+  "id": "test-overlay-guards",
+  "version": "2026.1",
+  "title": "Conformance test profile: an overlay guard (target overlay) like a regulator's ticker placement rule, for §S7.4 rule 10",
+  "binds": [
+    "app"
+  ],
+  "platforms": [
+    "web",
+    "tizen",
+    "webos",
+    "android",
+    "androidtv",
+    "ios",
+    "tvos",
+    "linux",
+    "rdk",
+    "windows",
+    "roku",
+    "harmony"
+  ],
+  "preset": {},
+  "locks": [],
+  "guards": [
+    {
+      "id": "ticker-lower-third",
+      "target": "overlay",
+      "message": "Tickers only in the lower third of the screen",
+      "when": {
+        "in": [
+          {
+            "ptr": "/command/kind"
+          },
+          [
+            "ticker",
+            "marquee"
+          ]
+        ]
+      },
+      "rule": {
+        "gte": [
+          {
+            "ptr": "/placed/y"
+          },
+          0.66
+        ]
+      }
+    }
+  ],
+  "tests": [
+    "conformance/vectors/overlay/overlay.validate.rule10-profile-guard.001.json"
+  ],
+  "evidence": [
+    "config-dump"
+  ],
+  "notes": [
+    "Test-only profile, injected with harness.profiles (capability profileInjection); never shipped in schemas/profiles/. The guard mirrors the scroll-lower-third guard of in-trai-sch3, whose platforms exclude web."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.ping-logs-config.001",
+  "title": "§S12.3 ping, logs.upload (a diagnostics bundle with trigger command) and config.refresh are executed",
+  "spec": ["S12.3", "S11"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:websocket", "virtualClock", "ackCapture", "netMock"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] },
+    "logging": { "remote": { "url": "https://logs.example.com/v1/bundles" } }
+  },
+  "steps": [
+    {
+      "mock": [
+        {
+          "match": { "method": "POST", "url": "https://logs.example.com/v1/bundles" },
+          "respond": { "status": 200, "json": { "ticketId": "T-42" } }
+        }
+      ]
+    },
+    { "command": { "type": "ping", "payload": {} }, "via": "websocket" },
+    { "command": { "type": "logs.upload", "payload": { "ticket": "CASE-7" } }, "via": "websocket" },
+    { "command": { "type": "config.refresh", "payload": {} }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "executed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-2", "status": "executed", "details": { "ticket": "T-42" } },
+        "count": 1
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://logs.example.com/v1/bundles",
+        "body": { "trigger": "command", "command_id": "cmd-2", "ticket": "CASE-7" }
+      }
+    ]
+  }
+}

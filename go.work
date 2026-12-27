@@ -1,0 +1,10 @@
+// Go workspace of the repository: the shared module and its users. Each module also builds on
+// its own (GOWORK=off) through the replace directives in its go.mod, as CI and the container
+// images do.
+go 1.26.0
+
+use (
+	./go
+	./services
+	./tools/op-cli
+)

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.ack.batching.001",
+  "title": "§S12.4: acknowledgements are sent in batches of at most 20, every one delivered once",
+  "spec": ["S12.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:poll"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-25", "status": "executed" } }, "timeoutMs": 20000 },
+    { "waitFor": { "ack": { "status": { "$oneOf": ["received", "executed"] } }, "count": 50 }, "timeoutMs": 20000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "status": "received" }, "count": 25 },
+      { "source": "server", "match": { "status": "executed" }, "count": 25 }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "urlPattern": "/cmd/command\\.ack\\.batching\\.001/acks$",
+        "body": { "acks": { "$len": { "$lte": 20 } } }
+      },
+      {
+        "method": "POST",
+        "urlPattern": "/cmd/command\\.ack\\.batching\\.001/acks$",
+        "body": { "acks": { "$len": { "$gt": 20 } } },
+        "absent": true
+      }
+    ]
+  }
+}

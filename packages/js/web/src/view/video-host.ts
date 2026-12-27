@@ -8,8 +8,13 @@
  * no native controls, width and height 100 % and object-fit contain; with ManagedMediaSource available it gets
  * disableRemotePlayback (Safari only uses ManagedMediaSource when AirPlay is disabled or an alternative source
  * exists). release() removes only what this class added.
+ *
+ * §S7.15 prevent: when the platform offers no element fullscreen (iPhone) and `preventNativeFullscreen()` is true
+ * (a compliance overlay is visible or scheduled), setFullscreen(true) uses pseudo-fullscreen — the container fills the
+ * viewport with the video inline — instead of webkitEnterFullscreen, which would bypass the overlay host.
  */
 import type { DisplayService, OverlayHostScope } from "@openplayer/core";
+import { isPseudoFullscreen, pseudoFullscreen } from "../overlay/dom-host.js";
 
 type Fn = (size: { width: number; height: number }) => void;
 
@@ -29,8 +34,10 @@ export class VideoHost implements DisplayService {
   private observer: ResizeObserver | null = null;
   private readonly cleanups: Array<() => void> = [];
   private events: VideoHostEvents | null = null;
+  private preventNative: (() => boolean) | null;
 
-  constructor(container?: unknown, doc: Document | undefined = typeof document !== "undefined" ? document : undefined) {
+  constructor(container?: unknown, doc: Document | undefined = typeof document !== "undefined" ? document : undefined, opts: { preventNativeFullscreen?: () => boolean } = {}) {
+    this.preventNative = opts.preventNativeFullscreen ?? null;
     const el = container as HTMLElement | null | undefined;
     const isMedia = !!el && typeof (el as HTMLMediaElement).canPlayType === "function";
     this.container = el && !isMedia ? el : el && isMedia ? (el.parentElement as HTMLElement | null) : null;
@@ -63,6 +70,16 @@ export class VideoHost implements DisplayService {
       this.observer.observe(target);
     }
     if (doc) this.listenDocument(doc);
+  }
+
+  /** The element the player draws in (the container, or the media element's parent), or null. */
+  get containerElement(): HTMLElement | null {
+    return this.container;
+  }
+
+  /** §S7.15: whether native (bypassing) fullscreen must be replaced by pseudo-fullscreen now. */
+  setPreventNativeFullscreen(fn: (() => boolean) | null): void {
+    this.preventNative = fn;
   }
 
   /** Connects the host to the player's display events (done by OpenPlayer.create). */
@@ -123,7 +140,7 @@ export class VideoHost implements DisplayService {
     const d = document as Document & { webkitFullscreenElement?: Element | null };
     const fsEl = d.fullscreenElement ?? d.webkitFullscreenElement ?? null;
     const v = this.video as (HTMLVideoElement & { webkitDisplayingFullscreen?: boolean }) | null;
-    return (!!fsEl && (fsEl === this.container || fsEl === this.video)) || v?.webkitDisplayingFullscreen === true;
+    return (!!fsEl && (fsEl === this.container || fsEl === this.video)) || v?.webkitDisplayingFullscreen === true || isPseudoFullscreen(this.container);
   }
 
   async setFullscreen(on: boolean): Promise<void> {
@@ -134,11 +151,19 @@ export class VideoHost implements DisplayService {
       if (this.isFullscreen()) return;
       if (target?.requestFullscreen) await target.requestFullscreen();
       else if (target?.webkitRequestFullscreen) await target.webkitRequestFullscreen();
-      else if (v?.webkitEnterFullscreen) v.webkitEnterFullscreen();
+      else if (this.container && this.preventNative?.() === true) {
+        pseudoFullscreen(this.container, true);
+        this.events?.fullscreenchange(true);
+      } else if (v?.webkitEnterFullscreen) v.webkitEnterFullscreen();
       else throw new Error("fullscreen is not available");
       return;
     }
     if (!this.isFullscreen()) return;
+    if (isPseudoFullscreen(this.container)) {
+      pseudoFullscreen(this.container!, false);
+      this.events?.fullscreenchange(false);
+      return;
+    }
     if (d.fullscreenElement && d.exitFullscreen) await d.exitFullscreen();
     else if (d.webkitFullscreenElement && d.webkitExitFullscreen) await d.webkitExitFullscreen();
     else v?.webkitExitFullscreen?.();
@@ -167,6 +192,7 @@ export class VideoHost implements DisplayService {
   }
 
   release(): void {
+    if (this.container && isPseudoFullscreen(this.container)) pseudoFullscreen(this.container, false);
     this.observer?.disconnect();
     this.observer = null;
     for (const c of this.cleanups.splice(0)) c();

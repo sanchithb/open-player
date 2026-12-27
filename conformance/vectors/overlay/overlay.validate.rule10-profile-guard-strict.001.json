@@ -1,0 +1,69 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule10-profile-guard-strict.001",
+  "title": "§S7.4 rule 10 under compliance.strict: an overlay that fails an overlay guard of an active profile is not shown (6004)",
+  "spec": ["S7.4", "S18.0", "S4.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture", "profileInjection", "fixedTextMetrics"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true,
+    "profiles": [{ "$ref": "profiles/test-overlay-guards.json" }]
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "compliance": { "profiles": ["test-overlay-guards"], "strict": true }
+  },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "tk-top",
+          "kind": "ticker",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "TOP TICKER" },
+          "motion": { "type": "scroll" },
+          "layout": { "mode": "preset", "preset": "top-center" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "tk-bottom",
+          "kind": "ticker",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "BOTTOM TICKER" },
+          "motion": { "type": "scroll" },
+          "layout": { "mode": "preset", "preset": "bottom-center" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 5000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "tk-bottom", "instance": 1 } },
+        { "type": "overlay:hidden", "match": { "id": "tk-bottom", "reason": "expired" } },
+        { "type": "warning", "match": { "code": 6004 } }
+      ],
+      "absent": [{ "type": "overlay:shown", "match": { "id": "tk-top" } }]
+    },
+    "errors": [6004]
+  },
+  "notes": [
+    "profiles/test-overlay-guards.json: tickers need placed y ≥ 0.66 (the shape of the in-trai-sch3 guard scroll-lower-third). Both are due at t = 0; the ticker layer holds one instance and same-time instances start by id (§S7.7 rule 12), so tk-bottom (y ≈ 0.9) runs first and passes; at t = 5 s tk-top is placed at the top (y = 0.05), fails the guard and raises 6004 — shown anyway unless compliance.strict."
+  ]
+}

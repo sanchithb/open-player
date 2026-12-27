@@ -1,0 +1,116 @@
+# Apple (APPLE-1): the Swift package in packages/apple — OpenPlayerSchema, OpenPlayerCore (the Swift port of the reference
+# core), OpenPlayerAVFoundation (the AVPlayer engine), the conformance harness and the conformance agents.
+# - macos: swift build and swift test with the latest stable Xcode (the only job that compiles OpenPlayerAVFoundation
+#   and the AVFoundation agent), then every conformance vector against the Swift reference agent
+#   (conformance/scripts/e2e-swift.mjs). One job only: macOS runners are slow and scarce.
+# - windows: the same with the swift.org toolchain for Windows (the toolchain APPLE-1 was developed with); Linux and
+#   Windows build OpenPlayerCore with swift-crypto where Apple platforms use CryptoKit.
+# A run fails unless every applicable vector passes. Reports (JSON and JUnit) are uploaded as artifacts.
+# Actions are pinned by full commit SHA (the same pins as the other workflows); the comment gives the tag.
+name: apple
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/apple/**"
+      - "schemas/**"
+      - "conformance/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/apple.yml"
+  pull_request:
+    paths:
+      - "packages/apple/**"
+      - "schemas/**"
+      - "conformance/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/apple.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Swift build, tests and Swift agent run (macOS, Xcode)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+      - run: swift --version
+      - name: swift build (every target, AVFoundation included)
+        working-directory: packages/apple
+        run: swift build
+      - name: swift test
+        working-directory: packages/apple
+        run: swift test
+      # pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the runner
+        run: pnpm --filter @openplayer/conformance-runner build
+      - name: End-to-end conformance run (Swift reference agent)
+        run: node conformance/scripts/e2e-swift.mjs --report conformance/reports/swift-macos.json --junit conformance/reports/swift-macos.junit.xml
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-reports-swift-macos
+          path: conformance/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows:
+    name: Swift build, tests and Swift agent run (Windows, swift.org toolchain)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The swift.org installer (toolchain, runtime, Windows SDK overlay); sets PATH and SDKROOT for the later steps.
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - run: swift --version
+      - name: swift build
+        working-directory: packages/apple
+        run: swift build
+      - name: swift test
+        working-directory: packages/apple
+        run: swift test
+      # pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the runner
+        run: pnpm --filter @openplayer/conformance-runner build
+      - name: End-to-end conformance run (Swift reference agent)
+        run: node conformance/scripts/e2e-swift.mjs --report conformance/reports/swift-windows.json --junit conformance/reports/swift-windows.junit.xml
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-reports-swift-windows
+          path: conformance/reports/
+          if-no-files-found: ignore
+          retention-days: 14

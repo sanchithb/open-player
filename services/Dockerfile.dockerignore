@@ -1,0 +1,7 @@
+# Build context of services/Dockerfile is the repository root; send only the Go sources.
+*
+!go/
+!services/
+services/deploy/
+services/**/data/
+services/bin/

@@ -10,9 +10,12 @@ includes:
   docs: ./docs/Taskfile.yml
   tokens: ./tools/design-tokens/Taskfile.yml
   opcli: ./tools/op-cli/Taskfile.yml
+  golib: ./go/Taskfile.yml
+  services: ./services/Taskfile.yml
   conformance: ./conformance/Taskfile.yml
   teststreams: ./tools/test-streams/Taskfile.yml
   android: ./packages/android/Taskfile.yml
+  apple: ./packages/apple/Taskfile.yml
 
 tasks:
   default:
@@ -31,6 +34,7 @@ tasks:
     cmds:
       - task: schemas:generate
       - task: opcli:generate
+      - task: golib:generate
       - task: tokens:build
       - task: docs:spec:extract
 
@@ -39,6 +43,7 @@ tasks:
     cmds:
       - task: schemas:validate
       - task: schemas:generate:check
+      - task: golib:check
       - task: tokens:check
       - task: docs:spec:check
       - task: plan:check
@@ -50,29 +55,35 @@ tasks:
       - node tools/scripts/check-licence.mjs
 
   test:
-    desc: Run every test suite available on this machine (Swift runs only on macOS)
+    desc: Run every test suite available on this machine (the Swift suites run when a Swift toolchain is on PATH)
     cmds:
       - task: schemas:test
       - task: tokens:test
       - task: opcli:test
+      - task: golib:test
+      - task: services:test
       - task: conformance:test
       - task: conformance:e2e
       - pnpm test
       - task: android:test
       - task: android:e2e:jvm
+      - task: apple:test
 
   lint:
-    desc: Lint workflows, op-cli and plan.md references
+    desc: Lint workflows, the Go modules (op-cli, go/, services/) and plan.md references
     cmds:
       - actionlint
       - task: opcli:lint
+      - task: golib:lint
+      - task: services:lint
       - task: plan:check
 
   build:
-    desc: Build the documentation site, op-cli and the conformance runner
+    desc: Build the documentation site, op-cli, the services and the conformance runner
     cmds:
       - task: conformance:build
       - task: opcli:build
+      - task: services:build
       - task: docs:build
 
   plan:check:

@@ -1,0 +1,73 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.repeat-jitter-seed42.001",
+  "title": "§S7.7 rules 4 and 12: repeats at previousStart + intervalMs + round((2·rand() − 1)·jitterMs), seed 42",
+  "spec": ["S7.7", "S1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "seededRandom", "analyticsCapture"],
+  "seed": 42,
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "rep",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 2000, "repeat": { "count": 3, "intervalMs": 10000, "jitterMs": 2000 } },
+          "content": { "text": "REPEATED" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 30000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown"],
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "rep", "instance": 1 } },
+        { "type": "overlay:shown", "match": { "id": "rep", "instance": 2 } },
+        { "type": "overlay:shown", "match": { "id": "rep", "instance": 3 } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "rep", "instance": 1, "shown_at": "2026-12-18T10:00:00.000Z", "duration_ms": 2000 },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "rep", "instance": 2, "shown_at": "2026-12-18T10:00:10.642Z", "duration_ms": 2000 },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "rep", "instance": 3, "shown_at": "2026-12-18T10:00:19.150Z", "duration_ms": 2000 },
+        "count": 1
+      },
+      { "event": "overlay_displayed", "data": { "overlay_id": "rep" }, "count": 3 }
+    ]
+  },
+  "notes": [
+    "Fixed preset layout draws nothing; seed 42 draws r1 = 0.6606156826… and r2 = 0.1268800497… (§S1 reference generator).",
+    "Instance 2: 0 + 10000 + round((2·r1 − 1)·2000) = 10000 + floor(642.46 + 0.5) = 10642 ms; instance 3: 10642 + 10000 + floor(−1492.48 + 0.5) = 19150 ms. No draw follows the last instance."
+  ]
+}

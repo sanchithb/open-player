@@ -1,0 +1,56 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule6-flash-clamp.001",
+  "title": "§S7.4 rule 6: blink and colour cycles faster than overlays.seizureSafety.maxFlashHz are clamped with warning 6007",
+  "spec": ["S7.4", "S7.9"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "blink-fast",
+          "kind": "osd",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "BLINK" },
+          "style": { "blink": { "periodMs": 100 } }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "cycle-fast",
+          "kind": "osd",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "CYCLE" },
+          "style": { "colorCycle": { "palette": ["#FF0000", "#00FF00"], "intervalMs": 100 } }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "warning", "match": { "code": 6007, "severity": "warning" } },
+        { "type": "warning", "match": { "code": 6007, "severity": "warning" } }
+      ]
+    },
+    "errors": [6007, 6007]
+  }
+}

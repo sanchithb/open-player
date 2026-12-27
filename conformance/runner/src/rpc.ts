@@ -5,9 +5,10 @@
  */
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
-import { createServer as createHttpServer, type Server as HttpServer } from "node:http";
+import { createServer as createHttpServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { WebSocketServer, WebSocket } from "ws";
+import type { CommandServer } from "./commands.js";
 
 export class RpcCallError extends Error {
   constructor(readonly code: number, message: string, readonly data?: unknown) {
@@ -108,6 +109,8 @@ export interface ServerOptions {
   host?: string;
   tlsCert?: string;
   tlsKey?: string;
+  /** The per-vector command server (§S12.1) sharing this port: /cmd/… requests and WebSocket upgrades. */
+  commands?: CommandServer | null;
 }
 
 export class RunnerServer {
@@ -122,13 +125,18 @@ export class RunnerServer {
 
   async start(): Promise<void> {
     this.secure = !!(this.opts.tlsCert && this.opts.tlsKey);
-    this.http = this.secure
-      ? createHttpsServer({ cert: readFileSync(this.opts.tlsCert!), key: readFileSync(this.opts.tlsKey!) })
-      : createHttpServer((_, res) => {
-          res.writeHead(404);
-          res.end();
-        });
-    this.wss = new WebSocketServer({ server: this.http, path: "/agent" });
+    const onRequest = (req: IncomingMessage, res: ServerResponse): void => {
+      if (this.opts.commands?.handleHttp(req, res)) return;
+      res.writeHead(404);
+      res.end();
+    };
+    this.http = this.secure ? createHttpsServer({ cert: readFileSync(this.opts.tlsCert!), key: readFileSync(this.opts.tlsKey!) }, onRequest) : createHttpServer(onRequest);
+    this.wss = new WebSocketServer({ noServer: true });
+    this.http.on("upgrade", (req, socket, head) => {
+      const p = new URL(req.url ?? "/", "http://localhost").pathname;
+      if (p === "/agent") this.wss!.handleUpgrade(req, socket, head, (ws) => this.wss!.emit("connection", ws, req));
+      else if (!this.opts.commands?.handleUpgrade(req, socket, head)) socket.destroy();
+    });
     this.wss.on("connection", (ws, req) => {
       const conn = new AgentConnection(ws, `${req.socket.remoteAddress ?? "?"}:${req.socket.remotePort ?? "?"}`);
       const w = this.waiting.shift();

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.host.system-downgrade.001",
+  "title": "§S7.6: scope system where only player and app are offered falls back to app with 9004; proofs record scope_achieved app",
+  "spec": ["S7.6", "S7.13"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "host": { "scope": "system" } }
+  },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [{ "id": "sys", "kind": "osd", "timing": { "durationMs": 1000 }, "content": { "text": "SYSTEM SCOPE" } }]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 }
+  ],
+  "expect": {
+    "events": { "mode": "subsequence", "items": [{ "type": "warning", "match": { "code": 9004 } }] },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "sys", "scope_achieved": "app" },
+        "count": 1
+      }
+    ]
+  }
+}

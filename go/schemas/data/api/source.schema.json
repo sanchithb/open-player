@@ -1,0 +1,417 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/source/v1.json",
+  "title": "Source",
+  "description": "Media source passed to player.load(source) (§S2.1): what to play plus per-source overrides of DRM, ads, markers, thumbnails, text tracks, rating, analytics metadata, request headers and engine. Field names are camelCase (§S1).",
+  "x-spec": "S2.1",
+  "x-since": "1.0",
+  "type": "object",
+  "properties": {
+    "url": {
+      "description": "Absolute URL of the manifest, stream or file (§S2.1). Used verbatim: ${…} macros are not expanded in Source URLs (tokens go through streaming.urlTokens, request filters or headers); schemes the platform cannot open raise 2002 FORMAT_UNSUPPORTED, and http:// is subject to §S16.3.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:\\S+$"
+    },
+    "type": {
+      "$ref": "#/$defs/SourceType",
+      "default": "auto",
+      "description": "Delivery format (§S2.1); auto lets SourceResolver detect it (§7 module 4)."
+    },
+    "contentId": {
+      "description": "Operator content identifier (§S2.1): macro ${content.id} (§S4.5), analytics content.id, DRM templates and resume.",
+      "type": "string",
+      "minLength": 1
+    },
+    "channelId": {
+      "description": "Linear channel identifier (§S2.1): macro ${content.channelId}, analytics channel_id, overlay targeting (Target.channels) and markers.* commands; a change of channelId between loads ends the previous analytics session with reason zap (§S3 rule 10).",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "description": "Human-readable title (§S2.1): macro ${content.title}, the default UI title control and the channel banner.",
+      "type": "string"
+    },
+    "isLive": {
+      "description": "Whether the source is live (§S2.1). Absent: detected from the manifest (dynamic MPD, HLS playlist without EXT-X-ENDLIST, multicast and RTP/RTSP inputs are live).",
+      "type": "boolean"
+    },
+    "startPosition": {
+      "description": "Where playback starts, in seconds on the presentation timeline; overrides playback.startPosition (§S2.1). A negative value is an offset back from the end (VOD) or from the live edge (live); null or absent uses playback.startPosition, and seek() before ready overrides it (§S3 rule 13).",
+      "type": [
+        "number",
+        "null"
+      ],
+      "x-unit": "s"
+    },
+    "drm": {
+      "description": "Per-source DRM settings: a partial drm configuration object (DeepPartial<DrmConfig>, §S2.1) deep-merged over the drm section of the merged configuration for this load only, then validated as drm. Its license URLs take precedence over drm.keySystems and the manifest (§S6.2).",
+      "type": "object",
+      "x-codegen": "json"
+    },
+    "ads": {
+      "description": "Per-source ads settings: a partial ads configuration object (DeepPartial<AdsConfig>, §S2.1) deep-merged over the ads section for this load only, or false to disable ads for this source (§S9).",
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "const": false
+        }
+      ],
+      "x-codegen": "json"
+    },
+    "markers": {
+      "description": "Timeline marker sources for this source; when present they replace markers.sources of the configuration for this load (§S8.2).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MarkerSourceRef"
+      }
+    },
+    "thumbnails": {
+      "$ref": "#/$defs/ThumbnailSourceRef",
+      "description": "Sidecar thumbnail source for this source, used in place of thumbnails.url (§S8.4)."
+    },
+    "textTracks": {
+      "description": "Sideloaded text tracks added at load, as if passed to player.addTextTrack() (§S2.1, §S15.1).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SideloadedTextTrack"
+      }
+    },
+    "rating": {
+      "$ref": "#/$defs/ContentRating",
+      "description": "Content rating of this source: drives rating cards and parental control (§S2.1, §S18)."
+    },
+    "metadata": {
+      "description": "Extension point: host metadata copied into the content object of every analytics event of the session (§S2.1, §S10.2). Keys are snake_case like every analytics field; keys equal to a built-in content field (id, type, channel_id, duration_s, rating) are ignored.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
+    },
+    "headers": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/HttpHeaders",
+      "description": "Request headers added to the manifest, initialisation-segment and media-segment requests of this source after streaming.requestHeaders, replacing headers of the same name (§S2.1). Values may contain ${…} macros, expanded when each request is built (§S4.5)."
+    },
+    "engine": {
+      "$ref": "#/$defs/EngineId",
+      "description": "Engine to use for this source, overriding the resolved playback.engine (§S2.1, §S5)."
+    },
+    "accessibility": {
+      "$ref": "#/$defs/SourceAccessibility",
+      "description": "Accessibility resources that the manifest cannot signal (§S15.5)."
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "SourceType": {
+      "title": "SourceType",
+      "description": "Delivery format of a source (§S2.1).",
+      "type": "string",
+      "enum": [
+        "auto",
+        "dash",
+        "hls",
+        "mss",
+        "progressive",
+        "mpegts-udp",
+        "rtp",
+        "rtsp",
+        "whep",
+        "local"
+      ],
+      "x-enum-descriptions": {
+        "auto": "Detected by SourceResolver from the URL scheme and path extension (.mpd, .m3u8, .ism/Manifest, udp://, rtp://, rtsp://), then from the response Content-Type; anything else is progressive.",
+        "dash": "MPEG-DASH MPD, including LL-DASH.",
+        "hls": "HLS multivariant or media playlist, including LL-HLS.",
+        "mss": "Microsoft Smooth Streaming manifest.",
+        "progressive": "A single file over HTTP(S): MP4, WebM, MP3 and other containers the engine supports.",
+        "mpegts-udp": "MPEG-TS over UDP, normally IP multicast on operator networks (udp://).",
+        "rtp": "MPEG-TS over RTP, normally IP multicast with optional FEC and retransmission (rtp://).",
+        "rtsp": "RTSP session (rtsp:// or rtsps://).",
+        "whep": "WebRTC playback negotiated with the WebRTC-HTTP Egress Protocol (https:// endpoint).",
+        "local": "A file stored on the device: offline downloads (§S6.8) and packaged media (platform schemes such as file://, content://, bundle://, pkg:/)."
+      }
+    },
+    "EngineId": {
+      "title": "EngineId",
+      "description": "Identifier of an engine adapter (§S5). Built-in IDs: auto (SourceResolver chooses), openplayer-mse, shaka, hlsjs, native (HTML media element), avplay (Tizen AVPlay), media3, avplayer, avsamplebuffer (APPLE-8), gstreamer, aamp, winrt (MediaPlayer + AdaptiveMediaSource), mediafoundation (IMFMediaEngine), roku (Roku Video node), ohos (HarmonyOS AVPlayer); engine plugins register further kebab-case IDs.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "MarkerSourceRef": {
+      "title": "MarkerSourceRef",
+      "description": "One source of timeline markers for this media source (§S8.2); the same shape as an entry of markers.sources, plus inline markers.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/MarkerSourceType",
+          "description": "Kind of marker source (§S8.2)."
+        },
+        "url": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UrlTemplate",
+          "description": "Location of a sidecar marker document (application/json, schema marker-sidecar) or a WebVTT chapters track; required for types sidecar and webvtt (§S8.2)."
+        },
+        "refreshSec": {
+          "description": "Polling interval of a sidecar document while the source is live, with If-None-Match (§S8.2). Absent: fetched once at load.",
+          "type": "integer",
+          "minimum": 1,
+          "x-unit": "s"
+        },
+        "markers": {
+          "description": "Markers supplied inline with the source; required for type inline (§S8.1).",
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/marker/v1.json"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "sidecar",
+                  "webvtt"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "url"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "inline"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "markers"
+            ]
+          }
+        }
+      ]
+    },
+    "MarkerSourceType": {
+      "title": "MarkerSourceType",
+      "description": "Kind of timeline marker source (§S8.2).",
+      "type": "string",
+      "enum": [
+        "manifest",
+        "sidecar",
+        "webvtt",
+        "commands",
+        "inline"
+      ],
+      "x-enum-descriptions": {
+        "manifest": "HLS EXT-X-DATERANGE with CLASS=\"dev.openplayer.marker\" and DASH EventStream with schemeIdUri https://openplayer.dev/scheme/marker/v1.",
+        "sidecar": "JSON document {\"version\":1,\"markers\":[…]} at url (schema marker-sidecar).",
+        "webvtt": "WebVTT track of kind chapters at url; every cue becomes a marker of type chapter.",
+        "commands": "markers.add, markers.update, markers.remove and markers.clear commands for this content or channel (§S12.3).",
+        "inline": "The markers array of this entry."
+      }
+    },
+    "ThumbnailSourceRef": {
+      "title": "ThumbnailSourceRef",
+      "description": "Sidecar thumbnail source of one media source (§S8.4). thumbnails.sources still decides whether the manifest or this sidecar is tried first.",
+      "type": "object",
+      "properties": {
+        "url": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UrlTemplate",
+          "description": "Location of the WebVTT thumbnail track, Roku BIF file or JSON sprite map (§S8.4)."
+        },
+        "format": {
+          "$ref": "#/$defs/ThumbnailFormat",
+          "default": "auto",
+          "description": "Format of the document at url (§S8.4)."
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "ThumbnailFormat": {
+      "title": "ThumbnailFormat",
+      "description": "Format of a sidecar thumbnail document (§S8.4).",
+      "type": "string",
+      "enum": [
+        "auto",
+        "webvtt",
+        "bif",
+        "json"
+      ],
+      "x-enum-descriptions": {
+        "auto": "Detected from the path extension (.vtt, .bif, .json), then from the Content-Type (text/vtt, application/json), then from the BIF magic bytes 89 42 49 46 0D 0A 1A 0A.",
+        "webvtt": "WebVTT whose cue payloads are sprite.jpg#xywh=x,y,w,h, relative to the VTT URL.",
+        "bif": "Roku BIF archive.",
+        "json": "JSON sprite map (schema thumbnail-map)."
+      }
+    },
+    "SideloadedTextTrack": {
+      "title": "SideloadedTextTrack",
+      "description": "Text track fetched from its own URL rather than signalled in the manifest (§S2.1 addTextTrack, §S15.1).",
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "Absolute URL of the subtitle file (§S15.1).",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:\\S+$"
+        },
+        "language": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+          "description": "Language of the track, matched against playback.preferredTextLanguages; use \"und\" when unknown (§S15.1)."
+        },
+        "kind": {
+          "$ref": "#/$defs/TextTrackKind",
+          "default": "subtitles",
+          "description": "Role of the track (§S15.1)."
+        },
+        "label": {
+          "description": "Name shown in the captions menu; absent: the localised language name (§S14.7).",
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "$ref": "#/$defs/TextTrackFormat",
+          "default": "auto",
+          "description": "Subtitle format; SRT and SSA/ASS are converted to WebVTT at load (§S15.1)."
+        },
+        "forced": {
+          "description": "Forced-narrative track, selected automatically to match the active audio language (§S15.1).",
+          "type": "boolean",
+          "default": false
+        },
+        "offsetSec": {
+          "description": "Seconds added to every cue time of the track (§S15.1).",
+          "type": "number",
+          "default": 0,
+          "x-unit": "s"
+        }
+      },
+      "required": [
+        "url",
+        "language"
+      ],
+      "additionalProperties": false
+    },
+    "TextTrackKind": {
+      "title": "TextTrackKind",
+      "description": "Role of a text track (§S15.1).",
+      "type": "string",
+      "enum": [
+        "subtitles",
+        "captions",
+        "descriptions",
+        "chapters"
+      ],
+      "x-enum-descriptions": {
+        "subtitles": "Translation of the dialogue.",
+        "captions": "Dialogue plus sound effects and speaker identification for deaf and hard-of-hearing viewers (CC badge, §S15.4).",
+        "descriptions": "Text descriptions of the video, read by spoken subtitles where enabled (§S15.6).",
+        "chapters": "Chapter titles; every cue becomes a chapter marker (§S8.2)."
+      }
+    },
+    "TextTrackFormat": {
+      "title": "TextTrackFormat",
+      "description": "Format of a sideloaded subtitle file (§S15.1).",
+      "type": "string",
+      "enum": [
+        "auto",
+        "webvtt",
+        "ttml",
+        "srt",
+        "ssa"
+      ],
+      "x-enum-descriptions": {
+        "auto": "Detected from the path extension (.vtt, .ttml/.xml/.dfxp, .srt, .ssa/.ass), then from the Content-Type.",
+        "webvtt": "WebVTT with positioning and regions.",
+        "ttml": "TTML: IMSC 1.0.1, 1.1, 1.2, IMSC Text 1.3, EBU-TT-D or SMPTE-TT.",
+        "srt": "SubRip; converted to WebVTT at load.",
+        "ssa": "SSA/ASS, text only; converted to WebVTT at load."
+      }
+    },
+    "ContentRating": {
+      "title": "ContentRating",
+      "description": "Age rating of a programme (§S2.1, §S18.3, §S18.6): drives rating cards (§S7.1 rating-card) and parental control (parental.maxAllowedRating).",
+      "type": "object",
+      "properties": {
+        "system": {
+          "description": "Rating system identifier, kebab-case; in-itr-2021 is the Indian IT Rules 2021 system (§S18.3) and further systems are defined by compliance profiles (§S18).",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "value": {
+          "description": "Rating value in that system, compared with parental.maxAllowedRating, e.g. U, UA7, UA13, UA16 or A in in-itr-2021 (§S18.3) and 19 in Korea (§S18.6).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "descriptors": {
+          "description": "Content descriptors in display order, e.g. violence or language (§S18.3); the rating card shows them next to the rating symbol.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "default": []
+        },
+        "advisory": {
+          "description": "Viewer advisory shown with the rating card at the start of the programme (§S18.3).",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "system",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "SourceAccessibility": {
+      "title": "SourceAccessibility",
+      "description": "Accessibility resources of a source that the manifest cannot signal (§S15.5).",
+      "type": "object",
+      "properties": {
+        "signLanguageUrl": {
+          "description": "Absolute URL of a separate sign-language video stream played in a synchronised secondary window (§S15.5); HLS has no standard signalling for it.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:\\S+$"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

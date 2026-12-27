@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/error-object/v1.json",
+  "title": "OpenPlayerErrorObject",
+  "description": "Error object of the public API (§S13.1): rejected promises, the error player event, OpenPlayerError/OpenPlayerException in every language binding and the error member of harness responses (§S19.2 errors.map). Field names are camelCase because it is an API object; the analytics error event carries the same facts in snake_case (analytics-batch $defs/ErrorData). The catalogue (schemas/errors/catalogue.json) fixes name, category, retryable and userMessageKey for every code; severity is one of the values listed for the code there.",
+  "x-spec": "S13.1",
+  "type": "object",
+  "properties": {
+    "code": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode",
+      "description": "OpenPlayer error code from the catalogue (§S13.3); codes are never reused (§S20)."
+    },
+    "name": {
+      "$ref": "#/$defs/OpenPlayerErrorName",
+      "description": "Catalogue name of the code, e.g. DRM_LICENSE_REJECTED (§S13.3)."
+    },
+    "category": {
+      "$ref": "#/$defs/OpenPlayerErrorCategory",
+      "description": "Category of the code, as listed in the catalogue (§S13.1)."
+    },
+    "severity": {
+      "$ref": "#/$defs/OpenPlayerErrorSeverity",
+      "description": "Severity of this occurrence: one of the severities the catalogue lists for the code, chosen by the rule in its escalation text (§S13.1, §S13.3)."
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "description": "English text for developers, never shown to end users; URLs and secrets inside it are redacted per logging.redact (§S11, §S13.1)."
+    },
+    "platformCode": {
+      "$ref": "#/$defs/OpenPlayerPlatformCode",
+      "description": "Native error that caused this error, always namespaced, e.g. media3:6004, mediaerror:3, coremedia:-12938 (§S13.1, §S13.2). Absent when the error did not come from a platform API."
+    },
+    "httpStatus": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599,
+      "description": "HTTP status of the failed request, when the error comes from an HTTP response (§S13.1)."
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1,
+      "description": "URL of the failed request, with query parameters matching logging.redact replaced by [redacted] (§S11, §S13.1). Absent when no request is involved."
+    },
+    "vastCode": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 999,
+      "description": "IAB VAST error code fired to the ad's Error URLs; present on 5xxx ad errors except 5009 (§S9.2, §S13.3)."
+    },
+    "keySystem": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Stable key-system name involved (widevine, playready, fairplay, clearkey, opencdm, wiseplay, …, or a DRM plugin ID), on DRM and CAS errors (§S6.1, §S13.1)."
+    },
+    "retryable": {
+      "type": "boolean",
+      "description": "Whether repeating the failed operation can succeed without changing the content, the configuration or the viewer's entitlement. Equals the catalogue value for the code; for fatal errors it decides whether the error screen offers Retry (§S13.5)."
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Attempts made for the failed operation, the first one included (HTTP retries of §S6.4 step 5 and streaming.retry count; automatic reloads of §S13.4 do not); 0 when the error is not the result of an attempted operation, e.g. 9010 (§S13.1)."
+    },
+    "sessionId": {
+      "oneOf": [
+        {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Analytics session in which the error occurred (§S10.6); null when no session exists, e.g. errors raised by create() or by calls on an idle player."
+    },
+    "position": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "x-unit": "s",
+      "description": "Content position on the presentation timeline when the error occurred (§S1); null before a source is loaded."
+    },
+    "ts": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime",
+      "description": "Device wall-clock time when the error was raised (§S1)."
+    },
+    "supportCode": {
+      "$ref": "#/$defs/OpenPlayerSupportCode",
+      "description": "Code shown to the viewer on the error screen and quoted to support (§S13.1, §S13.5)."
+    },
+    "userMessageKey": {
+      "$ref": "#/$defs/OpenPlayerUserMessageKey",
+      "description": "i18n key of the end-user message for the code (§S13.5); equals the catalogue value."
+    },
+    "cause": {
+      "description": "Underlying error: another OpenPlayer error (e.g. 1002 under 4003) or a plain message from a non-OpenPlayer failure (§S13.1). Generated as a raw JSON value (x-codegen json): the two object branches cannot be told apart structurally.",
+      "oneOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "$ref": "#/$defs/OpenPlayerErrorCause"
+        }
+      ],
+      "x-codegen": "json"
+    }
+  },
+  "required": [
+    "code",
+    "name",
+    "category",
+    "severity",
+    "message",
+    "retryable",
+    "attempts",
+    "sessionId",
+    "position",
+    "ts",
+    "supportCode",
+    "userMessageKey"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "OpenPlayerErrorCategory": {
+      "title": "OpenPlayerErrorCategory",
+      "description": "Error category (§S13.1). The catalogue assigns exactly one category to each code.",
+      "type": "string",
+      "enum": [
+        "network",
+        "manifest",
+        "media",
+        "drm",
+        "ads",
+        "overlay",
+        "command",
+        "config",
+        "security",
+        "analytics",
+        "storage",
+        "platform"
+      ],
+      "x-enum-descriptions": {
+        "network": "1xxx: connectivity and HTTP delivery.",
+        "manifest": "2xxx: manifests, playlists and sources.",
+        "media": "3xxx: demuxing, decoding, rendering and buffers.",
+        "drm": "4xxx: key systems, licenses, CAS.",
+        "ads": "5xxx: ad requests and ad playback; never fatal to content.",
+        "overlay": "60xx: overlays (§S7).",
+        "command": "61xx: command channel (§S12).",
+        "config": "7001–7008: configuration layers, macros and plugins.",
+        "security": "7009–7013: tokens, attestation, capture, device blocking and parental control.",
+        "analytics": "8001–8003: analytics queues and sinks.",
+        "storage": "8004–8006: persistent storage and downloads.",
+        "platform": "9xxx: OS, runtime, capabilities and API usage."
+      }
+    },
+    "OpenPlayerErrorSeverity": {
+      "title": "OpenPlayerErrorSeverity",
+      "description": "Severity of an error occurrence (§S13.1).",
+      "type": "string",
+      "enum": [
+        "fatal",
+        "recoverable",
+        "warning"
+      ],
+      "x-enum-descriptions": {
+        "fatal": "The state machine moves to error and the engine stops (§S3 rule 7); the error screen appears after the last automatic retry (§S13.4). Logged at level fatal.",
+        "recoverable": "Handled internally (retry, failover, skip, downgrade); emitted as a warning event and a log record at level error.",
+        "warning": "Informational; emitted as a warning event and a log record at level warn."
+      }
+    },
+    "OpenPlayerErrorName": {
+      "title": "OpenPlayerErrorName",
+      "description": "Catalogue name of an error code: upper-case words joined by underscores (§S13.3).",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
+    },
+    "OpenPlayerPlatformCode": {
+      "title": "OpenPlayerPlatformCode",
+      "description": "Namespaced native error code <namespace>:<code> (§S13.1). Namespaces: mediaerror (HTMLMediaElement MediaError.code), mse and eme (<method>/<DOMException name>, e.g. mse:appendBuffer/QuotaExceededError), media3 (PlaybackException.errorCode), coremedia and avfoundation (NSError codes of CoreMediaErrorDomain and AVFoundationErrorDomain), winrt (MediaPlayerError name), hresult (0x-prefixed upper-case hex HRESULT), gst (<domain>/<code> in lower case with hyphens, e.g. gst:stream/decrypt-nokey), avplay (AVPlay error name, drm/<name> for DRM events), roku (Video errorInfo category), ohos (BusinessError code), cas (<vendor>/<vendor code>). The formats are defined in schemas/errors/README.md.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*:[^\\s].*$",
+      "maxLength": 256
+    },
+    "OpenPlayerSupportCode": {
+      "title": "OpenPlayerSupportCode",
+      "description": "Support code OP-<code>-<suffix> (§S13.1, G0 decision). The suffix is the first 4 characters of the RFC 4648 base32 encoding (upper case, no padding) of SHA-256 over the lower-case session ID (UTF-8); without a session, over the player ID; errors raised before the player exists (create()) have no suffix (OP-7001).",
+      "type": "string",
+      "pattern": "^OP-[0-9]{4}(-[A-Z2-7]{4})?$"
+    },
+    "OpenPlayerUserMessageKey": {
+      "title": "OpenPlayerUserMessageKey",
+      "description": "i18n key of an end-user error message (§S13.5); the English defaults are in schemas/errors/messages.en.json and operators replace them through ui.i18n.strings.",
+      "type": "string",
+      "enum": [
+        "error.offline",
+        "error.network",
+        "error.region",
+        "error.unsupported",
+        "error.output",
+        "error.concurrency",
+        "error.entitlement",
+        "error.protected-playback",
+        "error.drm",
+        "error.blocked",
+        "error.generic"
+      ]
+    },
+    "OpenPlayerErrorCause": {
+      "title": "OpenPlayerErrorCause",
+      "description": "Cause that is not an OpenPlayer error, e.g. an exception thrown by a plugin or a token provider (§S13.1).",
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Developer message of the underlying failure, redacted per logging.redact (§S11)."
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

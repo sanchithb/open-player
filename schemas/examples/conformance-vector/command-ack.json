@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.ack.example.001",
+  "title": "overlay.show over the runner's command server (poll): acks received, executed, displayed, completed",
+  "spec": ["S12.4", "S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": { "engine": "scripted", "now": "2026-12-18T10:00:00.000Z", "deviceId": "conformance-device-0001" },
+  "commandServer": { "acks": [{ "status": 503, "retryAfterSec": 5, "times": 1 }, { "status": 200 }] },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "overlay.show", "payload": { "id": "osd-1", "kind": "osd", "timing": { "durationMs": 5000 }, "content": { "text": "HELLO" } } }, "via": "poll" },
+    { "command": { "type": "ping", "payload": {} }, "sign": { "kid": "test-cmd-2026", "corrupt": true } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" }, "source": "agent" }, "timeoutMs": 10000 },
+    { "advanceMs": 5000 },
+    { "commandServer": { "pong": false } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "completed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-1" }, "order": ["received", "executed", "displayed", "completed"] },
+      { "source": "agent", "match": { "cmdId": "cmd-2", "status": "rejected", "reason": "signature-invalid" }, "count": 1 }
+    ],
+    "errors": [6101]
+  }
+}

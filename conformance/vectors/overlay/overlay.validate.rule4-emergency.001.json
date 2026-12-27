@@ -1,0 +1,99 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule4-emergency.001",
+  "title": "§S7.4 rule 4: an emergency needs priority ≥ 95, layer emergency and persistAcrossUi; without a priority it gets 95",
+  "spec": ["S7.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        { "id": "em-low", "kind": "emergency", "content": { "text": "FLOOD WARNING" }, "behavior": { "priority": 60 } }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "em-layer",
+          "kind": "emergency",
+          "content": { "text": "FLOOD WARNING" },
+          "behavior": { "layer": "osd" }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "em-ui",
+          "kind": "emergency",
+          "content": { "text": "FLOOD WARNING" },
+          "behavior": { "persistAcrossUi": false }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "osd-on-em-layer",
+          "kind": "osd",
+          "content": { "text": "NOT AN ALERT" },
+          "behavior": { "layer": "emergency" }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        { "id": "em-ok", "kind": "emergency", "timing": { "durationMs": 5000 }, "content": { "text": "FLOOD WARNING" } }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "em-ok", "kind": "emergency", "layer": "emergency" } }]
+    },
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "em-low", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "em-layer", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "em-ui", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "osd-on-em-layer", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

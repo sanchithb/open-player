@@ -39,6 +39,8 @@ public struct ConformanceVector: Codable, Hashable, Sendable {
     public var host: HostContext?
     /// Source used by call steps for load without args: "stream:<id>" from conformance/streams.json, or an inline Source (§S2.1). With harness.engine scripted the stream need not exist (a planned stream's placeholder URL is used).
     public var source: ConformanceVectorSource?
+    /// Keyset and initial behaviour of the runner's command server for this vector (§S12.1). Strings cmd:ws, cmd:sse, cmd:poll, cmd:acks and cmd:keyset anywhere in config, configOverrides, host, call arguments and steps are resolved to the endpoints of this vector's URL space on the command server.
+    public var commandServer: ConformanceCommandServer?
     /// Network trace applied before the first step (§S19.5): net.profile in the agent, or op-netem.
     ///
     /// Default: `null`.
@@ -50,7 +52,7 @@ public struct ConformanceVector: Codable, Hashable, Sendable {
     /// Derivation of the expected values (PRNG draws, layout arithmetic, bucket values …) and anything a reader needs to check the vector by hand.
     public var notes: ConformanceVectorNotes?
 
-    public init(schema: String? = nil, id: String, title: String? = nil, spec: [String], specVersion: SpecVersion, tiers: [Int], platforms: ConformanceVectorPlatforms, requires: [HarnessCapability]? = nil, seed: Int? = nil, clock: ConformanceVectorClock? = nil, harness: ConformanceVectorHarness? = nil, config: ConformanceVectorConfig? = nil, configOverrides: [String: JSONValue]? = nil, host: HostContext? = nil, source: ConformanceVectorSource? = nil, network: String? = nil, steps: [ConformanceStep], expect: ConformanceExpectations, notes: ConformanceVectorNotes? = nil) {
+    public init(schema: String? = nil, id: String, title: String? = nil, spec: [String], specVersion: SpecVersion, tiers: [Int], platforms: ConformanceVectorPlatforms, requires: [HarnessCapability]? = nil, seed: Int? = nil, clock: ConformanceVectorClock? = nil, harness: ConformanceVectorHarness? = nil, config: ConformanceVectorConfig? = nil, configOverrides: [String: JSONValue]? = nil, host: HostContext? = nil, source: ConformanceVectorSource? = nil, commandServer: ConformanceCommandServer? = nil, network: String? = nil, steps: [ConformanceStep], expect: ConformanceExpectations, notes: ConformanceVectorNotes? = nil) {
         self.schema = schema
         self.id = id
         self.title = title
@@ -66,6 +68,7 @@ public struct ConformanceVector: Codable, Hashable, Sendable {
         self.configOverrides = configOverrides
         self.host = host
         self.source = source
+        self.commandServer = commandServer
         self.network = network
         self.steps = steps
         self.expect = expect
@@ -88,6 +91,7 @@ public struct ConformanceVector: Codable, Hashable, Sendable {
         case configOverrides
         case host
         case source
+        case commandServer
         case network
         case steps
         case expect
@@ -202,7 +206,85 @@ public enum ConformanceVectorSource: Codable, Hashable, Sendable {
     }
 }
 
-/// One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError) selects its kind; every step may carry comment.
+/// The runner's per-vector command server (§S12.1, §S16.2): the keyset it serves at cmd:keyset (keys use the public halves of conformance/fixtures/keys; absent: test-cmd-2026 authorised for every type of issuer sms.test and tenant conformance, and test-ovl-2026 for overlays of tenant conformance; signedBy names the root key, default test-root-2026), and the initial behaviour of ConformanceCommandServerControl.
+public struct ConformanceCommandServer: Codable, Hashable, Sendable {
+    /// {keys: [{kid, nbf?, exp?, op}], iat?, signedBy?}.
+    public var keyset: [String: JSONValue]?
+    /// Transports that refuse service from the start.
+    public var refuse: ConformanceCommandServerRefuse?
+    /// Answers of POST acks in order; the last one repeats (default 200).
+    public var acks: [ConformanceAckResponse]?
+    /// Answer WebSocket ack batches with acked.
+    ///
+    /// Default: `true`.
+    public var ackConfirm: Bool?
+    /// Answer WebSocket pings with pong.
+    ///
+    /// Default: `true`.
+    public var pong: Bool?
+
+    public init(keyset: [String: JSONValue]? = nil, refuse: ConformanceCommandServerRefuse? = nil, acks: [ConformanceAckResponse]? = nil, ackConfirm: Bool? = nil, pong: Bool? = nil) {
+        self.keyset = keyset
+        self.refuse = refuse
+        self.acks = acks
+        self.ackConfirm = ackConfirm
+        self.pong = pong
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case keyset
+        case refuse
+        case acks
+        case ackConfirm
+        case pong
+    }
+}
+
+/// Transports that refuse service from the start.
+public struct ConformanceCommandServerRefuse: Codable, Hashable, Sendable {
+    /// Refuse WebSocket connections.
+    public var websocket: Bool?
+    /// Answer 503 to SSE requests.
+    public var sse: Bool?
+    /// Answer 503 to polls.
+    public var poll: Bool?
+
+    public init(websocket: Bool? = nil, sse: Bool? = nil, poll: Bool? = nil) {
+        self.websocket = websocket
+        self.sse = sse
+        self.poll = poll
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case websocket
+        case sse
+        case poll
+    }
+}
+
+/// One answer of the command server to POST acks: the status (2xx accepts the batch) and Retry-After, for times requests (absent: every following request).
+public struct ConformanceAckResponse: Codable, Hashable, Sendable {
+    /// HTTP status.
+    public var status: Int
+    /// Retry-After header.
+    public var retryAfterSec: Int?
+    /// Number of requests answered so.
+    public var times: Int?
+
+    public init(status: Int, retryAfterSec: Int? = nil, times: Int? = nil) {
+        self.status = status
+        self.retryAfterSec = retryAfterSec
+        self.times = times
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case status
+        case retryAfterSec
+        case times
+    }
+}
+
+/// One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError, command, commandServer, background, tamper, overlayInput, surface) selects its kind; every step may carry comment.
 public typealias ConformanceStep = JSONValue
 
 /// Expectations; every member present must hold.
@@ -221,10 +303,14 @@ public struct ConformanceExpectations: Codable, Hashable, Sendable {
     public var rects: ConformanceRectsExpectation?
     /// Error codes.
     public var errors: ConformanceErrorsExpectation?
+    /// Command acknowledgements (§S12.4).
+    public var acks: [ConformanceAckExpectation]?
+    /// Matcher for the overlay.host result's host member (capability overlayDom).
+    public var overlayHost: ConformanceMatcher?
     /// Screenshot comparisons by name.
     public var screenshots: [String: ConformanceScreenshotExpectation]?
 
-    public init(events: ConformanceExpectationsEvents? = nil, analytics: [ConformanceAnalyticsExpectation]? = nil, requests: [ConformanceRequestExpectation]? = nil, results: [ConformanceResultExpectation]? = nil, state: ConformanceMatcher? = nil, rects: ConformanceRectsExpectation? = nil, errors: ConformanceErrorsExpectation? = nil, screenshots: [String: ConformanceScreenshotExpectation]? = nil) {
+    public init(events: ConformanceExpectationsEvents? = nil, analytics: [ConformanceAnalyticsExpectation]? = nil, requests: [ConformanceRequestExpectation]? = nil, results: [ConformanceResultExpectation]? = nil, state: ConformanceMatcher? = nil, rects: ConformanceRectsExpectation? = nil, errors: ConformanceErrorsExpectation? = nil, acks: [ConformanceAckExpectation]? = nil, overlayHost: ConformanceMatcher? = nil, screenshots: [String: ConformanceScreenshotExpectation]? = nil) {
         self.events = events
         self.analytics = analytics
         self.requests = requests
@@ -232,6 +318,8 @@ public struct ConformanceExpectations: Codable, Hashable, Sendable {
         self.state = state
         self.rects = rects
         self.errors = errors
+        self.acks = acks
+        self.overlayHost = overlayHost
         self.screenshots = screenshots
     }
 
@@ -243,6 +331,8 @@ public struct ConformanceExpectations: Codable, Hashable, Sendable {
         case state
         case rects
         case errors
+        case acks
+        case overlayHost
         case screenshots
     }
 }
@@ -561,6 +651,46 @@ public struct ConformanceErrorsSelection: Codable, Hashable, Sendable {
     }
 }
 
+/// Expected acknowledgements (§S12.4) among those captured by the agent (source agent, capture.acks: every ack the player queued, in order) or received by the runner's command server (source server: every ack of every batch it was sent, in arrival order, with via http or websocket and the batchId). match is a ConformanceMatcher for one ack; count is exact; absent true: none may match; otherwise at least one.
+public struct ConformanceAckExpectation: Codable, Hashable, Sendable {
+    /// Matcher for one ack.
+    public var match: ConformanceMatcher
+    /// Which capture.
+    ///
+    /// Default: `"agent"`.
+    public var source: ConformanceAckExpectationSource?
+    /// Exact number of matching acks.
+    public var count: Int?
+    /// No ack may match.
+    public var absent: Bool?
+    /// Statuses (or status:reason) of the matching acks, in order (exact).
+    public var order: [String]?
+
+    public init(match: ConformanceMatcher, source: ConformanceAckExpectationSource? = nil, count: Int? = nil, absent: Bool? = nil, order: [String]? = nil) {
+        self.match = match
+        self.source = source
+        self.count = count
+        self.absent = absent
+        self.order = order
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case match
+        case source
+        case count
+        case absent
+        case order
+    }
+}
+
+/// Which capture.
+///
+/// Default: `"agent"`.
+public enum ConformanceAckExpectationSource: String, Codable, Hashable, Sendable, CaseIterable {
+    case agent = "agent"
+    case server = "server"
+}
+
 /// Golden comparison of a screenshot (§S19.4): SSIM on the luma channel against conformance/expected/<platform>/<vector id>/<name>.png. Not evaluated (reported as skipped) when the agent lacks the screenshot capability.
 public struct ConformanceScreenshotExpectation: Codable, Hashable, Sendable {
     /// Minimum SSIM.
@@ -668,7 +798,7 @@ public struct ConformanceCallStep: Codable, Hashable, Sendable {
     }
 }
 
-/// What waitFor waits for; exactly one of event, state, analytics and call. event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled.
+/// What waitFor waits for; exactly one of event, state, analytics, call and ack. ack: at least count (default 1) acknowledgements matching the ack matcher were received by the runner's command server (source server, the default) or captured by the agent (source agent, capture.acks). event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled.
 public struct ConformanceWaitCondition: Codable, Hashable, Sendable {
     /// Player event type.
     public var event: String?
@@ -682,14 +812,27 @@ public struct ConformanceWaitCondition: Codable, Hashable, Sendable {
     public var data: ConformanceMatcher?
     /// saveAs of a call step with await false.
     public var call: ConformanceSaveName?
+    /// Matcher for one acknowledgement {cmdId, issuer, seq, deviceId, status, reason, ts, details} (§S12.4).
+    public var ack: ConformanceMatcher?
+    /// Where ack looks: the runner's command server or capture.acks.
+    ///
+    /// Default: `"server"`.
+    public var source: ConformanceWaitConditionSource?
+    /// Number of matching acknowledgements to wait for.
+    ///
+    /// Default: `1`.
+    public var count: Int?
 
-    public init(event: String? = nil, match: ConformanceMatcher? = nil, state: HarnessPlayerState? = nil, analytics: String? = nil, data: ConformanceMatcher? = nil, call: ConformanceSaveName? = nil) {
+    public init(event: String? = nil, match: ConformanceMatcher? = nil, state: HarnessPlayerState? = nil, analytics: String? = nil, data: ConformanceMatcher? = nil, call: ConformanceSaveName? = nil, ack: ConformanceMatcher? = nil, source: ConformanceWaitConditionSource? = nil, count: Int? = nil) {
         self.event = event
         self.match = match
         self.state = state
         self.analytics = analytics
         self.data = data
         self.call = call
+        self.ack = ack
+        self.source = source
+        self.count = count
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -699,7 +842,18 @@ public struct ConformanceWaitCondition: Codable, Hashable, Sendable {
         case analytics
         case data
         case call
+        case ack
+        case source
+        case count
     }
+}
+
+/// Where ack looks: the runner's command server or capture.acks.
+///
+/// Default: `"server"`.
+public enum ConformanceWaitConditionSource: String, Codable, Hashable, Sendable, CaseIterable {
+    case server = "server"
+    case agent = "agent"
 }
 
 /// Waits (in real time, up to timeoutMs) for a condition. The virtual clock does not move while waiting: advance it with advanceMs first.
@@ -1034,6 +1188,225 @@ public struct ConformanceMapErrorStep: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case mapError
         case saveAs
+        case comment
+    }
+}
+
+/// Pushes one command through the runner's command server (§S12.1, conformance/README.md "Command server") on the transport via: websocket and sse deliver it to the connected client (or to the next one that connects), poll answers it on the next poll. The runner fills absent envelope members — v 1, id cmd-<n>, seq 1000 + n (n counts the vector's command steps from 1), issuer sms.test, issuedAt harness.now, expiresAt issuedAt + 24 h, target {all: true}, payload {}, ack {required: true, levels: [received, executed, displayed, completed]} — removes the members listed in omit, then signs JCS(envelope without sig) with the test key sign. Command and commandServer steps placed before the first player step run before player.create. raw sends a text message as it is instead (unparseable messages). The step returns once the command is queued.
+public struct ConformanceCommandStep: Codable, Hashable, Sendable {
+    /// Envelope members (§S12.2); absent members are filled as described above.
+    public var command: [String: JSONValue]?
+    /// A message delivered as it is, instead of an envelope.
+    public var raw: String?
+    /// Transport; default: the type of the vector's first commands.transports entry.
+    public var via: ConformanceCommandStepVia?
+    /// kid of a test key of conformance/fixtures/keys (default test-cmd-2026), false for no signature, or {kid, corrupt: true} for a signature that does not verify.
+    public var sign: JSONValue?
+    /// Envelope members removed after the defaults are filled (schema-invalid envelopes).
+    public var omit: [String]?
+    /// Saves the envelope as sent under value.
+    public var saveAs: ConformanceSaveName?
+    /// Free text.
+    public var comment: String?
+
+    public init(command: [String: JSONValue]? = nil, raw: String? = nil, via: ConformanceCommandStepVia? = nil, sign: JSONValue? = nil, omit: [String]? = nil, saveAs: ConformanceSaveName? = nil, comment: String? = nil) {
+        self.command = command
+        self.raw = raw
+        self.via = via
+        self.sign = sign
+        self.omit = omit
+        self.saveAs = saveAs
+        self.comment = comment
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case command
+        case raw
+        case via
+        case sign
+        case omit
+        case saveAs
+        case comment
+    }
+}
+
+/// Transport; default: the type of the vector's first commands.transports entry.
+public enum ConformanceCommandStepVia: String, Codable, Hashable, Sendable, CaseIterable {
+    case websocket = "websocket"
+    case sse = "sse"
+    case poll = "poll"
+}
+
+/// Changes the behaviour of the runner's command server from now on.
+public struct ConformanceCommandServerStep: Codable, Hashable, Sendable {
+    /// The change.
+    public var commandServer: ConformanceCommandServerControl
+    /// Free text.
+    public var comment: String?
+
+    public init(commandServer: ConformanceCommandServerControl, comment: String? = nil) {
+        self.commandServer = commandServer
+        self.comment = comment
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case commandServer
+        case comment
+    }
+}
+
+/// Command-server behaviour: disconnect closes the connected clients of a transport; refuse makes a transport refuse connections and requests (WebSocket upgrades fail, sse and poll answer 503) until set back to false; error sends a WebSocket error message (§S12.1 codes) and closes; acks replaces the answers to ack POSTs; ackConfirm and pong turn WebSocket acked and pong replies on or off.
+public struct ConformanceCommandServerControl: Codable, Hashable, Sendable {
+    /// Close the clients of this transport now.
+    public var disconnect: ConformanceCommandServerControlDisconnect?
+    /// Transports that refuse service.
+    public var refuse: ConformanceCommandServerControlRefuse?
+    /// WebSocket error sent to the connected clients, which are then closed.
+    public var error: ConformanceCommandServerControlError?
+    /// Answers of POST acks in order; the last one repeats.
+    public var acks: [ConformanceAckResponse]?
+    /// Answer WebSocket ack batches with acked (default true).
+    public var ackConfirm: Bool?
+    /// Answer WebSocket pings with pong (default true).
+    public var pong: Bool?
+
+    public init(disconnect: ConformanceCommandServerControlDisconnect? = nil, refuse: ConformanceCommandServerControlRefuse? = nil, error: ConformanceCommandServerControlError? = nil, acks: [ConformanceAckResponse]? = nil, ackConfirm: Bool? = nil, pong: Bool? = nil) {
+        self.disconnect = disconnect
+        self.refuse = refuse
+        self.error = error
+        self.acks = acks
+        self.ackConfirm = ackConfirm
+        self.pong = pong
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case disconnect
+        case refuse
+        case error
+        case acks
+        case ackConfirm
+        case pong
+    }
+}
+
+/// Close the clients of this transport now.
+public enum ConformanceCommandServerControlDisconnect: String, Codable, Hashable, Sendable, CaseIterable {
+    case websocket = "websocket"
+    case sse = "sse"
+}
+
+/// Transports that refuse service.
+public struct ConformanceCommandServerControlRefuse: Codable, Hashable, Sendable {
+    /// Refuse WebSocket connections.
+    public var websocket: Bool?
+    /// Answer 503 to SSE requests.
+    public var sse: Bool?
+    /// Answer 503 to polls.
+    public var poll: Bool?
+
+    public init(websocket: Bool? = nil, sse: Bool? = nil, poll: Bool? = nil) {
+        self.websocket = websocket
+        self.sse = sse
+        self.poll = poll
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case websocket
+        case sse
+        case poll
+    }
+}
+
+/// WebSocket error sent to the connected clients, which are then closed.
+public struct ConformanceCommandServerControlError: Codable, Hashable, Sendable {
+    /// Error code.
+    public var code: CommandWsErrorCode
+    /// Retry delay.
+    public var retryAfterSec: Int?
+
+    public init(code: CommandWsErrorCode, retryAfterSec: Int? = nil) {
+        self.code = code
+        self.retryAfterSec = retryAfterSec
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case code
+        case retryAfterSec
+    }
+}
+
+/// app.lifecycle: the app goes to the background (true) or returns (false) (§S7.7 rule 10).
+public struct ConformanceBackgroundStep: Codable, Hashable, Sendable {
+    /// In the background.
+    public var background: Bool
+    /// Free text.
+    public var comment: String?
+
+    public init(background: Bool, comment: String? = nil) {
+        self.background = background
+        self.comment = comment
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case background
+        case comment
+    }
+}
+
+/// overlay.tamper: tampers with the overlay host (§S7.12).
+public struct ConformanceTamperStep: Codable, Hashable, Sendable {
+    /// The tamper.
+    public var tamper: HarnessOverlayTamperParams
+    /// Free text.
+    public var comment: String?
+
+    public init(tamper: HarnessOverlayTamperParams, comment: String? = nil) {
+        self.tamper = tamper
+        self.comment = comment
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case tamper
+        case comment
+    }
+}
+
+/// overlay.input: a viewer acknowledges or dismisses an overlay (§S7.1); the HarnessOverlayInputResult is saved under saveAs as value.
+public struct ConformanceOverlayInputStep: Codable, Hashable, Sendable {
+    /// The action.
+    public var overlayInput: HarnessOverlayInputParams
+    /// Save the outcome.
+    public var saveAs: ConformanceSaveName?
+    /// Free text.
+    public var comment: String?
+
+    public init(overlayInput: HarnessOverlayInputParams, saveAs: ConformanceSaveName? = nil, comment: String? = nil) {
+        self.overlayInput = overlayInput
+        self.saveAs = saveAs
+        self.comment = comment
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case overlayInput
+        case saveAs
+        case comment
+    }
+}
+
+/// overlay.surface: playback enters or leaves a surface overlays cannot be drawn on (§S7.15).
+public struct ConformanceSurfaceStep: Codable, Hashable, Sendable {
+    /// The surface change.
+    public var surface: HarnessOverlaySurfaceParams
+    /// Free text.
+    public var comment: String?
+
+    public init(surface: HarnessOverlaySurfaceParams, comment: String? = nil) {
+        self.surface = surface
+        self.comment = comment
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case surface
         case comment
     }
 }

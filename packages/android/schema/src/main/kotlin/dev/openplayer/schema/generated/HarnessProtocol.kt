@@ -14,7 +14,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-/** Capability name (§S19.1, §S19.2). Harness capabilities: scriptedEngine (engine.emit with harness.engine scripted), virtualClock (clock virtual and clock.advance), seededRandom (harness.seed drives the reference test generator, §S1), fixedTextMetrics, netMock (net.mock and capture.requests), screenshot, overlayRects, inputKeys, viewResize, netProfile, analyticsCapture, logCapture, ackCapture, stateCapture, tokenProviders (harness.tokenProviders), platformDefaults (harness.platformDefaults replaces layer 2), profileInjection (harness.profiles), errorMapping:<source> (errors.map for one source of platform-mappings.json, e.g. errorMapping:media3), realMedia (the agent's real engines play the reference streams of the local media server in real time, §S19.3; the runner resolves local: URLs against its media origin). Product capabilities use the engine flags of §S5 (managedStreaming, inbandEvents …), keySystem:<name> (§S6.1; cenc content), encryptionScheme:<keySystem>.<scheme> (the key system decrypts this scheme of the reference streams, e.g. encryptionScheme:clearkey.cbcs; §S6.2), overlayScope:<scope> (§S7.6), format:<format> (the default engine choice, playback.engine auto, plays this delivery format of the reference streams: dash, hls, progressive …) and engineFormat:<engine>.<format> (the engine adapter <engine> plays <format> when playback.engine or Source.engine names it, e.g. engineFormat:native.hls). */
+/** Capability name (§S19.1, §S19.2). Harness capabilities: scriptedEngine (engine.emit with harness.engine scripted), virtualClock (clock virtual and clock.advance), seededRandom (harness.seed drives the reference test generator, §S1), fixedTextMetrics, netMock (net.mock and capture.requests), screenshot, overlayRects, inputKeys, viewResize, netProfile, analyticsCapture, logCapture, ackCapture, stateCapture, tokenProviders (harness.tokenProviders), platformDefaults (harness.platformDefaults replaces layer 2), profileInjection (harness.profiles), errorMapping:<source> (errors.map for one source of platform-mappings.json, e.g. errorMapping:media3), realMedia (the agent's real engines play the reference streams of the local media server in real time, §S19.3; the runner resolves local: URLs against its media origin). Overlay harness capabilities: appLifecycle (app.lifecycle), overlayInput (overlay.input), overlayDom (overlay.host: a DOM overlay host), overlayTamper (overlay.tamper), overlaySurface (overlay.surface); ackCapture covers capture.acks. Overlay and command capabilities: overlayScheduler (the overlay model, validation and every rule of the §S7.7 scheduler, §S7.3–§S7.7, §S7.13), inbandOverlays (in-band overlay commands from engine metadata, §S7.5), commandChannel (the command channel of §S12: verification, handlers, acknowledgements, inbox, device block, keyset of §S16.2), commandTransport:<websocket|sse|poll> (the transport reaches the runner's command server, §S12.1). Agents without one of these report the vectors that need it not-applicable: the capability matrices list them as optional. Product capabilities use the engine flags of §S5 (managedStreaming, inbandEvents …), keySystem:<name> (§S6.1; cenc content), encryptionScheme:<keySystem>.<scheme> (the key system decrypts this scheme of the reference streams, e.g. encryptionScheme:clearkey.cbcs; §S6.2), overlayScope:<scope> (§S7.6), format:<format> (the default engine choice, playback.engine auto, plays this delivery format of the reference streams: dash, hls, progressive …) and engineFormat:<engine>.<format> (the engine adapter <engine> plays <format> when playback.engine or Source.engine names it, e.g. engineFormat:native.hls). */
 public typealias HarnessCapability = String
 
 /** Size of the player view in logical pixels and how the video is scaled into it (§S7.8 videoContentRect). */
@@ -875,6 +875,93 @@ public enum class HarnessErrorsMapContextRequestType(public val value: String) {
     OTHER("other");
 }
 
+/** Parameters of overlay.tamper (§S7.12): remove-host (the host element is removed from the document), hide-host (display: none on the host element), hide-ancestor (display: none on the host's parent element), transparent-ancestor (opacity 0.05 on the host's parent element), shrink-ancestor (transform: scale(0.3) on the host's parent element), cover (a full-viewport element above every z-index), clear (every tamper undone). The host repairs the first two itself; the others last until clear. */
+@Serializable
+public data class HarnessOverlayTamperParams(
+    /** The tamper. */
+    public val action: HarnessOverlayTamperParamsAction,
+)
+
+/** The tamper. */
+@Serializable
+public enum class HarnessOverlayTamperParamsAction(public val value: String) {
+    @SerialName("remove-host")
+    REMOVE_HOST("remove-host"),
+    @SerialName("hide-host")
+    HIDE_HOST("hide-host"),
+    @SerialName("hide-ancestor")
+    HIDE_ANCESTOR("hide-ancestor"),
+    @SerialName("transparent-ancestor")
+    TRANSPARENT_ANCESTOR("transparent-ancestor"),
+    @SerialName("shrink-ancestor")
+    SHRINK_ANCESTOR("shrink-ancestor"),
+    @SerialName("cover")
+    COVER("cover"),
+    @SerialName("clear")
+    CLEAR("clear");
+}
+
+/** Parameters of overlay.input: the newest visible instance of the overlay is acknowledged (forced message, behavior.requireAck) or dismissed (behavior.dismissible) as a viewer would do it (§S7.1, §S7.10). */
+@Serializable
+public data class HarnessOverlayInputParams(
+    /** Overlay id. */
+    public val id: String,
+    /** What the viewer does. */
+    public val action: HarnessOverlayInputParamsAction,
+    /**
+     * Input method reported in overlay_ack (§S10.3).
+     *
+     * Default: `"remote"`.
+     */
+    public val input: HarnessOverlayInputParamsInput? = null,
+)
+
+/** What the viewer does. */
+@Serializable
+public enum class HarnessOverlayInputParamsAction(public val value: String) {
+    @SerialName("acknowledge")
+    ACKNOWLEDGE("acknowledge"),
+    @SerialName("dismiss")
+    DISMISS("dismiss");
+}
+
+/**
+ * Input method reported in overlay_ack (§S10.3).
+ *
+ * Default: `"remote"`.
+ */
+@Serializable
+public enum class HarnessOverlayInputParamsInput(public val value: String) {
+    @SerialName("touch")
+    TOUCH("touch"),
+    @SerialName("mouse")
+    MOUSE("mouse"),
+    @SerialName("key")
+    KEY("key"),
+    @SerialName("remote")
+    REMOTE("remote");
+}
+
+/** Parameters of overlay.surface (§S7.15): playback enters (on true) or leaves a surface that bypasses the overlay host. */
+@Serializable
+public data class HarnessOverlaySurfaceParams(
+    /** System picture-in-picture, native (iPhone) fullscreen, or a remote-playback receiver. */
+    public val surface: HarnessOverlaySurfaceParamsSurface,
+    /** Entering (true) or leaving (false). */
+    public val on: Boolean,
+)
+
+/** System picture-in-picture, native (iPhone) fullscreen, or a remote-playback receiver. */
+@Serializable
+public enum class HarnessOverlaySurfaceParamsSurface(public val value: String) {
+    @SerialName("pip")
+    PIP("pip"),
+    @SerialName("native-fullscreen")
+    NATIVE_FULLSCREEN("native-fullscreen"),
+    @SerialName("remote-playback")
+    REMOTE_PLAYBACK("remote-playback");
+}
+
 /**
  * One JSON-RPC 2.0 message of the conformance harness protocol (§S19.2). The runner hosts a WebSocket server at ws(s)://<runner>:7700/agent; the conformance agent connects to it as a client. Over that socket the runner is the JSON-RPC client: it sends requests (method + params + id) and the agent answers each with exactly one response (result or error, same id). The agent sends two notifications to the runner: event (player events) and call.settled (completion of a player.call sent with await false). Messages are UTF-8 JSON text frames, one message per frame, no batches. An agent MUST send every notification caused by a request before the response to that request, so the runner sees events in the order they happened. Per-method params and results are the HarnessXxxParams and HarnessXxxResult definitions; unknown methods are answered with error -32601.
  *
@@ -966,6 +1053,21 @@ public enum class HarnessMethod(public val value: String) {
     /** Rectangles of the visible overlays, normalised as in §S7.8. */
     @SerialName("overlay.rects")
     OVERLAY_RECTS("overlay.rects"),
+    /** Description of the platform's overlay host (§S7.6, §S7.10): scope, parent, shadow root, instances as drawn (capability overlayDom). */
+    @SerialName("overlay.host")
+    OVERLAY_HOST("overlay.host"),
+    /** A viewer acknowledges a forced message or dismisses a dismissible overlay (§S7.1, §S7.10) (capability overlayInput). */
+    @SerialName("overlay.input")
+    OVERLAY_INPUT("overlay.input"),
+    /** Tampers with the overlay host as a hostile page would (remove, hide, cover, re-style; §S7.12) (capability overlayTamper). */
+    @SerialName("overlay.tamper")
+    OVERLAY_TAMPER("overlay.tamper"),
+    /** Playback moves to or leaves a surface overlays cannot be drawn on (§S7.15) (capability overlaySurface). */
+    @SerialName("overlay.surface")
+    OVERLAY_SURFACE("overlay.surface"),
+    /** The app goes to the background or returns to the foreground (§S7.7 rule 10) (capability appLifecycle). */
+    @SerialName("app.lifecycle")
+    APP_LIFECYCLE("app.lifecycle"),
     /** Moves the virtual clock (§S19.2). */
     @SerialName("clock.advance")
     CLOCK_ADVANCE("clock.advance"),
@@ -1547,10 +1649,31 @@ public enum class HarnessErrorsMapResultVia(public val value: String) {
     FALLBACK("fallback");
 }
 
-/** Result of methods that return nothing (player.destroy, events.subscribe, input.key, net.profile, net.mock, view.resize, reset). */
+/** Result of methods that return nothing (player.destroy, events.subscribe, input.key, net.profile, net.mock, view.resize, reset, overlay.tamper, overlay.surface, app.lifecycle). */
 @Serializable
 public class HarnessEmptyResult {
     override fun equals(other: Any?): Boolean = other is HarnessEmptyResult
     override fun hashCode(): Int = "HarnessEmptyResult".hashCode()
     override fun toString(): String = "HarnessEmptyResult()"
 }
+
+/** Result of overlay.host: the host's own description (§S7.6, §S7.10), or null when the agent has no overlay host. Web: {scope, attached, parent, shadow, position, zIndex, allInitial, blackout, pseudoFullscreen, pipDisabled, remotePlaybackDisabled, reducedMotion, instances: [{key, id, instance, kind, layer, z, rect, clientRect, text, lines, color, textAlpha, backgroundAlpha, fontPx, outline, shadow, image, sprite, qr, button, dismiss, modal, motion, visible, ariaHidden, role, ariaLive, ratingStyle}]} (conformance/README.md). */
+@Serializable
+public data class HarnessOverlayHostResult(
+    /** The description, or null. */
+    public val host: JsonElement,
+)
+
+/** Result of overlay.input. */
+@Serializable
+public data class HarnessOverlayInputResult(
+    /** False when no visible instance of the overlay accepts the action. */
+    public val applied: Boolean,
+)
+
+/** Parameters of app.lifecycle (§S7.7 rule 10): the app goes to the background (true) or returns (false); the agent reports visibilitychange to the player as the page would. */
+@Serializable
+public data class HarnessAppLifecycleParams(
+    /** In the background. */
+    public val background: Boolean,
+)

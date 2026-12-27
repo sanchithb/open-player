@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.player-reload-no-source.001",
+  "title": "§S12.3 player.reload without a loaded source fails no-source (6106)",
+  "spec": ["S12.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:websocket", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    { "command": { "type": "player.reload", "payload": { "reason": "fix" } }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "failed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-1", "status": "failed", "reason": "no-source" }, "count": 1 }
+    ],
+    "errors": [6106]
+  }
+}

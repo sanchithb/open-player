@@ -1,0 +1,51 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.start-utc.001",
+  "title": "§S7.7 rule 3: timing.start utc: starts the instance at that wall-clock time",
+  "spec": ["S7.7", "S7.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "at30",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000, "start": "utc:2026-12-18T10:00:30.000Z" },
+          "content": { "text": "AT THIRTY" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 29999 },
+    {
+      "assert": {
+        "events": {
+          "mode": "subsequence",
+          "items": [],
+          "absent": [{ "type": "overlay:shown", "match": { "id": "at30" } }]
+        }
+      }
+    },
+    { "advanceMs": 1 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "at30", "instance": 1 } }]
+    }
+  }
+}

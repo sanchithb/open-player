@@ -1,0 +1,103 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.rating.content-start.001",
+  "title": "§S7.10 rating card: shown at the programme start for Source.rating (layer rating, rating_card_shown content-start), repeated every repeatEveryMin",
+  "spec": ["S7.10", "S18.3", "S10.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "scriptedEngine", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "ratingCard": { "enabled": true, "durationSec": 10, "repeatEveryMin": 1, "position": "top-right" } }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb",
+    "rating": { "system": "in-itr-2021", "value": "UA13", "descriptors": ["violence", "language"] }
+  },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    { "advanceMs": 10000 },
+    { "advanceMs": 50000 },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        {
+          "type": "overlay:shown",
+          "match": {
+            "id": "schedule.rating-card",
+            "instance": 1,
+            "kind": "rating-card",
+            "layer": "rating",
+            "source": "schedule"
+          }
+        },
+        { "type": "overlay:hidden", "match": { "id": "schedule.rating-card", "reason": "expired" } },
+        { "type": "overlay:shown", "match": { "id": "schedule.rating-card", "instance": 2 } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "rating_card_shown",
+        "data": {
+          "rating_system": "in-itr-2021",
+          "rating": "UA13",
+          "descriptors": ["violence", "language"],
+          "trigger": "content-start",
+          "duration_ms": 10000
+        },
+        "count": 1
+      },
+      { "event": "rating_card_shown", "data": { "trigger": "repeat" }, "count": 1 },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "schedule.rating-card",
+          "instance": 1,
+          "kind": "rating-card",
+          "source": "schedule",
+          "scope": "content",
+          "duration_ms": 10000
+        },
+        "count": 1
+      }
+    ]
+  }
+}

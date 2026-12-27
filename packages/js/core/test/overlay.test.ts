@@ -156,9 +156,15 @@ describe("scheduler (§S7.7 rules 4, 11, 12; §S7.13)", () => {
       resolveText: async (t) => t,
       sha256Hex: (t) => sha256Hex(sha256, t),
       emit: (type, data) => events.push({ type, data }),
-      proof: (d) => proofs.push(d),
+      analytics: (name, d) => {
+        if (name === "overlay_displayed") proofs.push(d);
+      },
       warn: (code, message) => events.push({ type: "warning", data: { code, message } }),
-      context: () => ({ position: 0, subscriberIdHash: null, appScreen: "player", profile: null, scopeAchieved: "player", wallIso: (ms) => new Date(ms).toISOString() }),
+      context: () => ({
+        position: 0, subscriberIdHash: null, appScreen: "player", profile: null, profiles: [], scopeAchieved: "player", wallIso: (ms: number) => new Date(ms).toISOString(),
+        target: { deviceId: "d", platform: "web", userId: null, userSalt: null, subscriberId: null, householdId: null, groups: [], country: null, region: null, channelId: null, contentId: null },
+        timezone: "UTC", strict: false,
+      }),
     });
     const tick = async (ms: number) => clock.advanceAsync(ms, () => new Promise((r) => setImmediate(r)));
     return { clock, rng, events, proofs, s, tick };

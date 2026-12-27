@@ -1,0 +1,60 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.tamper.hide-blackout.001",
+  "title": "§S7.12 web: a hidden ancestor fails the size check until graceMs; blackout covers the video (fatal 6003)",
+  "spec": ["S7.12"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayTamper", "overlayDom", "overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "fingerprint": { "tamperPolicy": { "action": "blackout", "graceMs": 2000 } } }
+  },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-t3",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 30000 },
+          "content": { "text": "SUB-0012345678" },
+          "layout": { "mode": "preset", "preset": "center" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 },
+    { "tamper": { "action": "hide-ancestor" } },
+    { "advanceMs": 1999 },
+    { "assert": { "errors": [] } },
+    { "advanceMs": 1 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:tamper", "match": { "id": "fp-t3", "check": "size", "action": "blackout" } },
+        { "type": "error", "match": { "code": 6003, "severity": "fatal" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_tamper",
+        "data": { "check": "size", "action": "blackout", "failure_ms": 2000, "tamper_count": 5 },
+        "count": 1
+      }
+    ],
+    "overlayHost": { "blackout": true }
+  }
+}

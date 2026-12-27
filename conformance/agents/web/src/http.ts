@@ -8,8 +8,9 @@
  *     answers. Delays run on the player clock (virtual under `clock: virtual`).
  *  2. A request no route answers goes to the real network when its origin is a pass-through origin (the media
  *     server given to the page with `?media=`), so licence and key requests of real-media vectors reach the local
- *     media server; any other unanswered request fails with a network error, exactly as in the Node reference agent
- *     (a vector never reaches the internet).
+ *     media server, or when it is a request for the runner's command server (a /cmd/… path on a loopback host,
+ *     §S12.1, as in the Node reference agent); any other unanswered request fails with a network error, exactly as
+ *     in the Node reference agent (a vector never reaches the internet).
  *  3. Every request is captured (method, URL, headers, UTF-8 body or null, base64 body, purpose, player-clock time,
  *     status — null for a network error).
  *
@@ -51,6 +52,18 @@ function fromBase64(b64: string): Uint8Array {
   const out = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return out;
+}
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/** True for URLs of the runner's command server (cmd: endpoints resolve to loopback /cmd/… URLs). */
+export function isCommandServerUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return LOOPBACK.has(u.hostname) && u.pathname.startsWith("/cmd/");
+  } catch {
+    return false;
+  }
 }
 
 function originOf(url: string): string | null {
@@ -143,7 +156,7 @@ export class AgentHttp implements HttpService {
     const route = this.find(method, req.url);
     if (!route) {
       const o = originOf(req.url);
-      if (o === null || !this.passthrough.has(o)) throw new HttpError("network", `no mock route for ${method} ${req.url}`);
+      if ((o === null || !this.passthrough.has(o)) && !isCommandServerUrl(req.url)) throw new HttpError("network", `no mock route for ${method} ${req.url}`);
       const res = await this.real.fetch(req);
       record.status = res.status;
       return res;

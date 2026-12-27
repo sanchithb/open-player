@@ -7,7 +7,9 @@ import { glob } from "tinyglobby";
 import { applicability, InfraError, VectorExecution, type HelloResult, type VectorResult } from "./executor.js";
 import { writeReports, summarise, type RunReport } from "./report.js";
 import { RunnerServer, type AgentConnection } from "./rpc.js";
-import { keyedPaths, loadMatrices, loadSchemas, loadStreams, loadVector, selectMatrix, type LoadedVector } from "./vectors.js";
+import { errorsText, keyedPaths, loadMatrices, loadSchemas, loadStreams, loadVector, selectMatrix, type LoadedVector } from "./vectors.js";
+import { CommandServer } from "./commands.js";
+import { TestKeys } from "./signing.js";
 import { DEFAULT_MEDIA_ORIGIN, MediaContext, containsLocalUrl, loadCatalogueModule, probeMediaServer, remoteMediaServer, startEmbeddedMediaServer, type MediaServerHandle } from "./media.js";
 
 export const RUNNER_NAME = "@openplayer/conformance-runner";
@@ -47,6 +49,11 @@ export interface RunOptions {
   artifactsDir?: string;
   /** Aborts the wait for an agent (e.g. the script that starts the agent saw it fail); the run then ends as aborted. */
   signal?: AbortSignal;
+  /**
+   * Origin agents use to reach the runner's command server (cmd: URLs, §S12.1); default http://127.0.0.1:<port>
+   * (https with TLS). Set it when the agent runs on another machine.
+   */
+  commandOrigin?: string;
 }
 
 /** Rejects when `signal` aborts first. */
@@ -78,6 +85,13 @@ export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCo
   const schemas = loadSchemas(path.join(opts.repoRoot, "schemas"));
   const problems = [...schemas.problems];
   const keyed = keyedPaths(schemas);
+  // Compiled on first use: only vectors that capture overlay or command analytics events need it.
+  let analyticsEvent: ReturnType<typeof schemas.validator> | undefined;
+  const validateAnalytics = (ev: unknown): string[] | null => {
+    if (analyticsEvent === undefined) analyticsEvent = schemas.validator("https://openplayer.dev/schemas/analytics-batch/v1.json#/$defs/AnalyticsEvent");
+    if (!analyticsEvent) return null;
+    return analyticsEvent(ev) ? null : errorsText(analyticsEvent);
+  };
   const streams = loadStreams(conformanceDir, schemas, problems);
   const matrices = loadMatrices(path.join(conformanceDir, "capabilities"), schemas, problems);
 
@@ -128,8 +142,11 @@ export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCo
   if (usesMedia) say(`media: ${mediaBase}${mediaServer ? "" : " (not reachable: applicable vectors with local: URLs end in error)"}`);
   opts.onMedia?.(mediaBase, mediaServer !== null);
 
-  const server = new RunnerServer({ port: opts.port, ...(opts.host ? { host: opts.host } : {}), ...(opts.tlsCert ? { tlsCert: opts.tlsCert } : {}), ...(opts.tlsKey ? { tlsKey: opts.tlsKey } : {}) });
+  const keys = TestKeys.forRepo(opts.repoRoot);
+  const commands = new CommandServer(keys);
+  const server = new RunnerServer({ port: opts.port, ...(opts.host ? { host: opts.host } : {}), ...(opts.tlsCert ? { tlsCert: opts.tlsCert } : {}), ...(opts.tlsKey ? { tlsKey: opts.tlsKey } : {}), commands });
   await server.start();
+  commands.setOrigin(opts.commandOrigin ?? `${server.secure ? "https" : "http"}://127.0.0.1:${server.port}`);
   say(`waiting for an agent at ${server.url()} …`);
   opts.onListening?.(server.url());
 
@@ -179,7 +196,7 @@ export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCo
         attempts++;
         try {
           if (!conn || (conn as AgentConnection).closed) await connect();
-          const ex = new VectorExecution(v, conn!, h, { conformanceDir, keyed, artifactsDir: opts.artifactsDir ?? path.join(opts.repoRoot, "conformance", "reports", "artifacts"), rpcTimeoutMs: opts.rpcTimeoutMs, media });
+          const ex = new VectorExecution(v, conn!, h, { conformanceDir, keyed, artifactsDir: opts.artifactsDir ?? path.join(opts.repoRoot, "conformance", "reports", "artifacts"), rpcTimeoutMs: opts.rpcTimeoutMs, media, commands, keys, validateAnalytics });
           const out = await ex.run();
           res = { ...base, verdict: out.failures.length ? "failed" : "passed", durationMs: Date.now() - t0, attempts, failures: out.failures, skipped: out.skipped };
           break;
@@ -202,6 +219,7 @@ export async function run(opts: RunOptions): Promise<{ report: RunReport; exitCo
     }
   } finally {
     (conn as AgentConnection | null)?.close();
+    commands.close();
     await server.stop();
     if (mediaServer?.embedded) await mediaServer.close().catch(() => undefined);
   }

@@ -1,4 +1,4 @@
-# op-cli (Go) on Linux, Windows and macOS; design tokens and the default icon set on Linux.
+# op-cli (Go, with the shared module go/) on Linux, Windows and macOS; design tokens and the default icon set on Linux.
 name: tools
 
 on:
@@ -7,6 +7,7 @@ on:
     paths:
       - "tools/op-cli/**"
       - "tools/design-tokens/**"
+      - "go/**"
       - "schemas/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/tools.yml"
@@ -14,6 +15,7 @@ on:
     paths:
       - "tools/op-cli/**"
       - "tools/design-tokens/**"
+      - "go/**"
       - "schemas/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/tools.yml"
@@ -33,6 +35,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      GOWORK: "off" # op-cli builds on its own; the shared module go/ comes through its replace directive
     defaults:
       run:
         working-directory: tools/op-cli
@@ -43,7 +47,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/op-cli/go.mod
-          cache-dependency-path: tools/op-cli/go.sum
+          cache-dependency-path: |
+            tools/op-cli/go.sum
+            go/go.sum
       - name: gofmt
         if: runner.os == 'Linux'
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)

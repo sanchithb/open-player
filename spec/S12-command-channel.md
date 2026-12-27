@@ -27,7 +27,7 @@ slug: "/s12-command-channel"
 | `poll` | `GET url` with header `X-OpenPlayer-Cursor: <cursor>` every `intervalSec` ± 10 % → `{"commands":[…],"cursor":"<opaque>"}`; `ETag` supported. `intervalSec` applies while the app runs in the foreground (an in-process timer); in the background, delivery relies on `push` and the platform's schedulers, whose minimums apply (Android WorkManager periodic work runs at most every 15 minutes). |
 | `push` | FCM / APNs / HMS Push silent message → immediate poll. |
 
-The first transport is primary; the others take over when it has been down for > 60 s; a `poll` transport can also run alongside as a safety net.
+The first transport is primary. A later `poll` entry runs alongside it from `connect()` as a safety net; the other entries are fallbacks, started when every transport has been down for more than 60 s and stopped when the primary returns. `6105` is raised once per outage.
 
 **Cursors.** Every delivery (WebSocket message, SSE event, poll response) carries a server-assigned opaque `cursor` for that transport endpoint. The client persists the last cursor it has processed, per endpoint, and sends it when it reconnects or polls; the server then delivers everything after it. Cursors only drive delivery: duplicates and out-of-order deliveries across transports are absorbed by the per-issuer ledger ([§S12.2](#s122-envelope-and-verification) step 5), so no command runs twice.
 
@@ -55,6 +55,8 @@ Verification order (normative):
 7. `type ∈ commands.allowedTypes`, else `6104`.
 8. **Dispatch.**
 
+A signature that is present is always verified, whatever the configuration says. A command held by `notBefore` is acked `received` once, when it is held, and enters the ledger when it is released.
+
 **Targeting:** identity selectors (`all`, `devices`, `users`, `subscribers`, `households`, `groups`) are OR-ed; constraints (`channels`, `contents`, `regions`, `platforms`, `percent`) are AND-ed. Types `player.*`, `device.*` and `config.*` **always** require a valid signature, whatever the configuration says. Every rejection of a parseable envelope is acked with status `rejected` and the reason.
 
 **Signature profile.** Configurations, commands and overlays are signed alike: a compact JWS with a detached, unencoded payload (RFC 7797: `b64: false`, `crit: ["b64"]`), the payload being the exact bytes (configurations) or `JCS(object without sig)` (commands, overlays). An overlay's own `sig` is ignored when it arrives inside an envelope; licence-piggyback overlays follow the in-band rule (key purpose `overlay`).
@@ -81,8 +83,10 @@ Verification order (normative):
 | `ping` | `{}` | ack only |
 | `x-<vendor>.<name>` | any | handled by `commands.registerHandler` |
 
+An allowed type whose module a package does not have yet is acked `failed` with reason `unsupported-type` (`6106`). `message.forced` and `emergency.alert` use `payload.id` as the overlay id, else the envelope id.
+
 Payload rules (normative; full definitions in `schemas/commands/command-payloads.schema.json`): `message.mail` — subject ≤ 128 characters, body ≤ 4 096, `lang`, priority 0–100; `message.forced` expands into a `forced-message` overlay; `emergency.alert` — `severity` uses CAP values, `area` is the CAP `areaDesc` (recorded, not drawn), `cap` holds the CAP XML (≤ 64 KiB), `audio {tone, url}`, `tuneTo {channelId | url, returnAfterSec}`; `player.tune` with `force` stops the viewer from changing channel until `returnAfterSec` has elapsed; `config.patch` is applied on top of layer 6 with the lock and guard rules of a signed remote layer and survives restarts until `ttlSec` ends; `diagnostics.set` needs at least one setting and `durationMin` ≤ 1 440; `markers.*` name exactly one of `contentId` and `channelId`, apply only while that content is loaded, and `markers.clear` removes only command-delivered markers; `ads.break` without `vastUrl` uses the `ads.schedule.breaks` entry with the same id; `overlay.update`, `overlay.hide` and `overlay.clear` reach only overlays that the same issuer sent over the command channel; `parental.update` removes the limit with `removeLimit: true`.
 
 ## S12.4 Acknowledgements
 
-`POST commands.ackUrl` (reference backend path `/v1/acks`, BE-2) or over the WebSocket/MQTT connection, batched up to 20 as `{"acks":[…]}`, each `{"cmdId","issuer","seq","deviceId","status","reason","ts","details"}`, where `status ∈ received | executed | displayed | completed | rejected | expired | failed`. Acks are persisted and retried with the analytics backoff. An end-to-end vector sends a command through BE-2 and checks the ack arrives at `/v1/acks`.
+`POST commands.ackUrl` (reference backend path `/v1/acks`, BE-2) or over the WebSocket/MQTT connection, batched up to 20 as `{"acks":[…]}`, each `{"cmdId","issuer","seq","deviceId","status","reason","ts","details"}`, where `status ∈ received | executed | displayed | completed | rejected | expired | failed`. Acks are persisted and retried with the analytics backoff. An end-to-end vector sends a command through BE-2 and checks the ack arrives at `/v1/acks`. Acks go to `commands.ackUrl` when it is set, otherwise in WebSocket `ack` messages; one batch is in flight at a time, and a failed batch is retried after the larger of `min(300 s, 1 s·2ⁿ) × U(0.8, 1.2)` and `Retry-After`.

@@ -123,6 +123,16 @@ describe("conversions", () => {
       type: "metadata", source: "emsg", scheme: "urn:scte:scte35:2013:bin", value: "1", id: "9", startTime: 12, payload: "/A==", endTime: 42, utc: "2026-12-18T10:00:12.000Z",
     });
     expect(metadataFromRegion({ schemeIdUri: "https://openplayer.dev/scheme/marker/v1", value: "", id: "m1", startTime: 5, endTime: 5, eventNode: null, timescale: 1 } as never, false)).toMatchObject({ source: "eventstream", id: "m1", startTime: 5 });
+    // §S5 eventstream: payload = base64 of the Event's message data (text content, XML-unescaped, or messageData).
+    const node = { tagName: "Event", attributes: { id: "101" }, children: ['{"id":"a","t":"&lt;b&gt; &amp; c"}'], parent: null };
+    expect(metadataFromRegion({ schemeIdUri: "https://openplayer.dev/scheme/overlay/v1", value: "json", id: "101", startTime: 2, endTime: 5, eventNode: node, timescale: 1000 } as never, false).payload).toBe(Buffer.from('{"id":"a","t":"<b> & c"}').toString("base64"));
+    expect(metadataFromRegion({ schemeIdUri: "s", value: "v", id: "1", startTime: 0, endTime: 1, eventNode: { tagName: "Event", attributes: { messageData: "hi" }, children: [], parent: null }, timescale: 1 } as never, false).payload).toBe("aGk=");
+    // §S5 daterange: scheme = CLASS, payload = the attributes as strings (START-DATE and DURATION rebuilt).
+    expect(metadataFromRegion({ schemeIdUri: "dev.openplayer.overlay", value: "", id: "101", startTime: 2, endTime: 5, eventNode: null, timescale: 1, values: [{ key: "ID", data: "101", description: "", mimeType: null }, { key: "X-OP-PAYLOAD", data: "eyJ9", description: "", mimeType: null }] } as never, true, () => "2026-12-18T10:00:02.000Z")).toEqual({
+      type: "metadata", source: "daterange", scheme: "dev.openplayer.overlay", id: "101", startTime: 2, endTime: 5, utc: "2026-12-18T10:00:02.000Z",
+      payload: { ID: "101", CLASS: "dev.openplayer.overlay", "START-DATE": "2026-12-18T10:00:02.000Z", DURATION: "3", "X-OP-PAYLOAD": "eyJ9" },
+    });
+    expect(metadataFromRegion({ schemeIdUri: "com.apple.quicktime.HLS", value: "", id: "x", startTime: 0, endTime: Infinity, eventNode: null, timescale: 1, values: [] } as never, true).scheme).toBe("urn:openplayer:hls:daterange");
     expect(statsOf({ estimatedBandwidth: 5_123_456, decodedFrames: 100, droppedFrames: 2, corruptedFrames: 0, bytesDownloaded: 1000, currentCodecs: "avc1", liveLatency: NaN, manifestTimeSeconds: 0.25 } as never, null, 12)).toMatchObject({ bandwidthKbps: 5123.5, droppedFrames: 2, latencySec: null, manifestTimeMs: 250, bufferSec: 12 });
   });
 

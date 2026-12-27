@@ -42,6 +42,9 @@ struct HarnessNetMockMatch;
 struct HarnessNetMockResponse;
 struct HarnessErrorsMapParams;
 struct HarnessErrorsMapContext;
+struct HarnessOverlayTamperParams;
+struct HarnessOverlayInputParams;
+struct HarnessOverlaySurfaceParams;
 struct HarnessProtocol;
 struct HarnessProtocolId;
 struct HarnessError;
@@ -78,8 +81,11 @@ struct HarnessEngineEmitParams;
 struct HarnessEngineEmitResult;
 struct HarnessErrorsMapResult;
 struct HarnessEmptyResult;
+struct HarnessOverlayHostResult;
+struct HarnessOverlayInputResult;
+struct HarnessAppLifecycleParams;
 
-/// Capability name (§S19.1, §S19.2). Harness capabilities: scriptedEngine (engine.emit with harness.engine scripted), virtualClock (clock virtual and clock.advance), seededRandom (harness.seed drives the reference test generator, §S1), fixedTextMetrics, netMock (net.mock and capture.requests), screenshot, overlayRects, inputKeys, viewResize, netProfile, analyticsCapture, logCapture, ackCapture, stateCapture, tokenProviders (harness.tokenProviders), platformDefaults (harness.platformDefaults replaces layer 2), profileInjection (harness.profiles), errorMapping:<source> (errors.map for one source of platform-mappings.json, e.g. errorMapping:media3), realMedia (the agent's real engines play the reference streams of the local media server in real time, §S19.3; the runner resolves local: URLs against its media origin). Product capabilities use the engine flags of §S5 (managedStreaming, inbandEvents …), keySystem:<name> (§S6.1; cenc content), encryptionScheme:<keySystem>.<scheme> (the key system decrypts this scheme of the reference streams, e.g. encryptionScheme:clearkey.cbcs; §S6.2), overlayScope:<scope> (§S7.6), format:<format> (the default engine choice, playback.engine auto, plays this delivery format of the reference streams: dash, hls, progressive …) and engineFormat:<engine>.<format> (the engine adapter <engine> plays <format> when playback.engine or Source.engine names it, e.g. engineFormat:native.hls).
+/// Capability name (§S19.1, §S19.2). Harness capabilities: scriptedEngine (engine.emit with harness.engine scripted), virtualClock (clock virtual and clock.advance), seededRandom (harness.seed drives the reference test generator, §S1), fixedTextMetrics, netMock (net.mock and capture.requests), screenshot, overlayRects, inputKeys, viewResize, netProfile, analyticsCapture, logCapture, ackCapture, stateCapture, tokenProviders (harness.tokenProviders), platformDefaults (harness.platformDefaults replaces layer 2), profileInjection (harness.profiles), errorMapping:<source> (errors.map for one source of platform-mappings.json, e.g. errorMapping:media3), realMedia (the agent's real engines play the reference streams of the local media server in real time, §S19.3; the runner resolves local: URLs against its media origin). Overlay harness capabilities: appLifecycle (app.lifecycle), overlayInput (overlay.input), overlayDom (overlay.host: a DOM overlay host), overlayTamper (overlay.tamper), overlaySurface (overlay.surface); ackCapture covers capture.acks. Overlay and command capabilities: overlayScheduler (the overlay model, validation and every rule of the §S7.7 scheduler, §S7.3–§S7.7, §S7.13), inbandOverlays (in-band overlay commands from engine metadata, §S7.5), commandChannel (the command channel of §S12: verification, handlers, acknowledgements, inbox, device block, keyset of §S16.2), commandTransport:<websocket|sse|poll> (the transport reaches the runner's command server, §S12.1). Agents without one of these report the vectors that need it not-applicable: the capability matrices list them as optional. Product capabilities use the engine flags of §S5 (managedStreaming, inbandEvents …), keySystem:<name> (§S6.1; cenc content), encryptionScheme:<keySystem>.<scheme> (the key system decrypts this scheme of the reference streams, e.g. encryptionScheme:clearkey.cbcs; §S6.2), overlayScope:<scope> (§S7.6), format:<format> (the default engine choice, playback.engine auto, plays this delivery format of the reference streams: dash, hls, progressive …) and engineFormat:<engine>.<format> (the engine adapter <engine> plays <format> when playback.engine or Source.engine names it, e.g. engineFormat:native.hls).
 using HarnessCapability = std::string;
 
 /// Video scaling mode used for videoContentRect (§S7.8). The spec has no configuration key for it (platforms take it from the view: object-fit, AVLayerVideoGravity, Media3 resize mode), so the harness sets it.
@@ -743,6 +749,72 @@ struct HarnessErrorsMapParams {
     bool operator==(const HarnessErrorsMapParams&) const = default;
 };
 
+/// The tamper.
+enum class HarnessOverlayTamperParamsAction {
+    kRemoveHost,
+    kHideHost,
+    kHideAncestor,
+    kTransparentAncestor,
+    kShrinkAncestor,
+    kCover,
+    kClear,
+};
+
+/// Parameters of overlay.tamper (§S7.12): remove-host (the host element is removed from the document), hide-host (display: none on the host element), hide-ancestor (display: none on the host's parent element), transparent-ancestor (opacity 0.05 on the host's parent element), shrink-ancestor (transform: scale(0.3) on the host's parent element), cover (a full-viewport element above every z-index), clear (every tamper undone). The host repairs the first two itself; the others last until clear.
+struct HarnessOverlayTamperParams {
+    /// The tamper.
+    HarnessOverlayTamperParamsAction action{};
+
+    bool operator==(const HarnessOverlayTamperParams&) const = default;
+};
+
+/// What the viewer does.
+enum class HarnessOverlayInputParamsAction {
+    kAcknowledge,
+    kDismiss,
+};
+
+/// Input method reported in overlay_ack (§S10.3).
+///
+/// Default: `"remote"`.
+enum class HarnessOverlayInputParamsInput {
+    kTouch,
+    kMouse,
+    kKey,
+    kRemote,
+};
+
+/// Parameters of overlay.input: the newest visible instance of the overlay is acknowledged (forced message, behavior.requireAck) or dismissed (behavior.dismissible) as a viewer would do it (§S7.1, §S7.10).
+struct HarnessOverlayInputParams {
+    /// Overlay id.
+    std::string id{};
+    /// What the viewer does.
+    HarnessOverlayInputParamsAction action{};
+    /// Input method reported in overlay_ack (§S10.3).
+    ///
+    /// Default: `"remote"`.
+    std::optional<HarnessOverlayInputParamsInput> input;
+
+    bool operator==(const HarnessOverlayInputParams&) const = default;
+};
+
+/// System picture-in-picture, native (iPhone) fullscreen, or a remote-playback receiver.
+enum class HarnessOverlaySurfaceParamsSurface {
+    kPip,
+    kNativeFullscreen,
+    kRemotePlayback,
+};
+
+/// Parameters of overlay.surface (§S7.15): playback enters (on true) or leaves a surface that bypasses the overlay host.
+struct HarnessOverlaySurfaceParams {
+    /// System picture-in-picture, native (iPhone) fullscreen, or a remote-playback receiver.
+    HarnessOverlaySurfaceParamsSurface surface{};
+    /// Entering (true) or leaving (false).
+    bool on{};
+
+    bool operator==(const HarnessOverlaySurfaceParams&) const = default;
+};
+
 /// Request identifier, echoed by the response; absent in notifications. The runner uses positive integers, increasing per connection.
 ///
 /// Alternatives by JSON kind: integer -> std::int64_t; string -> std::string.
@@ -766,6 +838,11 @@ enum class HarnessMethod {
     kCaptureState, ///< Snapshot of the state machine (§S3).
     kScreenshot, ///< PNG of the video region or of the whole screen (§S19.4).
     kOverlayRects, ///< Rectangles of the visible overlays, normalised as in §S7.8.
+    kOverlayHost, ///< Description of the platform's overlay host (§S7.6, §S7.10): scope, parent, shadow root, instances as drawn (capability overlayDom).
+    kOverlayInput, ///< A viewer acknowledges a forced message or dismisses a dismissible overlay (§S7.1, §S7.10) (capability overlayInput).
+    kOverlayTamper, ///< Tampers with the overlay host as a hostile page would (remove, hide, cover, re-style; §S7.12) (capability overlayTamper).
+    kOverlaySurface, ///< Playback moves to or leaves a surface overlays cannot be drawn on (§S7.15) (capability overlaySurface).
+    kAppLifecycle, ///< The app goes to the background or returns to the foreground (§S7.7 rule 10) (capability appLifecycle).
     kClockAdvance, ///< Moves the virtual clock (§S19.2).
     kInputKey, ///< Injects a remote/keyboard key.
     kNetProfile, ///< Applies a network trace in the agent (§S19.5).
@@ -1309,9 +1386,33 @@ struct HarnessErrorsMapResult {
     bool operator==(const HarnessErrorsMapResult&) const = default;
 };
 
-/// Result of methods that return nothing (player.destroy, events.subscribe, input.key, net.profile, net.mock, view.resize, reset).
+/// Result of methods that return nothing (player.destroy, events.subscribe, input.key, net.profile, net.mock, view.resize, reset, overlay.tamper, overlay.surface, app.lifecycle).
 struct HarnessEmptyResult {
     bool operator==(const HarnessEmptyResult&) const = default;
+};
+
+/// Result of overlay.host: the host's own description (§S7.6, §S7.10), or null when the agent has no overlay host. Web: {scope, attached, parent, shadow, position, zIndex, allInitial, blackout, pseudoFullscreen, pipDisabled, remotePlaybackDisabled, reducedMotion, instances: [{key, id, instance, kind, layer, z, rect, clientRect, text, lines, color, textAlpha, backgroundAlpha, fontPx, outline, shadow, image, sprite, qr, button, dismiss, modal, motion, visible, ariaHidden, role, ariaLive, ratingStyle}]} (conformance/README.md).
+struct HarnessOverlayHostResult {
+    /// The description, or null.
+    nlohmann::json host{};
+
+    bool operator==(const HarnessOverlayHostResult&) const = default;
+};
+
+/// Result of overlay.input.
+struct HarnessOverlayInputResult {
+    /// False when no visible instance of the overlay accepts the action.
+    bool applied{};
+
+    bool operator==(const HarnessOverlayInputResult&) const = default;
+};
+
+/// Parameters of app.lifecycle (§S7.7 rule 10): the app goes to the background (true) or returns (false); the agent reports visibilitychange to the player as the page would.
+struct HarnessAppLifecycleParams {
+    /// In the background.
+    bool background{};
+
+    bool operator==(const HarnessAppLifecycleParams&) const = default;
 };
 
 void to_json(nlohmann::json& j, const HarnessView& x);
@@ -1396,6 +1497,20 @@ void to_json(nlohmann::json& j, const HarnessErrorsMapContext& x);
 void from_json(const nlohmann::json& j, HarnessErrorsMapContext& x);
 void to_json(nlohmann::json& j, const HarnessErrorsMapContextRequestType& x);
 void from_json(const nlohmann::json& j, HarnessErrorsMapContextRequestType& x);
+void to_json(nlohmann::json& j, const HarnessOverlayTamperParams& x);
+void from_json(const nlohmann::json& j, HarnessOverlayTamperParams& x);
+void to_json(nlohmann::json& j, const HarnessOverlayTamperParamsAction& x);
+void from_json(const nlohmann::json& j, HarnessOverlayTamperParamsAction& x);
+void to_json(nlohmann::json& j, const HarnessOverlayInputParams& x);
+void from_json(const nlohmann::json& j, HarnessOverlayInputParams& x);
+void to_json(nlohmann::json& j, const HarnessOverlayInputParamsAction& x);
+void from_json(const nlohmann::json& j, HarnessOverlayInputParamsAction& x);
+void to_json(nlohmann::json& j, const HarnessOverlayInputParamsInput& x);
+void from_json(const nlohmann::json& j, HarnessOverlayInputParamsInput& x);
+void to_json(nlohmann::json& j, const HarnessOverlaySurfaceParams& x);
+void from_json(const nlohmann::json& j, HarnessOverlaySurfaceParams& x);
+void to_json(nlohmann::json& j, const HarnessOverlaySurfaceParamsSurface& x);
+void from_json(const nlohmann::json& j, HarnessOverlaySurfaceParamsSurface& x);
 void to_json(nlohmann::json& j, const HarnessProtocol& x);
 void from_json(const nlohmann::json& j, HarnessProtocol& x);
 void to_json(nlohmann::json& j, const HarnessProtocolId& x);
@@ -1490,6 +1605,12 @@ void to_json(nlohmann::json& j, const HarnessErrorsMapResultVia& x);
 void from_json(const nlohmann::json& j, HarnessErrorsMapResultVia& x);
 void to_json(nlohmann::json& j, const HarnessEmptyResult& x);
 void from_json(const nlohmann::json& j, HarnessEmptyResult& x);
+void to_json(nlohmann::json& j, const HarnessOverlayHostResult& x);
+void from_json(const nlohmann::json& j, HarnessOverlayHostResult& x);
+void to_json(nlohmann::json& j, const HarnessOverlayInputResult& x);
+void from_json(const nlohmann::json& j, HarnessOverlayInputResult& x);
+void to_json(nlohmann::json& j, const HarnessAppLifecycleParams& x);
+void from_json(const nlohmann::json& j, HarnessAppLifecycleParams& x);
 
 inline void to_json(nlohmann::json& j, const HarnessView& x) {
     j = nlohmann::json::object();
@@ -2372,6 +2493,138 @@ inline void from_json(const nlohmann::json& j, HarnessErrorsMapContextRequestTyp
     detail::fail("HarnessErrorsMapContextRequestType", "unknown value \"" + text + "\"");
 }
 
+inline void to_json(nlohmann::json& j, const HarnessOverlayTamperParams& x) {
+    j = nlohmann::json::object();
+    j["action"] = detail::write(x.action);
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlayTamperParams& x) {
+    detail::expect_object(j, "HarnessOverlayTamperParams");
+    x.action = detail::read_required<HarnessOverlayTamperParamsAction>(j, "action", "HarnessOverlayTamperParams");
+}
+
+/// JSON text of a HarnessOverlayTamperParamsAction value.
+inline std::string_view to_string(HarnessOverlayTamperParamsAction value) noexcept {
+    switch (value) {
+    case HarnessOverlayTamperParamsAction::kRemoveHost: return "remove-host";
+    case HarnessOverlayTamperParamsAction::kHideHost: return "hide-host";
+    case HarnessOverlayTamperParamsAction::kHideAncestor: return "hide-ancestor";
+    case HarnessOverlayTamperParamsAction::kTransparentAncestor: return "transparent-ancestor";
+    case HarnessOverlayTamperParamsAction::kShrinkAncestor: return "shrink-ancestor";
+    case HarnessOverlayTamperParamsAction::kCover: return "cover";
+    case HarnessOverlayTamperParamsAction::kClear: return "clear";
+    }
+    return {};
+}
+
+inline void to_json(nlohmann::json& j, const HarnessOverlayTamperParamsAction& x) {
+    j = std::string(to_string(x));
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlayTamperParamsAction& x) {
+    const std::string& text = detail::expect_string(j, "HarnessOverlayTamperParamsAction");
+    if (text == "remove-host") { x = HarnessOverlayTamperParamsAction::kRemoveHost; return; }
+    if (text == "hide-host") { x = HarnessOverlayTamperParamsAction::kHideHost; return; }
+    if (text == "hide-ancestor") { x = HarnessOverlayTamperParamsAction::kHideAncestor; return; }
+    if (text == "transparent-ancestor") { x = HarnessOverlayTamperParamsAction::kTransparentAncestor; return; }
+    if (text == "shrink-ancestor") { x = HarnessOverlayTamperParamsAction::kShrinkAncestor; return; }
+    if (text == "cover") { x = HarnessOverlayTamperParamsAction::kCover; return; }
+    if (text == "clear") { x = HarnessOverlayTamperParamsAction::kClear; return; }
+    detail::fail("HarnessOverlayTamperParamsAction", "unknown value \"" + text + "\"");
+}
+
+inline void to_json(nlohmann::json& j, const HarnessOverlayInputParams& x) {
+    j = nlohmann::json::object();
+    j["id"] = detail::write(x.id);
+    j["action"] = detail::write(x.action);
+    if (x.input) j["input"] = detail::write(*x.input);
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlayInputParams& x) {
+    detail::expect_object(j, "HarnessOverlayInputParams");
+    x.id = detail::read_required<std::string>(j, "id", "HarnessOverlayInputParams");
+    x.action = detail::read_required<HarnessOverlayInputParamsAction>(j, "action", "HarnessOverlayInputParams");
+    x.input = detail::read_optional<HarnessOverlayInputParamsInput>(j, "input");
+}
+
+/// JSON text of a HarnessOverlayInputParamsAction value.
+inline std::string_view to_string(HarnessOverlayInputParamsAction value) noexcept {
+    switch (value) {
+    case HarnessOverlayInputParamsAction::kAcknowledge: return "acknowledge";
+    case HarnessOverlayInputParamsAction::kDismiss: return "dismiss";
+    }
+    return {};
+}
+
+inline void to_json(nlohmann::json& j, const HarnessOverlayInputParamsAction& x) {
+    j = std::string(to_string(x));
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlayInputParamsAction& x) {
+    const std::string& text = detail::expect_string(j, "HarnessOverlayInputParamsAction");
+    if (text == "acknowledge") { x = HarnessOverlayInputParamsAction::kAcknowledge; return; }
+    if (text == "dismiss") { x = HarnessOverlayInputParamsAction::kDismiss; return; }
+    detail::fail("HarnessOverlayInputParamsAction", "unknown value \"" + text + "\"");
+}
+
+/// JSON text of a HarnessOverlayInputParamsInput value.
+inline std::string_view to_string(HarnessOverlayInputParamsInput value) noexcept {
+    switch (value) {
+    case HarnessOverlayInputParamsInput::kTouch: return "touch";
+    case HarnessOverlayInputParamsInput::kMouse: return "mouse";
+    case HarnessOverlayInputParamsInput::kKey: return "key";
+    case HarnessOverlayInputParamsInput::kRemote: return "remote";
+    }
+    return {};
+}
+
+inline void to_json(nlohmann::json& j, const HarnessOverlayInputParamsInput& x) {
+    j = std::string(to_string(x));
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlayInputParamsInput& x) {
+    const std::string& text = detail::expect_string(j, "HarnessOverlayInputParamsInput");
+    if (text == "touch") { x = HarnessOverlayInputParamsInput::kTouch; return; }
+    if (text == "mouse") { x = HarnessOverlayInputParamsInput::kMouse; return; }
+    if (text == "key") { x = HarnessOverlayInputParamsInput::kKey; return; }
+    if (text == "remote") { x = HarnessOverlayInputParamsInput::kRemote; return; }
+    detail::fail("HarnessOverlayInputParamsInput", "unknown value \"" + text + "\"");
+}
+
+inline void to_json(nlohmann::json& j, const HarnessOverlaySurfaceParams& x) {
+    j = nlohmann::json::object();
+    j["surface"] = detail::write(x.surface);
+    j["on"] = detail::write(x.on);
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlaySurfaceParams& x) {
+    detail::expect_object(j, "HarnessOverlaySurfaceParams");
+    x.surface = detail::read_required<HarnessOverlaySurfaceParamsSurface>(j, "surface", "HarnessOverlaySurfaceParams");
+    x.on = detail::read_required<bool>(j, "on", "HarnessOverlaySurfaceParams");
+}
+
+/// JSON text of a HarnessOverlaySurfaceParamsSurface value.
+inline std::string_view to_string(HarnessOverlaySurfaceParamsSurface value) noexcept {
+    switch (value) {
+    case HarnessOverlaySurfaceParamsSurface::kPip: return "pip";
+    case HarnessOverlaySurfaceParamsSurface::kNativeFullscreen: return "native-fullscreen";
+    case HarnessOverlaySurfaceParamsSurface::kRemotePlayback: return "remote-playback";
+    }
+    return {};
+}
+
+inline void to_json(nlohmann::json& j, const HarnessOverlaySurfaceParamsSurface& x) {
+    j = std::string(to_string(x));
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlaySurfaceParamsSurface& x) {
+    const std::string& text = detail::expect_string(j, "HarnessOverlaySurfaceParamsSurface");
+    if (text == "pip") { x = HarnessOverlaySurfaceParamsSurface::kPip; return; }
+    if (text == "native-fullscreen") { x = HarnessOverlaySurfaceParamsSurface::kNativeFullscreen; return; }
+    if (text == "remote-playback") { x = HarnessOverlaySurfaceParamsSurface::kRemotePlayback; return; }
+    detail::fail("HarnessOverlaySurfaceParamsSurface", "unknown value \"" + text + "\"");
+}
+
 inline void to_json(nlohmann::json& j, const HarnessProtocol& x) {
     j = nlohmann::json::object();
     j["jsonrpc"] = detail::write(x.jsonrpc);
@@ -2417,6 +2670,11 @@ inline std::string_view to_string(HarnessMethod value) noexcept {
     case HarnessMethod::kCaptureState: return "capture.state";
     case HarnessMethod::kScreenshot: return "screenshot";
     case HarnessMethod::kOverlayRects: return "overlay.rects";
+    case HarnessMethod::kOverlayHost: return "overlay.host";
+    case HarnessMethod::kOverlayInput: return "overlay.input";
+    case HarnessMethod::kOverlayTamper: return "overlay.tamper";
+    case HarnessMethod::kOverlaySurface: return "overlay.surface";
+    case HarnessMethod::kAppLifecycle: return "app.lifecycle";
     case HarnessMethod::kClockAdvance: return "clock.advance";
     case HarnessMethod::kInputKey: return "input.key";
     case HarnessMethod::kNetProfile: return "net.profile";
@@ -2449,6 +2707,11 @@ inline void from_json(const nlohmann::json& j, HarnessMethod& x) {
     if (text == "capture.state") { x = HarnessMethod::kCaptureState; return; }
     if (text == "screenshot") { x = HarnessMethod::kScreenshot; return; }
     if (text == "overlay.rects") { x = HarnessMethod::kOverlayRects; return; }
+    if (text == "overlay.host") { x = HarnessMethod::kOverlayHost; return; }
+    if (text == "overlay.input") { x = HarnessMethod::kOverlayInput; return; }
+    if (text == "overlay.tamper") { x = HarnessMethod::kOverlayTamper; return; }
+    if (text == "overlay.surface") { x = HarnessMethod::kOverlaySurface; return; }
+    if (text == "app.lifecycle") { x = HarnessMethod::kAppLifecycle; return; }
     if (text == "clock.advance") { x = HarnessMethod::kClockAdvance; return; }
     if (text == "input.key") { x = HarnessMethod::kInputKey; return; }
     if (text == "net.profile") { x = HarnessMethod::kNetProfile; return; }
@@ -3156,6 +3419,36 @@ inline void to_json(nlohmann::json& j, const HarnessEmptyResult& /*x*/) {
 
 inline void from_json(const nlohmann::json& j, HarnessEmptyResult& /*x*/) {
     detail::expect_object(j, "HarnessEmptyResult");
+}
+
+inline void to_json(nlohmann::json& j, const HarnessOverlayHostResult& x) {
+    j = nlohmann::json::object();
+    j["host"] = detail::write(x.host);
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlayHostResult& x) {
+    detail::expect_object(j, "HarnessOverlayHostResult");
+    x.host = detail::read_required<nlohmann::json>(j, "host", "HarnessOverlayHostResult");
+}
+
+inline void to_json(nlohmann::json& j, const HarnessOverlayInputResult& x) {
+    j = nlohmann::json::object();
+    j["applied"] = detail::write(x.applied);
+}
+
+inline void from_json(const nlohmann::json& j, HarnessOverlayInputResult& x) {
+    detail::expect_object(j, "HarnessOverlayInputResult");
+    x.applied = detail::read_required<bool>(j, "applied", "HarnessOverlayInputResult");
+}
+
+inline void to_json(nlohmann::json& j, const HarnessAppLifecycleParams& x) {
+    j = nlohmann::json::object();
+    j["background"] = detail::write(x.background);
+}
+
+inline void from_json(const nlohmann::json& j, HarnessAppLifecycleParams& x) {
+    detail::expect_object(j, "HarnessAppLifecycleParams");
+    x.background = detail::read_required<bool>(j, "background", "HarnessAppLifecycleParams");
 }
 
 }  // namespace openplayer::schema

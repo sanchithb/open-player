@@ -1,0 +1,108 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.wait-order.001",
+  "title": "§S7.7 rule 2: without preempt, waiting items start by priority, then arrival",
+  "spec": ["S7.7"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "a",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "SLOT ONE" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "b",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 20000 },
+          "content": { "text": "SLOT TWO" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "w1",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "WAIT LOW" },
+          "layout": { "mode": "preset", "preset": "top-left" },
+          "behavior": { "priority": 30 }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "w2",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "WAIT HIGH" },
+          "layout": { "mode": "preset", "preset": "top-left" },
+          "behavior": { "priority": 90 }
+        }
+      ],
+      "comment": "higher priority, no preempt: waits too"
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "w3",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "WAIT LOW TOO" },
+          "layout": { "mode": "preset", "preset": "top-left" },
+          "behavior": { "priority": 30 }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 5000, "comment": "t = 5 s: a ends → w2 (priority 90)" },
+    { "advanceMs": 5000, "comment": "t = 10 s: w2 ends → w1 (priority 30, arrived before w3)" },
+    { "advanceMs": 5000, "comment": "t = 15 s: w1 ends → w3" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown"],
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "a" } },
+        { "type": "overlay:shown", "match": { "id": "b" } },
+        { "type": "overlay:shown", "match": { "id": "w2" } },
+        { "type": "overlay:shown", "match": { "id": "w1" } },
+        { "type": "overlay:shown", "match": { "id": "w3" } }
+      ]
+    }
+  }
+}

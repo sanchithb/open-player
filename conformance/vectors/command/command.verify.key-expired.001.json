@@ -1,0 +1,47 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.key-expired.001",
+  "title": "§S12.2 step 2: a keyset key outside nbf ≤ now < exp is rejected key-expired (6101)",
+  "spec": ["S12.2", "S16.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "commandServer": {
+    "keyset": {
+      "keys": [
+        {
+          "kid": "test-cmd-2026",
+          "op": {
+            "purposes": ["command"],
+            "tenants": ["conformance"],
+            "issuers": ["sms.test"],
+            "types": ["*", "player.*", "device.*", "config.*"]
+          },
+          "nbf": 1735689600,
+          "exp": 1767225600
+        }
+      ]
+    }
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "rejected" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-1", "status": "rejected", "reason": "key-expired" }, "count": 1 }
+    ],
+    "errors": [6101]
+  },
+  "notes": ["exp 1767225600 = 2026-01-01T00:00:00Z, before harness.now 2026-12-18."]
+}

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.ack.overlay-lifecycle.001",
+  "title": "overlay.show over poll: acks received, executed, displayed, completed reach ackUrl in order",
+  "spec": ["S12.4", "S12.2", "S7.5", "S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    {
+      "command": {
+        "type": "overlay.show",
+        "payload": { "id": "osd-1", "kind": "osd", "timing": { "durationMs": 5000 }, "content": { "text": "HELLO FROM SMS" } }
+      },
+      "via": "poll",
+      "comment": "queued before create: the first poll at connect fetches it"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0, "comment": "the instance due now starts on the virtual clock" },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "displayed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 5000, "comment": "the 5 s instance ends: completed" },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "completed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "command:received", "match": { "id": "cmd-1", "type": "overlay.show", "transport": "poll", "seq": 1001, "issuer": "sms.test" } },
+        { "type": "overlay:shown", "match": { "id": "osd-1", "instance": 1, "source": "command" } },
+        { "type": "overlay:hidden", "match": { "id": "osd-1", "instance": 1, "reason": "expired" } }
+      ]
+    },
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-1", "issuer": "sms.test", "seq": 1001, "deviceId": "conformance-device-0001", "via": "http" }, "order": ["received", "executed", "displayed", "completed"] },
+      { "source": "agent", "match": { "cmdId": "cmd-1" }, "order": ["received", "executed", "displayed", "completed"] }
+    ],
+    "requests": [
+      { "method": "GET", "urlPattern": "/cmd/command\\.ack\\.overlay-lifecycle\\.001/keyset\\.jws$" },
+      { "method": "GET", "urlPattern": "/cmd/command\\.ack\\.overlay-lifecycle\\.001/poll$" },
+      { "method": "POST", "urlPattern": "/cmd/command\\.ack\\.overlay-lifecycle\\.001/acks$", "headers": { "content-type": { "$regex": "^application/json" } } }
+    ],
+    "analytics": [
+      { "event": "command_received", "data": { "command_id": "cmd-1", "type": "overlay.show" } },
+      { "event": "command_executed", "data": { "command_id": "cmd-1" } }
+    ]
+  }
+}

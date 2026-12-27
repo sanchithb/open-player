@@ -65,7 +65,7 @@ func TestUsageAndHelp(t *testing.T) {
 }
 
 func TestPlannedCommands(t *testing.T) {
-	for _, args := range [][]string{{"config", "sign"}, {"keys", "keyset"}, {"command", "send"}, {"overlay", "inject"}, {"thumbnails", "build"}, {"fingerprint", "detect"}, {"streams", "build"}, {"marker", "inject"}} {
+	for _, args := range [][]string{{"config", "lint"}, {"config", "migrate"}, {"command", "send"}, {"overlay", "inject"}, {"thumbnails", "build"}, {"fingerprint", "detect"}, {"streams", "build"}, {"marker", "inject"}} {
 		code, _, stderr := run(t, nil, args...)
 		if code != cli.ExitNotImplemented || !strings.Contains(stderr, "planned for") {
 			t.Errorf("%v: exit %d, %q", args, code, stderr)

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.wall-clock-on-pause.001",
+  "title": "§S7.7 rule 6: a started instance runs its full durationMs on the wall clock while playback is paused",
+  "spec": ["S7.7"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "scriptedEngine", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 10000 },
+          "content": { "text": "SUB-0012345678" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 3000 },
+    { "call": "pause" },
+    { "advanceMs": 6999 },
+    {
+      "assert": {
+        "events": {
+          "mode": "subsequence",
+          "items": [],
+          "absent": [{ "type": "overlay:hidden", "match": { "id": "fp", "reason": "expired" } }]
+        }
+      }
+    },
+    { "advanceMs": 1 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "fp" } },
+        { "type": "statechange", "match": { "to": "paused" } },
+        { "type": "overlay:hidden", "match": { "id": "fp", "reason": "expired" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "fp", "instance": 1, "duration_ms": 10000, "hidden_reason": "expired" },
+        "count": 1
+      }
+    ]
+  }
+}

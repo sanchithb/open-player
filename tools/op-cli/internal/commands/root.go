@@ -21,8 +21,9 @@ func Root(info BuildInfo) *cli.Command {
 			keysCommand(),
 			iconsCommand(),
 			conformanceCommand(),
-			{Name: "command", Summary: "Sign and send commands (§S12)", Sub: []*cli.Command{
-				planned("sign", "Sign a command envelope (§S12.2)", "BE-2"),
+			{Name: "command", Summary: "Sign, verify and send commands (§S12)", Sub: []*cli.Command{
+				commandSignCommand(),
+				commandVerifyCommand(),
 				planned("send", "Send a command to command-svc (§S12)", "BE-2"),
 			}},
 			{Name: "overlay", Summary: "In-band overlay injection (§S7.5)", Sub: []*cli.Command{

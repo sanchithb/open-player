@@ -1,0 +1,30 @@
+# Shared Go module (go-task v3): JCS, JOSE, keysets, signature profiles and the embedded schemas used by
+# op-cli and the services. Included from the root Taskfile; every task runs in this folder.
+version: "3"
+
+tasks:
+  generate:
+    desc: Copy schemas/**/*.schema.json into schemas/data (run after any schema change)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go generate ./schemas
+
+  check:
+    desc: Fail if the embedded schema copy (schemas/data) differs from schemas/
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go test ./schemas -run TestEmbeddedMatchesRepository -count=1
+
+  test:
+    desc: Run the Go tests (RFC 8785/8037/7515 vectors; V8 comparison when node is installed)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go test ./...
+
+  lint:
+    desc: gofmt and go vet
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - cmd: test -z "$(gofmt -l .)" || (gofmt -l . && echo "run gofmt -w ." && exit 1)
+        platforms: [linux, darwin]
+      - go vet ./...

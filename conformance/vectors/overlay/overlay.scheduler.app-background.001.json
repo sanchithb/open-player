@@ -1,0 +1,82 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.app-background.001",
+  "title": "§S7.7 rule 10: in the background instances are hidden (app-background) and resume for their remaining duration",
+  "spec": ["S7.7", "S7.13"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "appLifecycle", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "bg",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 10000 },
+          "content": { "text": "BACKGROUND TEST" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 3000 },
+    { "background": true },
+    { "advanceMs": 2000 },
+    { "assert": { "rects": { "mode": "exact", "items": [] } } },
+    { "background": false },
+    { "advanceMs": 6999 },
+    { "assert": { "rects": { "mode": "exact", "items": [{ "id": "bg" }] } } },
+    { "advanceMs": 1 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown", "overlay:hidden"],
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "bg" } },
+        { "type": "overlay:hidden", "match": { "id": "bg", "reason": "app-background" } },
+        { "type": "overlay:shown", "match": { "id": "bg", "instance": 1 } },
+        { "type": "overlay:hidden", "match": { "id": "bg", "reason": "expired" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "bg",
+          "instance": 1,
+          "hidden_reason": "app-background",
+          "duration_ms": 3000,
+          "shown_at": "2026-12-18T10:00:00.000Z"
+        },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "bg",
+          "instance": 1,
+          "hidden_reason": "expired",
+          "duration_ms": 7000,
+          "shown_at": "2026-12-18T10:00:05.000Z",
+          "hidden_at": "2026-12-18T10:00:12.000Z"
+        },
+        "count": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.mail-inbox.001",
+  "title": "§S12.3 message.mail: the inbox orders by priority then newest; markRead sends the displayed ack once; deleteMessage removes",
+  "spec": ["S12.3", "S12.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:websocket", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "message.mail",
+        "payload": { "id": "m-low", "subject": "Welcome", "body": "Hello", "priority": 10 }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 1000 },
+    {
+      "command": {
+        "type": "message.mail",
+        "payload": { "id": "m-high", "subject": "Bill due", "body": "Pay now", "priority": 90 }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 1000 },
+    {
+      "command": {
+        "type": "message.mail",
+        "payload": { "id": "m-low-2", "subject": "Tips", "body": "Try this", "priority": 10 }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "executed" } }, "timeoutMs": 10000 },
+    { "call": "commands.getInbox", "saveAs": "inbox1" },
+    { "call": "commands.markRead", "args": ["m-high"] },
+    { "call": "commands.markRead", "args": ["m-high"] },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "displayed" } }, "timeoutMs": 10000 },
+    { "call": "commands.deleteMessage", "args": ["m-low"] },
+    { "call": "commands.getInbox", "saveAs": "inbox2" },
+    { "call": "commands.markRead", "args": ["m-gone"], "expectError": 9010 }
+  ],
+  "expect": {
+    "results": [
+      {
+        "pointer": "/inbox1/value",
+        "match": [
+          {
+            "id": "m-high",
+            "subject": "Bill due",
+            "body": "Pay now",
+            "priority": 90,
+            "read": false,
+            "issuer": "sms.test"
+          },
+          { "id": "m-low-2", "priority": 10 },
+          { "id": "m-low", "priority": 10, "receivedAt": "2026-12-18T10:00:00.000Z" }
+        ]
+      },
+      { "pointer": "/inbox2/value", "match": [{ "id": "m-high", "read": true }, { "id": "m-low-2" }] }
+    ],
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-2" }, "order": ["received", "executed", "displayed"] },
+      { "source": "server", "match": { "cmdId": "cmd-1", "status": "displayed" }, "absent": true }
+    ]
+  }
+}

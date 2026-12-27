@@ -6,7 +6,7 @@
 import type {
   AbrConstraints, EngineAudioTrack, EngineLoadRequest, EngineMetadataEvent, EngineStats, EngineTextTrack, EngineVideoTrack, JsonValue,
 } from "@openplayer/core";
-import { base64 } from "@openplayer/core";
+import { base64, utf8Encode } from "@openplayer/core";
 import type { ShakaAudioTrack, ShakaEmsg, ShakaMetadataFrame, ShakaRegion, ShakaStats, ShakaTextTrack, ShakaTrack } from "./shaka-types.js";
 
 const kbps = (bps: number | null | undefined): number | undefined => (typeof bps === "number" && bps > 0 ? Math.round(bps / 100) / 10 : undefined);
@@ -223,16 +223,54 @@ export function metadataFromEmsg(e: ShakaEmsg, utc?: (t: number) => string | und
   return m;
 }
 
-/** Timeline region (DASH EventStream, HLS EXT-X-DATERANGE) → metadata; `hls` selects the daterange source. */
+/** XML text unescaping (the predefined entities and character references), as Shaka's TXml.getTextContents. */
+export function xmlUnescape(t: string): string {
+  return t.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|lt|gt|amp|quot|apos);/g, (_, e: string) => {
+    if (e === "lt") return "<";
+    if (e === "gt") return ">";
+    if (e === "amp") return "&";
+    if (e === "quot") return '"';
+    if (e === "apos") return "'";
+    const cp = e.startsWith("#x") ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+  });
+}
+
+/** Message data of a DASH EventStream Event (Shaka TXml node): the messageData attribute, else the text content. */
+function eventMessageData(node: unknown): JsonValue {
+  if (!node || typeof node !== "object") return null;
+  const n = node as { attributes?: Record<string, string>; children?: unknown[] };
+  const attrs = n.attributes ?? {};
+  if (typeof attrs.messageData === "string") return base64(utf8Encode(attrs.messageData));
+  const text = (n.children ?? []).filter((c): c is string => typeof c === "string").join("");
+  if (attrs.contentEncoding === "base64") return text.trim();
+  return base64(utf8Encode(xmlUnescape(text).trim()));
+}
+
+/** HLS DATERANGE scheme (§S5 daterange): CLASS, else urn:openplayer:hls:daterange (Shaka reports the Apple default). */
+export const DATERANGE_DEFAULT_SCHEME = "urn:openplayer:hls:daterange";
+
+/**
+ * Timeline region (DASH EventStream, HLS EXT-X-DATERANGE) → metadata; `hls` selects the daterange source (§S5):
+ * eventstream — payload = base64 of the message data (messageData attribute or the Event's text); daterange — payload =
+ * the tag's attributes as strings (ID, CLASS and the attributes Shaka keeps; START-DATE and DURATION rebuilt from the
+ * region), scheme = CLASS or urn:openplayer:hls:daterange.
+ */
 export function metadataFromRegion(r: ShakaRegion, hls: boolean, utc?: (t: number) => string | undefined): Omit<EngineMetadataEvent, "generation"> {
-  const payload: JsonValue = r.values && r.values.length
-    ? r.values.map((f) => ({ key: f.key, description: f.description, data: payloadOf(f.data), mimeType: f.mimeType ?? null }))
-    : r.eventNode && typeof (r.eventNode as { children?: unknown }).children !== "undefined"
-      ? payloadOf((r.eventNode as unknown as Record<string, unknown>).attributes ?? null)
-      : null;
-  const m: Omit<EngineMetadataEvent, "generation"> = { type: "metadata", source: hls ? "daterange" : "eventstream", scheme: r.schemeIdUri, value: r.value, id: r.id, startTime: r.startTime, payload };
-  if (Number.isFinite(r.endTime) && r.endTime > r.startTime) m.endTime = r.endTime;
   const u = utc?.(r.startTime);
+  let m: Omit<EngineMetadataEvent, "generation">;
+  if (hls) {
+    const attrs: Record<string, string> = { ID: r.id };
+    const scheme = !r.schemeIdUri || r.schemeIdUri === "com.apple.quicktime.HLS" ? DATERANGE_DEFAULT_SCHEME : r.schemeIdUri;
+    if (scheme !== DATERANGE_DEFAULT_SCHEME) attrs.CLASS = scheme;
+    if (u) attrs["START-DATE"] = u;
+    if (Number.isFinite(r.endTime) && r.endTime > r.startTime) attrs.DURATION = String(Math.round((r.endTime - r.startTime) * 1000) / 1000);
+    for (const f of r.values ?? []) if (typeof f.key === "string") attrs[f.key] = typeof f.data === "string" ? f.data : String(payloadOf(f.data));
+    m = { type: "metadata", source: "daterange", scheme, id: r.id, startTime: r.startTime, payload: attrs };
+  } else {
+    m = { type: "metadata", source: "eventstream", scheme: r.schemeIdUri, value: r.value, id: r.id, startTime: r.startTime, payload: eventMessageData(r.eventNode) };
+  }
+  if (Number.isFinite(r.endTime) && r.endTime > r.startTime) m.endTime = r.endTime;
   if (u) m.utc = u;
   return m;
 }

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.api-hide-clear.001",
+  "title": "§S2 OverlayApi: hide and clear end API overlays with hidden_reason removed",
+  "spec": ["S7.7", "S7.13", "S2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "h1",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "HIDE ME" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "h2",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "CLEAR ME" },
+          "layout": { "mode": "preset", "preset": "bottom-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 },
+    { "call": "overlays.hide", "args": ["h1"] },
+    { "advanceMs": 1000 },
+    { "call": "overlays.clear" },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "h1" } },
+        { "type": "overlay:shown", "match": { "id": "h2" } },
+        { "type": "overlay:hidden", "match": { "id": "h1", "reason": "removed" } },
+        { "type": "overlay:hidden", "match": { "id": "h2", "reason": "removed" } }
+      ]
+    },
+    "rects": { "mode": "exact", "items": [] },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "h1", "hidden_reason": "removed", "duration_ms": 1000 },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "h2", "hidden_reason": "removed", "duration_ms": 2000 },
+        "count": 1
+      }
+    ]
+  }
+}

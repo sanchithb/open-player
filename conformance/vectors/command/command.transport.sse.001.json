@@ -1,0 +1,42 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.transport.sse.001",
+  "title": "§S12.1 sse: commands arrive as events; a reconnect sends Last-Event-ID",
+  "spec": ["S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:sse"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json", "commands": { "transports": [{ "type": "sse", "url": "cmd:sse" }] } },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} }, "via": "sse" },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "commandServer": { "disconnect": "sse" } },
+    { "sleepMs": 500 },
+    { "command": { "type": "ping", "payload": {} }, "via": "sse" },
+    { "advanceMs": 1200 },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/sse$",
+        "headers": { "accept": { "$regex": "text/event-stream" }, "last-event-id": null }
+      },
+      { "method": "GET", "urlPattern": "/sse$", "headers": { "last-event-id": "c1" } }
+    ],
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "command:received", "match": { "id": "cmd-2", "transport": "sse" } }]
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/error-messages/v1.json",
+  "title": "ErrorMessages",
+  "description": "End-user error messages of one locale (§S13.5, §S14.7). schemas/errors/messages.en.json holds the English defaults; packages bundle one file per locale of §S14.7 and operators replace any text through ui.i18n.strings. Texts are ICU MessageFormat strings without arguments; the error screen adds the supportCode, a Retry button when the error is retryable, and Report a problem when diagnostics consent allows (§S13.5).",
+  "x-spec": "S13.5",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "const": "https://openplayer.dev/schemas/error-messages/v1.json",
+      "description": "Identifies the schema of this data file (schemas/README.md rule 11)."
+    },
+    "locale": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag",
+      "description": "Locale of the texts; the lookup falls back along the locale chain to en (§S14.7)."
+    },
+    "messages": {
+      "title": "ErrorMessageTexts",
+      "description": "One text per message key; every key of §S13.5 is required.",
+      "type": "object",
+      "properties": {
+        "error.offline": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for 1001 (§S13.5)."
+        },
+        "error.network": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for 1002–1004, 1007, 2004, 3005, 4003, 4021 (§S13.5)."
+        },
+        "error.region": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for 1008 (§S13.5)."
+        },
+        "error.unsupported": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for 2002, 2003, 3002, 4001, 9001 (§S13.5)."
+        },
+        "error.output": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for 4010 (§S13.5)."
+        },
+        "error.concurrency": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for 4020 (§S13.5)."
+        },
+        "error.entitlement": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for 4030 (§S13.5)."
+        },
+        "error.protected-playback": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Code 4008: protected playback is disabled on the device or in the browser (§S13.5)."
+        },
+        "error.drm": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for every other 4xxx code (§S13.5)."
+        },
+        "error.blocked": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for 7012 (§S13.5). The blocking screen shows the message of the device.block command; this text is used only when the command carries none (for example a CAS blacklist event, §S6.10)."
+        },
+        "error.generic": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text for every code without another key (§S13.5)."
+        }
+      },
+      "required": [
+        "error.offline",
+        "error.network",
+        "error.region",
+        "error.unsupported",
+        "error.output",
+        "error.concurrency",
+        "error.entitlement",
+        "error.protected-playback",
+        "error.drm",
+        "error.blocked",
+        "error.generic"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "$schema",
+    "locale",
+    "messages"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/error-catalogue/v1.json",
+  "title": "ErrorCatalogue",
+  "description": "The OpenPlayer error catalogue (§S13.3–§S13.5) as data: one entry per code. Its normative instance is schemas/errors/catalogue.json, from which every package generates its error tables; schemas/errors/check-errors.mjs checks it against plan.md.",
+  "x-spec": "S13.3",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "const": "https://openplayer.dev/schemas/error-catalogue/v1.json",
+      "description": "Identifies the schema of this data file (schemas/README.md rule 11)."
+    },
+    "specVersion": {
+      "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion",
+      "description": "Spec version the catalogue describes (§S20)."
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ErrorCatalogueEntry"
+      },
+      "minItems": 1,
+      "description": "Entries in ascending code order; codes and names are unique."
+    }
+  },
+  "required": [
+    "$schema",
+    "specVersion",
+    "errors"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "ErrorCatalogueEntry": {
+      "title": "ErrorCatalogueEntry",
+      "description": "One error code (§S13.3).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode",
+          "description": "The error code (§S13.3). Codes are never reused; a retired code keeps its entry with retired true (§S20)."
+        },
+        "name": {
+          "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerErrorName",
+          "description": "Name of the code, exactly as in §S13.3."
+        },
+        "category": {
+          "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerErrorCategory",
+          "description": "Category carried by every error object with this code (§S13.1)."
+        },
+        "severity": {
+          "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerErrorSeverity",
+          "description": "Primary severity: the one the code is raised with unless the escalation rule says otherwise (§S13.3)."
+        },
+        "severities": {
+          "type": "array",
+          "items": {
+            "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerErrorSeverity"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Every severity an error object with this code may carry; contains severity. More than one value means escalation says which applies."
+        },
+        "escalation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Present when severities has more than one value: the exact rule that selects the severity of an occurrence (timeouts, request types, configured actions)."
+        },
+        "specSeverity": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The Severity cell of §S13.3, verbatim, for traceability; for ads the table's note (never fatal to content, or warning for 5004)."
+        },
+        "raisedWhen": {
+          "type": "string",
+          "minLength": 1,
+          "description": "When the code is raised: the Raised-when cell of §S13.3, verbatim, or for ads a description written from §S9."
+        },
+        "recovery": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the player does: the Recovery cell of §S13.3 verbatim where the table has one (1xxx–4xxx), otherwise written from the referenced sections."
+        },
+        "retryable": {
+          "type": "boolean",
+          "description": "Value of OpenPlayerErrorObject.retryable for this code: whether repeating the failed operation can succeed without changing the content, the configuration or the viewer's entitlement; fatal errors with true get a Retry button (§S13.5)."
+        },
+        "autoRetry": {
+          "type": "boolean",
+          "description": "Whether playback.autoRetry reloads the source after this code becomes fatal: true for exactly 1001, 1002, 1003, 1007, 2004, 3005, 4003 and 4021 (§S13.4)."
+        },
+        "userMessageKey": {
+          "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerUserMessageKey",
+          "description": "End-user message key for the code (§S13.5)."
+        },
+        "vastCodes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 999
+          },
+          "uniqueItems": true,
+          "description": "5xxx only: the IAB VAST error codes this code is reported with, in ascending order (§S13.3); empty for 5009."
+        },
+        "spec": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^S[0-9]{1,2}(\\.[0-9]{1,2})?$"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Spec sections that define the code and its handling, §S13.3 first."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Clarifications recorded in G0 (see schemas/errors/README.md)."
+        },
+        "since": {
+          "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion",
+          "description": "Spec version that introduced the code (§S20)."
+        },
+        "retired": {
+          "type": "boolean",
+          "default": false,
+          "description": "True for a retired code: it is no longer raised and its number is never reused (§S20)."
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "category",
+        "severity",
+        "severities",
+        "specSeverity",
+        "raisedWhen",
+        "recovery",
+        "retryable",
+        "autoRetry",
+        "userMessageKey",
+        "spec",
+        "since"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "type": "integer",
+                "minimum": 5000,
+                "maximum": 5999
+              }
+            },
+            "required": [
+              "code"
+            ]
+          },
+          "then": {
+            "required": [
+              "vastCodes"
+            ],
+            "properties": {
+              "category": {
+                "const": "ads"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "vastCodes"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

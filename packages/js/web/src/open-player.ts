@@ -17,13 +17,16 @@
  * Page behaviour added by create(): the `<video playsinline>` in the container (view/video-host.ts), display
  * events (fullscreenchange, pipchange, visibilitychange, resize), the Screen Wake Lock while playing when
  * playback.keepScreenOn is true, and — on mobile form factors with playback.backgroundAudio false — a system pause
- * when the page is hidden (pause {reason: system}).
+ * when the page is hidden (pause {reason: system}). WEB-3: the overlay host (overlay/dom-host.ts, a closed shadow root
+ * in the container or above the page) draws what the overlay scheduler shows, and §S7.15 prevent replaces native
+ * fullscreen by pseudo-fullscreen while compliance overlays are visible or scheduled.
  */
 import {
   OpenPlayerError, capabilityNames, createPlayer, getPlayerInternals, isPlainObject, type CreateOptions, type Player, type PlayerInternals,
   type Plugin, type SupportReport,
 } from "@openplayer/core";
 import { createCapabilityProbe } from "./platform/capabilities.js";
+import { DomOverlayHost } from "./overlay/dom-host.js";
 import { browserDeviceInfo, createWebServices } from "./platform/web-services.js";
 import { bundledResources, webResources } from "./resources.js";
 import { SPEC_VERSION, VERSION } from "./version.js";
@@ -111,18 +114,48 @@ export function attachPageBehaviour(player: Player, internals: PlayerInternals, 
   });
 }
 
+/**
+ * Connects an overlay host to its player once the player exists: the overlays configuration, the compliance state
+ * (§S7.15) and the unrenderable-surface reports; and the video host's pseudo-fullscreen decision.
+ */
+export function bindOverlayHost(overlayHost: DomOverlayHost, player: Player, internals: PlayerInternals, videoHost: VideoHost | null): void {
+  const overlays = (): Record<string, unknown> => {
+    try {
+      const o = player.config.get().overlays;
+      return isPlainObject(o) ? o : {};
+    } catch {
+      return {};
+    }
+  };
+  overlayHost.bindPlayer({
+    overlaysConfig: overlays,
+    complianceActive: () => internals.complianceOverlays(),
+    onSurface: (on, surface) => internals.setUnrenderableSurface(on, surface),
+  });
+  videoHost?.setPreventNativeFullscreen(() => {
+    const mode = overlays().unrenderableSurface ?? "prevent";
+    return (mode === "prevent" || mode === "receiver") && internals.complianceOverlays();
+  });
+}
+
 /** §S2.1 OpenPlayer.create (flow F1). Rejects with an OpenPlayerError (7001, 7003, 7007 …). */
 export async function create(opts: CreateOptions = {}): Promise<Player> {
   const host = new VideoHost(opts.container);
-  const services = createWebServices({ display: host });
+  // Without a container there is no view to draw in: overlays are scheduled (and proven) but not drawn.
+  const container = host.containerElement;
+  const overlayHost = container ? new DomOverlayHost({ container, video: host.video }) : null;
+  const services = createWebServices({ display: host, ...(overlayHost ? { overlayHost } : {}) });
   let player: Player;
   try {
     player = await createPlayer({ ...opts, plugins: mergePlugins(opts.plugins) }, services, [], { resources: webResources(), packageVersion: VERSION, packageName: "@openplayer/web" });
   } catch (e) {
+    overlayHost?.detach();
     host.release();
     throw e;
   }
-  attachPageBehaviour(player, getPlayerInternals(player)!, host, services.device.info().formFactor);
+  const internals = getPlayerInternals(player)!;
+  if (overlayHost) bindOverlayHost(overlayHost, player, internals, host);
+  attachPageBehaviour(player, internals, host, services.device.info().formFactor);
   return player;
 }
 

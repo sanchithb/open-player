@@ -99,6 +99,43 @@ export function metadataFromCue(cue: DataCueLike): Omit<EngineMetadataEvent, "ge
   return ev;
 }
 
+/**
+ * A batch of new metadata cues as §S5 events: Safari exposes every attribute of one EXT-X-DATERANGE tag as its own
+ * DataCue (type com.apple.quicktime.HLS, value.key = attribute name, cue.id = the tag ID), so cues of one tag (same id
+ * and start) become one daterange event whose payload holds every attribute as a string and whose scheme is the CLASS
+ * attribute (else urn:openplayer:hls:daterange). Other cues (ID3) map one to one.
+ */
+export function metadataFromCues(cues: readonly DataCueLike[]): Array<Omit<EngineMetadataEvent, "generation">> {
+  const out: Array<Omit<EngineMetadataEvent, "generation">> = [];
+  const groups = new Map<string, { cue: DataCueLike; attrs: Record<string, string> }>();
+  for (const c of cues) {
+    if (c.type !== "com.apple.quicktime.HLS") {
+      out.push(metadataFromCue(c));
+      continue;
+    }
+    const k = `${c.id ?? ""}|${c.startTime}`;
+    let g = groups.get(k);
+    if (!g) {
+      g = { cue: c, attrs: c.id ? { ID: c.id } : {} };
+      groups.set(k, g);
+      out.push({ type: "metadata", source: "daterange", scheme: "", startTime: c.startTime });
+      (out[out.length - 1] as { groupKey?: string }).groupKey = k;
+    }
+    const key = c.value?.key;
+    const data = c.value?.data;
+    if (typeof key === "string") g.attrs[key] = typeof data === "string" ? data : String(payloadOf(data ?? null));
+  }
+  return out.map((e) => {
+    const k = (e as { groupKey?: string }).groupKey;
+    if (k === undefined) return e;
+    const g = groups.get(k)!;
+    const ev: Omit<EngineMetadataEvent, "generation"> = { type: "metadata", source: "daterange", scheme: g.attrs.CLASS ?? "urn:openplayer:hls:daterange", startTime: g.cue.startTime, payload: g.attrs };
+    if (g.cue.id) ev.id = g.cue.id;
+    if (Number.isFinite(g.cue.endTime) && g.cue.endTime > g.cue.startTime) ev.endTime = g.cue.endTime;
+    return ev;
+  });
+}
+
 /** Resolves a start position: negative = back from the end (VOD) or the live edge (live). */
 export function resolveStart(start: number | null, durationSec: number, seekable: TimeRange | null): number | null {
   if (start === null || !Number.isFinite(start)) return null;

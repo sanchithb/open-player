@@ -1768,7 +1768,7 @@
         "command_id": { "type": "string", "minLength": 1, "description": "Envelope id (§S12.2)." },
         "issuer": { "type": "string", "minLength": 1, "description": "Envelope issuer." },
         "seq": { "type": "integer", "minimum": 0, "description": "Envelope seq." },
-        "type": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$", "description": "Command type (§S12.3)." },
+        "type": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "Command type (§S12.3)." },
         "transport": { "type": "string", "enum": ["websocket", "sse", "mqtt", "poll"], "description": "Transport that delivered it (§S12.1); push-triggered polls report poll." },
         "subscriber_id_hash": {
           "oneOf": [
@@ -1792,7 +1792,7 @@
         "command_id": { "type": ["string", "null"], "minLength": 1, "description": "Command id (envelope id, §S12.2); null when the envelope could not be parsed that far." },
         "issuer": { "type": ["string", "null"], "minLength": 1, "description": "Issuer of the command (envelope issuer, §S12.2); null when the envelope could not be parsed that far." },
         "seq": { "type": ["integer", "null"], "minimum": 0, "description": "Envelope seq; null when unknown." },
-        "type": { "type": ["string", "null"], "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$", "description": "Command type, e.g. overlay.show (§S12.3); null when unknown." },
+        "type": { "type": ["string", "null"], "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "Command type, e.g. overlay.show (§S12.3); null when unknown." },
         "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Error raised: 6107, 6101, 6102, 6103, 6104, 6001, 6004 or 6006." },
         "reason": {
           "type": "string",
@@ -1833,7 +1833,7 @@
         "command_id": { "type": "string", "minLength": 1, "description": "Envelope id (§S12.2)." },
         "issuer": { "type": "string", "minLength": 1, "description": "Envelope issuer." },
         "seq": { "type": "integer", "minimum": 0, "description": "Envelope seq." },
-        "type": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$", "description": "Command type (§S12.3)." },
+        "type": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "Command type (§S12.3)." },
         "status": { "type": "string", "enum": ["executed", "failed"], "description": "executed, or failed when the handler threw (ack status failed, 6106)." },
         "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Error raised when status is failed (6106)." },
         "latency_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Received → handler finished, monotonic; for commands held until notBefore, from release." },

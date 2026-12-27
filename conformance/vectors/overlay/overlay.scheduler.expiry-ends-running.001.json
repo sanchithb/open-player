@@ -1,0 +1,56 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.expiry-ends-running.001",
+  "title": "§S7.4 rule 8: an instance still visible at timing.expiresAt ends then (expired)",
+  "spec": ["S7.4", "S7.7"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "exp",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 60000, "expiresAt": "2026-12-18T10:00:10.000Z" },
+          "content": { "text": "EXPIRES SOON" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 9999 },
+    { "assert": { "rects": { "mode": "exact", "items": [{ "id": "exp" }] } } },
+    { "advanceMs": 1 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "exp" } },
+        { "type": "overlay:hidden", "match": { "id": "exp", "reason": "expired" } }
+      ]
+    },
+    "rects": { "mode": "exact", "items": [] },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "exp", "duration_ms": 10000, "hidden_reason": "expired" },
+        "count": 1
+      }
+    ]
+  }
+}

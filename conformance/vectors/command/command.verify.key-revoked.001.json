@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.key-revoked.001",
+  "title": "§S12.2 step 2: a kid listed in security.revokedKids is rejected key-revoked (6101)",
+  "spec": ["S12.2", "S16.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json", "security": { "revokedKids": ["test-cmd-2026"] } },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "rejected" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-1", "status": "rejected", "reason": "key-revoked" }, "count": 1 }
+    ],
+    "errors": [6101]
+  }
+}

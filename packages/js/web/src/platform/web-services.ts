@@ -4,11 +4,12 @@
  * capability probe, console logging and the video host.
  *
  * The device ID (§S16.4, P1 form) is a random UUID stored under "openplayer.deviceId"; without persistent
- * storage it lives for the page. Identity sources and salts (identity.*) are P7 (WEB-7).
+ * storage it lives for the page. Identity sources and salts (identity.*) are P7 (WEB-7). WEB-3 adds the command-channel
+ * streams (WebSocket, streaming fetch), AES-GCM secure storage (§S16.5) and the overlay host.
  */
 import {
   RealClock, uuidv4, type Clock, type DeviceInfo, type DeviceService, type DisplayService, type HttpService, type LogRecord, type LogSink,
-  type PlatformServices, type StorageService,
+  type NetworkStreams, type OverlayRenderer, type PlatformServices, type StorageService,
 } from "@openplayer/core";
 import { webDrmPlatform } from "../drm/eme-platform.js";
 import { createCapabilityProbe } from "./capabilities.js";
@@ -16,6 +17,8 @@ import { createWebCrypto } from "./crypto.js";
 import { deviceClassFor, parseUserAgent } from "./device.js";
 import { createFetchHttp } from "./http.js";
 import { WebStorage } from "./storage.js";
+import { SecureStorage } from "./secure-storage.js";
+import { createWebStreams } from "./streams.js";
 
 export const DEVICE_ID_KEY = "openplayer.deviceId";
 
@@ -108,12 +111,20 @@ export interface WebServicesOptions {
   log?: LogSink;
   /** DRM platform (§S6.3); default: the page's EME platform. null: none. */
   drm?: PlatformServices["drm"] | null;
+  /** Command-channel streams (§S12.1); default: WebSocket and streaming fetch. null: none (poll only). */
+  streams?: NetworkStreams | null;
+  /** Encrypted storage (§S16.5); default: AES-GCM over `storage`. null: none. */
+  secureStorage?: StorageService | null;
+  /** The overlay host (§S7.6, overlay/dom-host.ts); absent: overlays are scheduled but not drawn. */
+  overlayHost?: OverlayRenderer;
 }
 
 export function createWebServices(o: WebServicesOptions = {}): PlatformServices {
   const crypto = createWebCrypto();
   const storage = o.storage ?? new WebStorage();
   const drm = o.drm === null ? undefined : (o.drm ?? webDrmPlatform());
+  const streams = o.streams === null ? undefined : (o.streams ?? createWebStreams());
+  const secureStorage = o.secureStorage === null ? undefined : (o.secureStorage ?? new SecureStorage(storage));
   const services: PlatformServices = {
     http: o.http ?? createFetchHttp(),
     storage,
@@ -124,6 +135,9 @@ export function createWebServices(o: WebServicesOptions = {}): PlatformServices 
     log: o.log ?? consoleSink,
     ...(o.display ? { display: o.display } : {}),
     ...(drm ? { drm } : {}),
+    ...(streams ? { streams } : {}),
+    ...(secureStorage ? { secureStorage } : {}),
+    ...(o.overlayHost ? { overlayHost: o.overlayHost } : {}),
   };
   return services;
 }

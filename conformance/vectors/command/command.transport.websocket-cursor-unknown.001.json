@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.transport.websocket-cursor-unknown.001",
+  "title": "§S12.1 websocket: error cursor-unknown makes the client forget its cursor and reconnect without one",
+  "spec": ["S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:websocket"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "commandServer": { "error": { "code": "cursor-unknown" } } },
+    { "sleepMs": 500 },
+    { "advanceMs": 1200 },
+    { "sleepMs": 500 }
+  ],
+  "expect": {
+    "requests": [
+      { "method": "WS", "body": { "type": "auth", "cursor": null }, "count": 2 },
+      { "method": "WS", "body": { "type": "auth", "cursor": "c1" }, "absent": true }
+    ]
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.inband.id3-txxx-priv.001",
+  "title": "§S7.5 ID3 timed metadata: TXXX (description dev.openplayer.overlay, JSON) and PRIV (owner dev.openplayer.overlay, CBOR)",
+  "spec": ["S7.5", "S7.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["inbandOverlays", "scriptedEngine", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/inband.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "emit": [
+        {
+          "type": "metadata",
+          "source": "id3",
+          "scheme": "TXXX",
+          "value": "dev.openplayer.overlay",
+          "startTime": 2,
+          "payload": {
+            "$json": {
+              "$signed": {
+                "id": "ib-txxx",
+                "kind": "osd",
+                "timing": { "durationMs": 3000 },
+                "content": { "text": "ID3 TEXT FRAME" },
+                "meta": { "issuer": "packager.test" }
+              },
+              "kid": "test-ovl-2026"
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "source": "id3",
+          "scheme": "PRIV",
+          "value": "dev.openplayer.overlay",
+          "startTime": 4,
+          "payload": {
+            "$cbor64": {
+              "$signed": {
+                "id": "ib-priv",
+                "kind": "osd",
+                "timing": { "durationMs": 3000 },
+                "content": { "text": "ID3 PRIVATE FRAME" },
+                "meta": { "issuer": "packager.test" },
+                "layout": { "mode": "preset", "preset": "bottom-left" }
+              },
+              "kid": "test-ovl-2026"
+            }
+          }
+        },
+        {
+          "type": "metadata",
+          "source": "id3",
+          "scheme": "TXXX",
+          "value": "com.example.other",
+          "startTime": 2,
+          "payload": {
+            "$json": {
+              "$signed": {
+                "id": "ib-txxx-other",
+                "kind": "osd",
+                "timing": { "durationMs": 3000 },
+                "content": { "text": "OTHER OWNER" },
+                "meta": { "issuer": "packager.test" }
+              },
+              "kid": "test-ovl-2026"
+            }
+          }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "emit": { "type": "timeupdate", "position": 2 } },
+    { "advanceMs": 0 },
+    { "emit": { "type": "timeupdate", "position": 4 } },
+    { "advanceMs": 0 },
+    { "advanceMs": 3000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "ib-txxx", "source": "inband-id3" } },
+        { "type": "overlay:shown", "match": { "id": "ib-priv", "source": "inband-id3" } }
+      ],
+      "absent": [{ "type": "overlay:shown", "match": { "id": "ib-txxx-other" } }]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "ib-txxx", "source": "inband-id3", "scope": "content" },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "ib-priv", "source": "inband-id3", "scope": "content" },
+        "count": 1
+      }
+    ]
+  }
+}

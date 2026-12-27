@@ -1,0 +1,72 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.seek-dedupe.001",
+  "title": "§S7.7 rule 8: seeking back over an already shown pts overlay does not show it again",
+  "spec": ["S7.7"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "scriptedEngine"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "ecm-pts",
+          "kind": "osd",
+          "timing": { "start": "pts:10", "durationMs": 3000 },
+          "content": { "text": "PTS EVENT" }
+        }
+      ]
+    },
+    { "emit": { "type": "timeupdate", "position": 10 } },
+    { "advanceMs": 0 },
+    { "advanceMs": 3000 },
+    { "emit": { "type": "timeupdate", "position": 13 } },
+    { "advanceMs": 0 },
+    { "call": "seek", "args": [5], "await": false, "saveAs": "seek1" },
+    { "emit": { "type": "seeked", "position": 5 } },
+    { "waitFor": { "call": "seek1" } },
+    { "emit": { "type": "timeupdate", "position": 10.5 } },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown"],
+      "items": [{ "type": "overlay:shown", "match": { "id": "ecm-pts", "instance": 1 } }]
+    }
+  }
+}

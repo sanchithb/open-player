@@ -8,11 +8,13 @@
  *                      [--retries 1] [--only <id>[,<id>…]] [--report out.json] [--junit out.xml]
  *                      [--matrix <file>] [--repo <dir>] [--quiet]
  *                      [--media-origin http://127.0.0.1:8700] [--start-media-server] [--media-root <dir>]
+ *                      [--command-origin http://<host>:<port>]
  *
  * --vectors defaults to every .json file under <repo>/conformance/vectors/. --media-origin is the base URL of the local
  * media server for local: URLs (§S19.3; it may end with a fault prefix /fault/<spec>); --start-media-server runs
  * tools/test-streams/server.mjs inside the runner at that host and port (port 0: any free port), serving --media-root
- * (default conformance/streams/generated). Unknown options are reported on stderr and ignored. Exit code: 0 when every applicable vector passed; 1 when a vector failed or ended in error; 2 for
+ * (default conformance/streams/generated). --command-origin is the origin agents use for the runner's command server
+ * (cmd: URLs, §S12.1; default http://127.0.0.1:<port>). Unknown options are reported on stderr and ignored. Exit code: 0 when every applicable vector passed; 1 when a vector failed or ended in error; 2 for
  * usage or startup problems.
  */
 import { fileURLToPath } from "node:url";
@@ -24,7 +26,7 @@ const all = (name: string): string[] => argv.flatMap((a, i) => (a === name && ar
 const one = (name: string): string | undefined => all(name).at(-1);
 const flag = (name: string): boolean => argv.includes(name);
 
-const KNOWN_VALUE = ["--vectors", "--port", "--host", "--tls-cert", "--tls-key", "--agent-timeout", "--rpc-timeout", "--retries", "--only", "--report", "--junit", "--matrix", "--repo", "--media-origin", "--media-root"];
+const KNOWN_VALUE = ["--vectors", "--port", "--host", "--tls-cert", "--tls-key", "--agent-timeout", "--rpc-timeout", "--retries", "--only", "--report", "--junit", "--matrix", "--repo", "--media-origin", "--media-root", "--command-origin"];
 const KNOWN_FLAG = ["--quiet", "--help", "--start-media-server"];
 
 function usage(code: number): never {
@@ -32,7 +34,8 @@ function usage(code: number): never {
     "usage: op-conformance run [--vectors <glob>] [--port 7700] [--host 0.0.0.0] [--tls-cert f --tls-key f]\n" +
       "                          [--agent-timeout 60000] [--rpc-timeout 30000] [--retries 1] [--only id,id]\n" +
       "                          [--report out.json] [--junit out.xml] [--matrix file] [--repo dir] [--quiet]\n" +
-      "                          [--media-origin http://127.0.0.1:8700] [--start-media-server] [--media-root dir]\n",
+      "                          [--media-origin http://127.0.0.1:8700] [--start-media-server] [--media-root dir]\n" +
+      "                          [--command-origin http://host:port]\n",
   );
   process.exit(code);
 }
@@ -73,6 +76,8 @@ async function main(): Promise<void> {
     opts.tlsCert = cert;
     opts.tlsKey = key;
   }
+  const commandOrigin = one("--command-origin");
+  if (commandOrigin) opts.commandOrigin = commandOrigin;
   const only = one("--only");
   if (only) opts.only = only.split(",").map((s) => s.trim()).filter(Boolean);
   const report = one("--report");

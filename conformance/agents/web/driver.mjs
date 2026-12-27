@@ -113,7 +113,9 @@ export async function drive(opts, log = (s) => process.stdout.write(s + "\n")) {
       return { code: 2, status: "error", detail: `cannot launch ${opts.browser} (install it with: pnpm --filter @openplayer/conformance-agent-web exec playwright install ${opts.browser}): ${e.message.split("\n")[0]}` };
     }
     log(`${tag} ${opts.browser} ${browser.version()} launched; agent page at ${site.origin}`);
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    // 1920×1200: scripted vectors size #player to harness.view (up to 1920×1200), and the DOM overlay host's tamper
+    // checks (§S7.12) need every overlay inside the viewport.
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1200 } });
     const params = new URLSearchParams({ runner: opts.runner, browser: opts.browser });
     for (const m of opts.media ?? []) params.append("media", m);
     if (opts.view) params.set("view", opts.view);

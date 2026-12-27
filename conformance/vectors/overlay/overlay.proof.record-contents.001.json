@@ -1,0 +1,118 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.proof.record-contents.001",
+  "title": "§S7.13: proof record fields for an API overlay (hashes, times, rect, verification, app_screen, null command fields)",
+  "spec": ["S7.13", "S10.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture", "fixedTextMetrics"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "proof-1",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 4000 },
+          "content": { "text": "PROOF TEXT" },
+          "style": { "font": { "weight": 700 } },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 4000 },
+    { "call": "overlays.setAppScreen", "args": ["epg"] },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "proof-2",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 1000 },
+          "content": { "text": "EPG TEXT" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 }
+  ],
+  "expect": {
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "proof-1",
+          "instance": 1,
+          "kind": "osd",
+          "scope": "global",
+          "visibility": "overt",
+          "source": "api",
+          "shown_at": "2026-12-18T10:00:00.000Z",
+          "hidden_at": "2026-12-18T10:00:04.000Z",
+          "duration_ms": 4000,
+          "hidden_reason": "expired",
+          "rect": {
+            "x": { "approx": 0.05, "tol": 0.0001 },
+            "y": { "approx": 0.05, "tol": 0.0001 },
+            "w": { "$gt": 0 },
+            "h": { "$gt": 0 },
+            "anchor": "video"
+          },
+          "text_sha256": "e49b71ab737f11a17e2f147a06c3713363c66fc109230b399fa34467f0dea625",
+          "style_sha256": "d924a25ae095ac05f14a2223dd893d72c5bfb188be441b91a6dce8ea2124dc15",
+          "verification": { "samples": { "$type": "integer" }, "failed": 0, "topmost": { "$oneOf": [null, true] } },
+          "media_time_start": null,
+          "subscriber_id_hash": "*",
+          "app_screen": "player",
+          "command_seq": null,
+          "issuer": null,
+          "sig_kid": null,
+          "profile": null,
+          "scope_achieved": "player"
+        },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "proof-2",
+          "app_screen": "epg",
+          "style_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "text_sha256": "625409d2f5a03b8ba53fada320583ee20d326e145ac4932a05586bd18bc63dd3"
+        },
+        "count": 1
+      },
+      {
+        "event": "overlay_hidden",
+        "data": {
+          "overlay_id": "proof-1",
+          "instance": 1,
+          "kind": "osd",
+          "hidden_reason": "expired",
+          "duration_ms": 4000
+        },
+        "count": 1
+      }
+    ]
+  },
+  "notes": [
+    "text_sha256 = SHA-256 of the UTF-8 text: sha256(\"PROOF TEXT\"), sha256(\"EPG TEXT\").",
+    "style_sha256 = SHA-256 of JCS(style as received): sha256('{\"font\":{\"weight\":700}}'); without style sha256('{}').",
+    "verification depends on the host: agents without a drawing host run no check (samples 0, topmost null); the DOM host checks every 500 ms."
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule3-forced-ack.001",
+  "title": "§S7.4 rule 3: a forced message requires an acknowledgement; requireAck false is invalid (6004)",
+  "spec": ["S7.4", "S7.10"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fm-no-ack",
+          "kind": "forced-message",
+          "content": { "text": "PLEASE RECHARGE" },
+          "behavior": { "requireAck": false }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [{ "id": "fm-ok", "kind": "forced-message", "content": { "text": "PLEASE RECHARGE" } }]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "fm-ok", "kind": "forced-message", "layer": "forced" } }]
+    },
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "fm-no-ack", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

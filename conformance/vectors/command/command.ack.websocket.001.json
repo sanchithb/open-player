@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.ack.websocket.001",
+  "title": "§S12.4: without commands.ackUrl acks go over the WebSocket in ack messages with a batchId, confirmed by acked",
+  "spec": ["S12.4", "S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:websocket"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }], "ackUrl": null }
+  },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-1", "via": "websocket", "batchId": { "$type": "string" } },
+        "order": ["received", "executed"]
+      }
+    ],
+    "requests": [
+      { "method": "WS", "body": { "type": "ack", "batchId": { "$type": "string" }, "acks": { "$len": { "$gte": 1 } } } },
+      { "method": "POST", "urlPattern": "/acks$", "absent": true }
+    ]
+  }
+}

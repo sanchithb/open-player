@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "id": 13,
+  "result": {
+    "acks": [
+      { "cmdId": "cmd-1", "issuer": "sms.test", "seq": 1001, "deviceId": "conformance-device-0001", "status": "received", "reason": null, "ts": "2026-12-18T10:00:00.000Z" },
+      { "cmdId": "cmd-1", "issuer": "sms.test", "seq": 1001, "deviceId": "conformance-device-0001", "status": "executed", "reason": null, "ts": "2026-12-18T10:00:00.000Z" }
+    ]
+  }
+}

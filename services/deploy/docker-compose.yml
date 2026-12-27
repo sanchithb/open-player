@@ -1,0 +1,77 @@
+# Local development stack of the OpenPlayer reference backend (G1.4): ClickHouse, the collector
+# (BE-3) and config-svc (BE-1). Not for production: it signs with the project's TEST keys.
+#
+#   task services:dev:keyset      # once: sign dev/keyset.jws with the test root key
+#   docker compose -f services/deploy/docker-compose.yml up --build
+#
+# config-svc  http://127.0.0.1:8080  (admin API on the same port, token below)
+# collector   http://127.0.0.1:8081
+# ClickHouse  http://127.0.0.1:8123  (user openplayer, password openplayer-dev)
+name: openplayer
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8@sha256:e00b541a7be72cdde2c25f683531b199cc595406ddb3439752659d488c0084be
+    environment:
+      CLICKHOUSE_USER: openplayer
+      CLICKHOUSE_PASSWORD: openplayer-dev
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - ../clickhouse:/docker-entrypoint-initdb.d:ro
+      - clickhouse-data:/var/lib/clickhouse
+    ports:
+      - "127.0.0.1:8123:8123"
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  collector:
+    build:
+      context: ../..
+      dockerfile: services/Dockerfile
+      args: { SERVICE: collector }
+    environment:
+      OP_COLLECTOR_CONFIG: /etc/openplayer/collector.yaml
+      OP_COLLECTOR_CLICKHOUSE_PASSWORD: openplayer-dev
+    volumes:
+      - ./collector.yaml:/etc/openplayer/collector.yaml:ro
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      clickhouse: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    stop_grace_period: 20s
+
+  config-svc:
+    build:
+      context: ../..
+      dockerfile: services/Dockerfile
+      args: { SERVICE: config-svc }
+    environment:
+      OP_CONFIG_SVC_CONFIG: /etc/openplayer/config-svc.yaml
+      OP_CONFIG_SVC_ADMIN_TOKEN: ${OP_CONFIG_SVC_ADMIN_TOKEN:-dev-admin-token-change-me}
+    volumes:
+      - ./config-svc.yaml:/etc/openplayer/config-svc.yaml:ro
+      - ../../conformance/fixtures/keys:/etc/openplayer/keys:ro
+      - ./dev:/etc/openplayer/dev:ro
+      - config-data:/var/lib/openplayer
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    stop_grace_period: 20s
+
+volumes:
+  clickhouse-data: {}
+  config-data: {}

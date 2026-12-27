@@ -29,6 +29,9 @@ out/
 cmake-build-*/
 CMakeUserPresets.json
 /tools/op-cli/bin/
+/services/bin/
+/services/.data/
+/services/deploy/dev/keyset.jws
 
 # Test output
 test-results/

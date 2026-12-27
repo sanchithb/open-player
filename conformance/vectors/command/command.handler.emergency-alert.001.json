@@ -1,0 +1,71 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.emergency-alert.001",
+  "title": "§S12.3 emergency.alert: an emergency overlay (priority 100, layer emergency) until expiresAt, with a proof",
+  "spec": ["S12.3", "S7.10", "S7.13"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:websocket", "virtualClock", "ackCapture", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "emergency.alert",
+        "payload": {
+          "id": "eas-1",
+          "text": "Flood warning for the river district",
+          "severity": "severe",
+          "area": "District 4",
+          "expiresAt": "2026-12-18T10:00:30.000Z"
+        }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "displayed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 30000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "completed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        {
+          "type": "overlay:shown",
+          "match": { "id": "eas-1", "kind": "emergency", "layer": "emergency", "source": "command" }
+        },
+        { "type": "overlay:hidden", "match": { "id": "eas-1", "reason": "expired" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "data": {
+          "overlay_id": "eas-1",
+          "kind": "emergency",
+          "scope": "global",
+          "source": "command",
+          "duration_ms": 30000,
+          "hidden_reason": "expired",
+          "issuer": "sms.test",
+          "command_seq": 1001,
+          "sig_kid": "test-cmd-2026"
+        },
+        "count": 1
+      }
+    ]
+  }
+}

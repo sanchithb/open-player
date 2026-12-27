@@ -1,0 +1,68 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.host.dom-aria-focus.001",
+  "title": "§S7.14 web: fingerprints aria-hidden, emergencies role alert and assertive, forced messages focus their acknowledgement button",
+  "spec": ["S7.14", "S7.10"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayDom", "overlayScheduler", "virtualClock", "fixedTextMetrics"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-a",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "SUB-0012345678" },
+          "layout": { "mode": "preset", "preset": "center" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "em-a",
+          "kind": "emergency",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "TORNADO WARNING" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fm-a",
+          "kind": "forced-message",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "PLEASE CONFIRM", "ackLabel": "Confirm" }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "overlayHost": {
+      "instances": [
+        { "id": "fm-a", "layer": "forced", "button": { "label": "Confirm", "focused": true }, "modal": "player" },
+        { "id": "em-a", "layer": "emergency", "role": "alert", "ariaLive": "assertive", "ariaHidden": false },
+        { "id": "fp-a", "layer": "fingerprint", "ariaHidden": true }
+      ]
+    }
+  },
+  "notes": [
+    "overlay.host lists instances by z, bottom first: forced › emergency › fingerprint is the reverse layer order (§S7.6)."
+  ]
+}

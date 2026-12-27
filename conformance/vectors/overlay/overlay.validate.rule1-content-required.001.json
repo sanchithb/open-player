@@ -1,0 +1,76 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule1-content-required.001",
+  "title": "§S7.4 rule 1: an overlay without id, kind or content is invalid (6004, command_rejected channel api); text, image, sprite or qr suffices",
+  "spec": ["S7.4", "S7.3", "S10.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [{ "id": "no-content", "kind": "osd", "timing": { "durationMs": 5000 }, "content": {} }],
+      "expectError": 6004
+    },
+    { "call": "overlays.show", "args": [{ "kind": "osd", "content": { "text": "NO ID" } }], "expectError": 6004 },
+    { "call": "overlays.show", "args": [{ "id": "no-kind", "content": { "text": "NO KIND" } }], "expectError": 6004 },
+    {
+      "call": "overlays.show",
+      "args": [{ "id": "spans-only", "kind": "osd", "content": { "spans": [{ "text": "A" }] } }],
+      "expectError": 6004,
+      "comment": "spans need text as their plain-text equivalent"
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "qr-only",
+          "kind": "qr",
+          "timing": { "durationMs": 5000 },
+          "content": { "qr": { "data": "https://example.com/pay" } }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "qr-only", "kind": "qr", "layer": "osd", "source": "api" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "no-content", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": null, "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "no-kind", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "spans-only", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

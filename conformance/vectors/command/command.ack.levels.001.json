@@ -1,0 +1,51 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.ack.levels.001",
+  "title": "§S12.4: positive acks only for the levels listed when ack.required; none when not required; negative acks always",
+  "spec": ["S12.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:poll"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    {
+      "command": {
+        "type": "overlay.show",
+        "payload": { "id": "lv", "kind": "osd", "timing": { "durationMs": 5000 }, "content": { "text": "LEVELS" } },
+        "ack": { "required": true, "levels": ["executed", "completed"] }
+      }
+    },
+    { "command": { "type": "ping", "payload": {}, "ack": { "required": false, "levels": ["received", "executed"] } } },
+    {
+      "command": { "type": "ping", "payload": {}, "ack": { "required": false, "levels": ["received"] } },
+      "sign": false
+    },
+    { "command": { "type": "ping", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-4", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    { "advanceMs": 5000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "completed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-1" }, "order": ["executed", "completed"] },
+      { "source": "server", "match": { "cmdId": "cmd-2" }, "absent": true },
+      { "source": "server", "match": { "cmdId": "cmd-3" }, "order": ["rejected"] },
+      { "source": "server", "match": { "cmdId": "cmd-4" }, "order": ["received", "executed"] }
+    ]
+  },
+  "notes": [
+    "cmd-1 lists executed and completed only: no received or displayed ack. cmd-2 does not require acks. cmd-3 is rejected (unsigned): negative acks are sent whatever ack says."
+  ]
+}

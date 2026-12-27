@@ -1,0 +1,59 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.proof.disabled.001",
+  "title": "§S7.13: compliance.proof false suppresses the proof of an osd but never of a fingerprint; overlay_hidden is always sent",
+  "spec": ["S7.13", "S7.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "no-proof",
+          "kind": "osd",
+          "timing": { "durationMs": 1000 },
+          "content": { "text": "NO PROOF" },
+          "compliance": { "proof": false }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-proof",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 1000 },
+          "content": { "text": "SUB-0012345678" },
+          "compliance": { "proof": false }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 }
+  ],
+  "expect": {
+    "analytics": [
+      { "event": "overlay_displayed", "data": { "overlay_id": "no-proof" }, "count": 0 },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "fp-proof", "kind": "fingerprint" },
+        "count": 1
+      },
+      { "event": "overlay_hidden", "data": { "overlay_id": "no-proof", "hidden_reason": "expired" }, "count": 1 }
+    ]
+  }
+}

@@ -49,15 +49,16 @@ tasks:
       - cmake --build packages/cpp/build --config Debug
       - ctest --test-dir packages/cpp/build -C Debug --output-on-failure
 
+  # OpenPlayerSchema needs only Foundation, so the round trip also runs with the Swift toolchain for Windows
+  # (swift.org; 6.4.4 tested) or Linux. Without swift on PATH the task says so and passes.
   test:swift:
-    desc: Swift round trip (SwiftPM, macOS with Xcode only)
-    platforms: [darwin]
+    desc: Swift round trip (SwiftPM; Xcode on macOS, or the Swift toolchain on Windows or Linux)
     dir: "{{.TASKFILE_DIR}}/../packages/apple"
     cmds:
-      - swift test
+      - 'if command -v swift >/dev/null 2>&1; then swift test --filter OpenPlayerSchemaTests; else echo "swift is not on PATH: Swift round trip skipped"; fi'
 
   test:
-    desc: Every round-trip test this machine can run (Swift only on macOS)
+    desc: Every round-trip test this machine can run (Swift when the toolchain is on PATH)
     cmds:
       - task: test:ts
       - task: test:kotlin

@@ -39,7 +39,14 @@ import { AUTO_RETRY_CODES, ErrorCatalogue, OpenPlayerError, type ErrorExtras } f
 import { PlatformErrorMapper, type MapInput } from "../errors/mapping.js";
 import type { Size } from "../overlay/geometry.js";
 import type { ScalingMode } from "../overlay/geometry.js";
-import { OverlayScheduler } from "../overlay/scheduler.js";
+import { OverlayScheduler, type ItemOrigin } from "../overlay/scheduler.js";
+import { InbandOverlayMapper, withCarriageStart } from "../overlay/inband.js";
+import { mergePatch, validateOverlay } from "../overlay/validate.js";
+import type { OverlaySource } from "../overlay/model.js";
+import { KeyStore, keyAuthorises, signedPayloadOf } from "../security/keyset.js";
+import { CommandChannel, analyticsRejectReason } from "../commands/channel.js";
+import type { DeviceBlock } from "../commands/stores.js";
+import type { TargetFacts } from "../policy/target.js";
 import { resolvePerPlatform } from "../platform/key-chain.js";
 import { deviceKeyChain, type DeviceInfo, type LogLevel, type LogRecord, type OverlayHostScope, type PlatformServices } from "../platform/services.js";
 import { evaluateProfileGuards, type ComplianceProfile } from "../policy/guards.js";
@@ -97,6 +104,8 @@ export interface PlayerHooks {
   onAnalytics?: (r: { sink: string; purpose: string; event: JsonObject }) => void;
   /** Every stored log record. */
   onLog?: (r: LogRecord) => void;
+  /** Every command acknowledgement as it is queued (§S12.4, harness capture.acks). */
+  onAck?: (ack: JsonObject) => void;
   /** Seeded reference generator (§S1) instead of the CSPRNG for layout draws. */
   seed?: number;
   fixedTextMetrics?: boolean;
@@ -137,6 +146,16 @@ export interface PlayerInternals {
   emitPlatformEvent(type: "fullscreenchange" | "pipchange" | "visibilitychange", data: JsonObject): void;
   /** Raises a non-fatal error (warning or recoverable) as the platform package observed it. */
   raise(code: number, extras?: ErrorExtras): OpenPlayerError;
+  /** A viewer acknowledges or dismisses the newest visible instance of an overlay (§S7.1); false when not applicable. */
+  overlayAction(id: string, action: "acknowledge" | "dismiss", input: string): Promise<boolean>;
+  /** The app goes to the background or returns (§S7.7 rule 10). */
+  setAppBackground(background: boolean): void;
+  /** Playback moves to or leaves a surface overlays cannot be drawn on (§S7.15). */
+  setUnrenderableSurface(on: boolean, surface: string): void;
+  /** Debug description of the overlay host, or null without one. */
+  overlayHost(): Record<string, unknown> | null;
+  /** True while a compliance overlay (fingerprint, emergency, forced message) is visible or scheduled (§S7.15). */
+  complianceOverlays(): boolean;
 }
 
 const INTERNALS = new WeakMap<object, PlayerInternals>();
@@ -190,6 +209,14 @@ class PlayerImpl implements Player {
   private readonly patches: Record<string, unknown>[] = [];
   private readonly sm: PlaybackStateMachine;
   private readonly scheduler: OverlayScheduler;
+  private readonly keys: KeyStore;
+  private readonly channel: CommandChannel;
+  private readonly inband = new InbandOverlayMapper();
+  /** Content generation for in-band overlays: verification is asynchronous and must not leak into the next content. */
+  private contentGen = 0;
+  private block: DeviceBlock | null = null;
+  private previousChannelId: string | null = null;
+  private tuneReturnTimer: TimerHandle | null = null;
   readonly logger: Logger;
   private readonly tracks = new TrackManager();
   private readonly listeners = new Map<string, Set<(e: never) => void>>();
@@ -266,6 +293,7 @@ class PlayerImpl implements Player {
     init: {
       env: PlayerEnvironment;
       rng: RandomSource;
+      channelRng: RandomSource;
       cm: ConfigManager;
       resolved: Resolved;
       baseLayers: PlayerImpl["baseLayers"];
@@ -348,6 +376,7 @@ class PlayerImpl implements Player {
       log: (msg, data) => this.logger.log("debug", "engine", msg, data),
     });
 
+    const persistentStorage = services.secureStorage ?? services.storage;
     this.scheduler = new OverlayScheduler({
       clock: this.clock,
       rng: this.rng,
@@ -356,20 +385,98 @@ class PlayerImpl implements Player {
       videoNaturalSize: () => this.naturalSize,
       scaling: () => this.scaling,
       overlaysConfig: () => this.section("overlays"),
-      resolveText: (template, vars) =>
-        expandTemplate(template, { kind: "text", overlayText: true, values: { ...this.macroValues(), overlay: { id: vars.overlayId, instance: vars.instance } } }, this.rt),
+      resolveText: (template, vars) => this.resolveOverlayText(template, vars.overlayId, vars.instance, vars.remaining),
       sha256Hex: async (t) => sha256SyncHex(t),
-      emit: (type, data) => this.emit(type, data),
-      proof: (data) => this.analyticsRecord("overlay_displayed", data, "compliance"),
-      warn: (code, message, reason) => this.raise(code, reason !== undefined ? { message, reason } : { message }),
+      emit: (type, data) => {
+        if (!this.destroyed) this.emit(type, data);
+      },
+      analytics: (name, data) => this.analyticsRecord(name, data, "compliance"),
+      warn: (code, message, reason, severity) => void this.raise(code, { message, ...(reason !== undefined ? { reason } : {}), ...(severity !== undefined ? { severity } : {}) }),
       context: () => ({
         position: this.source ? this.sm.position : null,
-        subscriberIdHash: typeof this.host.subscriberId === "string" ? sha256SyncHex(this.host.subscriberId) : null,
+        subscriberIdHash: this.subscriberIdHash(),
         appScreen: this.appScreen,
         profile: this.profiles[0]?.id ?? null,
+        profiles: this.profiles.map((p) => p.id),
         scopeAchieved: this.scopeAchieved,
         wallIso: isoMillis,
+        target: this.targetFacts(),
+        timezone: this.device.timezone || "UTC",
+        strict: isPlainObject(this.cfg.compliance) && this.cfg.compliance.strict === true,
       }),
+      guards: (doc) =>
+        evaluateProfileGuards(this.profiles, "overlay", doc, this.device.platform)
+          .filter((g) => g.applies)
+          .map((g) => ({ guardId: g.guardId, passed: g.passed, message: g.message })),
+      itemEvent: (origin, ev) => this.channel?.itemEvent(origin, ev),
+      player: {
+        pause: (reason) => {
+          try {
+            this.sm.pause(reason);
+          } catch {
+            // destroyed
+          }
+        },
+        play: () => {
+          this.sm.play("auto").catch(() => undefined);
+        },
+        state: () => this.sm.state,
+        setMuted: (m) => {
+          if (m === this.muted) return;
+          this.muted = m;
+          this.active?.setMuted(m);
+          this.emit("volumechange", { volume: this.volume, muted: m });
+        },
+        isMuted: () => this.muted,
+        stop: () => {
+          if (this.source) void this.unload().catch(() => undefined);
+        },
+      },
+      storage: persistentStorage,
+      log: (level, message, data) => void this.logger.log(level, "overlay", message, data),
+    });
+
+    this.keys = new KeyStore({
+      http: services.http,
+      storage: services.storage,
+      crypto: services.crypto,
+      clock: this.clock,
+      security: () => this.section("security"),
+      log: (level, message, data) => void this.logger.log(level, "command", message, data),
+    });
+
+    this.channel = new CommandChannel({
+      clock: this.clock,
+      rng: init.channelRng,
+      storage: persistentStorage,
+      http: services.http,
+      streams: services.streams ?? null,
+      deviceId: this.deviceId,
+      keys: this.keys,
+      scheduler: this.scheduler,
+      commandsConfig: () => this.section("commands"),
+      overlaysConfig: () => this.section("overlays"),
+      tenant: () => (typeof this.section("app").tenantId === "string" ? (this.section("app").tenantId as string) : null),
+      targetFacts: () => this.targetFacts(),
+      subscriberIdHash: () => this.subscriberIdHash(),
+      emit: (type, data) => {
+        if (!this.destroyed) this.emit(type, data);
+      },
+      warn: (code, message, reason, severity) => void this.raise(code, { message, ...(reason !== undefined ? { reason } : {}), ...(severity !== undefined ? { severity } : {}) }),
+      analytics: (name, data) => this.analyticsRecord(name, data, "compliance"),
+      log: (level, message, data) => void this.logger.log(level, "command", message, data),
+      expandHeaders: async (headers, purpose, refresh) =>
+        (await expandRequest({ url: "https://openplayer.invalid/", headers }, { purpose, values: this.macroValues(), tokenProviders: this.tokenProviders, refresh, timeout: (ms) => new Promise<void>((r) => this.clock.setTimer(r, ms)) }, this.rt)).headers,
+      expandUrl: async (url, purpose) => (await expandRequest({ url }, { purpose, values: this.macroValues(), tokenProviders: this.tokenProviders, timeout: (ms) => new Promise<void>((r) => this.clock.setTimer(r, ms)) }, this.rt)).url,
+      resolveOverlayText: (template, id, n) => this.resolveOverlayText(template, id, n),
+      newId: () => uuidv7(this.clock.wallNow(), services.crypto.randomBytes),
+      stop: (reason, message) => this.commandStop(reason, message),
+      reload: () => this.commandReload(),
+      tune: (url, ret) => this.commandTune(url, ret),
+      refreshConfig: () => this.refresh(),
+      uploadLogs: (o) => this.uploadLogs({ ...(o.ticket !== undefined ? { ticket: o.ticket } : {}), ...(o.since !== undefined ? { since: o.since } : {}), ...(o.level !== undefined && isLogLevel(o.level) ? { level: o.level } : {}), ...(o.commandId !== undefined ? { commandId: o.commandId } : {}) }),
+      applyBlock: (b, fresh) => this.applyBlock(b, fresh),
+      onAck: (ack) => this.hooks.onAck?.(ack),
     });
 
     this.drmManager = new DrmManager({
@@ -400,15 +507,7 @@ class PlayerImpl implements Player {
         this.wmToken = t;
       },
       onLicenseOverlays: (cmds) => {
-        for (const c of cmds) {
-          if (!isPlainObject(c)) continue;
-          try {
-            this.scheduler.show(c, "license");
-          } catch (e) {
-            const code = typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 6004;
-            this.raise(code, { message: `license overlay rejected: ${(e as Error).message}` });
-          }
-        }
+        for (const c of cmds) if (isPlainObject(c)) void this.acceptExternalOverlay(c as JsonObject, "license", null);
       },
       heartbeatFacts: () => this.heartbeatFacts(),
       pausePlayback: () => {
@@ -460,7 +559,40 @@ class PlayerImpl implements Player {
       listOfflineLicenses: () => Promise.reject(this.callError(9002, `drm.listOfflineLicenses(): offline licenses are not available on this platform (§S6.8)`)),
       removeOfflineLicense: () => Promise.reject(this.callError(9002, `drm.removeOfflineLicense(): offline licenses are not available on this platform (§S6.8)`)),
     };
-    this.commands = stubs.commands;
+    this.commands = {
+      connect: async () => {
+        if (this.destroyed) throw this.callError(9010, "commands.connect() on a destroyed player");
+        this.channel.connect();
+      },
+      disconnect: async () => {
+        if (this.destroyed) throw this.callError(9010, "commands.disconnect() on a destroyed player");
+        this.channel.disconnect();
+      },
+      status: () => {
+        this.assertAlive("commands.status");
+        return this.channel.status();
+      },
+      registerHandler: (type, fn) => {
+        this.assertAlive("commands.registerHandler");
+        try {
+          return this.channel.registerHandler(String(type), fn);
+        } catch (e) {
+          throw this.callError(9010, e instanceof Error ? e.message : String(e));
+        }
+      },
+      getInbox: async () => {
+        if (this.destroyed) throw this.callError(9010, "commands.getInbox() on a destroyed player");
+        return this.channel.getInbox();
+      },
+      markRead: async (id) => {
+        if (this.destroyed) throw this.callError(9010, "commands.markRead() on a destroyed player");
+        if (!(await this.channel.markRead(String(id)))) throw this.callError(9010, `no inbox message ${String(id)}`);
+      },
+      deleteMessage: async (id) => {
+        if (this.destroyed) throw this.callError(9010, "commands.deleteMessage() on a destroyed player");
+        if (!(await this.channel.deleteMessage(String(id)))) throw this.callError(9010, `no inbox message ${String(id)}`);
+      },
+    };
     this.timeline = stubs.timeline;
     this.thumbnails = stubs.thumbnails;
     this.ads = stubs.ads;
@@ -489,25 +621,49 @@ class PlayerImpl implements Player {
       show: async (cmd) => {
         this.assertAlive("overlays.show");
         if (!isPlainObject(cmd)) throw this.callError(6004, "overlays.show needs an overlay command object");
+        let sigKid: string | null = null;
+        const ovCfg = this.section("overlays");
+        if (ovCfg.requireSignatureForApi === true) {
+          const chk = await this.verifyOverlaySignature(cmd);
+          if (!chk.ok) {
+            this.overlayRejected("api", typeof cmd.id === "string" ? cmd.id : null, 6001, chk.reason, chk.message);
+            throw this.callError(6001, `overlay rejected: ${chk.message}`);
+          }
+          sigKid = chk.kid;
+        }
         let id: string;
         try {
-          id = this.scheduler.show(cmd, "api");
+          id = this.scheduler.show(cmd, "api", { sigKid });
         } catch (e) {
           const code = typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 6004;
+          if (code !== 6002) this.overlayRejected("api", typeof cmd.id === "string" ? cmd.id : null, code, "overlay-invalid", (e as Error).message);
           throw this.callError(code, (e as Error).message);
         }
         await this.scheduler.idle();
         return { id };
       },
-      update: () => Promise.reject(this.callError(9002, `overlays.update() is not available yet: ${SUBAPI_PHASES.overlaysUpdate}`)),
-      hide: async (id) => {
-        this.assertAlive("overlays.hide");
-        this.scheduler.hide(String(id));
+      update: async (id, patch) => {
+        this.assertAlive("overlays.update");
+        const cur = this.scheduler.current("api", String(id));
+        if (!cur) throw this.callError(6004, `overlays.update(): no overlay ${String(id)} shown through the API`);
+        if (!isPlainObject(patch) || "id" in patch || "kind" in patch) throw this.callError(6004, "overlays.update() needs a merge patch that keeps id and kind");
+        const v = validateOverlay(mergePatch(cur.raw, patch), { defaultScope: "content", overlaysConfig: this.section("overlays") });
+        if (!v.ok) throw this.callError(6004, v.message);
+        for (const w of v.warnings) this.raise(w.code, { message: w.message, ...(w.reason !== undefined ? { reason: w.reason } : {}) });
+        this.scheduler.update("api", v.overlay);
         await this.scheduler.idle();
       },
-      clear: async () => {
+      hide: async (id) => {
+        this.assertAlive("overlays.hide");
+        this.scheduler.hide(String(id), "api", "removed");
+        await this.scheduler.idle();
+      },
+      clear: async (filter) => {
         this.assertAlive("overlays.clear");
-        this.scheduler.clear();
+        const f: { layer?: string; kind?: string } = {};
+        if (isPlainObject(filter) && typeof filter.layer === "string") f.layer = filter.layer;
+        if (isPlainObject(filter) && typeof filter.kind === "string") f.kind = filter.kind;
+        this.scheduler.clearNamespace("api", f, "removed");
         await this.scheduler.idle();
       },
       list: () => {
@@ -555,9 +711,24 @@ class PlayerImpl implements Player {
       engineEventCounts: () => ({ accepted: this.accepted, discarded: this.discarded }),
       activeEngine: () => this.active,
       emitPlatformEvent: (type, data) => {
-        if (!this.destroyed) this.emit(type, data);
+        if (this.destroyed) return;
+        this.emit(type, data);
+        // §S7.7 rule 10: a player- or app-scope host draws nothing while the page is hidden.
+        if (type === "visibilitychange" && this.scopeAchieved !== "system") this.scheduler.setBackground(data.visible === false);
       },
       raise: (code, extras) => this.raise(code, extras),
+      overlayAction: async (id, action, input) => {
+        if (this.destroyed) return false;
+        return this.scheduler.actOn(id, action === "acknowledge" ? "acknowledged" : "dismissed", input);
+      },
+      setAppBackground: (background) => {
+        if (this.destroyed) return;
+        this.emit("visibilitychange", { visible: !background });
+        if (this.scopeAchieved !== "system") this.scheduler.setBackground(background);
+      },
+      setUnrenderableSurface: (on, surface) => this.onUnrenderableSurface(on, surface),
+      overlayHost: () => this.scheduler.host?.describe?.() ?? null,
+      complianceOverlays: () => this.scheduler.hasCompliance(),
     };
     INTERNALS.set(this, internals);
   }
@@ -571,6 +742,8 @@ class PlayerImpl implements Player {
     const catalogue = res.catalogue ?? new ErrorCatalogue();
     const createErr = (code: number, extras: ErrorExtras): OpenPlayerError => new OpenPlayerError(catalogue.get(code), extras, { ts: isoMillis(clock.wallNow()), sessionId: null, supportSuffix: null, position: null });
     const rng: RandomSource = typeof hooks.seed === "number" ? new ReferenceGenerator(hooks.seed) : new CsprngRandom((n) => services.crypto.randomBytes(n));
+    // The command channel's jitter draws from a stream of its own, so overlay draws (§S7.7 rule 12) stay reproducible.
+    const channelRng: RandomSource = typeof hooks.seed === "number" ? new ReferenceGenerator(hooks.seed) : new CsprngRandom((n) => services.crypto.randomBytes(n));
     const host = isPlainObject(options.host) ? (options.host as Record<string, unknown>) : {};
     const device = services.device.info();
     const deviceId = hooks.deviceId ?? (await services.device.deviceId());
@@ -690,6 +863,7 @@ class PlayerImpl implements Player {
     const p = new PlayerImpl(services, {
       env,
       rng,
+      channelRng,
       cm,
       resolved: { config: resolved.config, locks: resolved.locks, profiles: resolved.profiles },
       baseLayers: { extends: exts, main, configOverrides },
@@ -709,9 +883,15 @@ class PlayerImpl implements Player {
     for (const i of resolved.issues) p.emitIssue(i);
     for (const g of runtimeFailures) p.raise(7001, { message: `runtime guard ${g.profileId}/${g.guardId} failed: ${g.message}`, severity: "recoverable", reason: g.guardId });
     if (scopeAchieved !== scope) p.raise(9004, { message: `overlay host scope ${scope} is not available on this platform; using ${scopeAchieved}` });
+    // §S7.6: the platform's overlay host (web: a closed shadow root) draws what the scheduler shows.
+    if (services.overlayHost) p.scheduler.attachRenderer(services.overlayHost, scopeAchieved);
     // §S7.7 rule 11: the overlay host attaches at create() for scopes app and system.
     if (scopeAchieved !== "player") p.scheduler.startLocalSchedule(false);
+    // §S16.2 keyset, §S7.7 rule 9 stored EMM-class overlays, §S12 held commands, acks and the device block.
+    void p.keys.load();
+    await p.scheduler.restore();
     await p.setupPlugins();
+    await p.channel.start();
     p.scheduleRemoteRefresh();
     p.logger.log("info", "platform", "player created", { package: p.packageName, version: p.packageVersion, engines: allEngines.map((f) => f.id), platform: device.platform, keyChain: p.chain });
     await p.scheduler.idle();
@@ -816,7 +996,11 @@ class PlayerImpl implements Player {
       case "loaded":
         this.tracksPublished = true;
         break;
+      case "pause":
+        if (data.reason === "api" || data.reason === "user") queueMicrotaskSafe(() => this.scheduler.lifecycle("pause"));
+        break;
       case "statechange":
+        if (data.to === "ended") queueMicrotaskSafe(() => this.scheduler.lifecycle("content-end"));
         if (data.to === "error") this.stateBeforeError = typeof data.from === "string" ? data.from : null;
         // §S6.7: the heartbeat runs from the first `playing` of a load (and again after `ended` or a denial pause).
         if (data.to === "playing") this.drmManager.onPlaybackStarted();
@@ -833,6 +1017,16 @@ class PlayerImpl implements Player {
     if (this.pendingNaturalSize) this.naturalSize = this.pendingNaturalSize;
     if (this.scopeAchieved === "player") this.scheduler.startLocalSchedule(true);
     else if (this.naturalSize) this.scheduler.relayout();
+    // §S7.10 automatic rating card at the programme start.
+    const rating = isPlainObject(this.source?.rating) ? (this.source!.rating as Record<string, unknown>) : null;
+    if (rating && typeof rating.system === "string" && typeof rating.value === "string") {
+      this.scheduler.startRatingCard({ system: rating.system, value: rating.value, ...(Array.isArray(rating.descriptors) ? { descriptors: rating.descriptors as string[] } : {}) }, this.section("parental").ratingCards !== false);
+    }
+    // §S7.7 rule 3 event: starts.
+    this.scheduler.onPosition(this.sm.position, "firstframe");
+    this.scheduler.lifecycle("content-start");
+    const ch = typeof this.source?.channelId === "string" ? this.source.channelId : null;
+    if (ch !== null && this.previousChannelId !== null && ch !== this.previousChannelId) this.scheduler.lifecycle("zap");
   }
 
   private onViewResize(size: { width: number; height: number }): void {
@@ -876,6 +1070,159 @@ class PlayerImpl implements Player {
       subscriber: { id: this.host.subscriberId as string, vc: attrs.vc as string },
       wm: { token: this.wmToken ?? undefined },
     };
+  }
+
+  // ------------------------------------------------------------------ overlays and commands (§S7, §S12)
+
+  private subscriberIdHash(): string | null {
+    return typeof this.host.subscriberId === "string" ? sha256SyncHex(this.host.subscriberId) : null;
+  }
+
+  /** Device, identity and playing facts for Target matching (§S12.2 step 6, §S7.3 target). */
+  private targetFacts(): TargetFacts {
+    const ident = this.section("identity");
+    const geo = isPlainObject(this.host.geo) ? this.host.geo : {};
+    const src = this.source ?? {};
+    const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
+    return {
+      deviceId: this.deviceId,
+      platform: this.device.platform,
+      userId: str(this.host.userId),
+      userSalt: ident.hash === undefined || ident.hash === "client" ? str(ident.salt) : null,
+      subscriberId: str(this.host.subscriberId),
+      householdId: str(this.host.householdId),
+      groups: Array.isArray(this.host.groups) ? this.host.groups.filter((g): g is string => typeof g === "string") : [],
+      country: str(geo.country),
+      region: str(geo.region),
+      channelId: str(src.channelId),
+      contentId: str(src.contentId),
+    };
+  }
+
+  /** Overlay text with the overlay-text macros (§S4.5 subscriber.*, overlay.*). */
+  private resolveOverlayText(template: string, overlayId: string, instance: number, remaining?: string): Promise<string> {
+    return expandTemplate(template, { kind: "text", overlayText: true, values: { ...this.macroValues(), overlay: { id: overlayId, instance, ...(remaining !== undefined ? { remaining } : {}) } } }, this.rt);
+  }
+
+  /** §S7.4 rule 9: the overlay's own signature, by a key authorised for purpose overlay and the app's tenant. */
+  private async verifyOverlaySignature(cmd: Record<string, unknown>): Promise<{ ok: true; kid: string } | { ok: false; reason: string; message: string }> {
+    await this.keys.ready();
+    const chk = await this.keys.verify(typeof cmd.sig === "string" ? cmd.sig : null, signedPayloadOf(cmd));
+    if (!chk.ok) return { ok: false, reason: chk.reason, message: chk.message };
+    const tenant = typeof this.section("app").tenantId === "string" ? (this.section("app").tenantId as string) : null;
+    if (!keyAuthorises(chk.key, "overlay", { tenant })) return { ok: false, reason: "key-not-authorised", message: `kid ${chk.kid} is not authorised to sign overlays for tenant ${String(tenant)}` };
+    return { ok: true, kid: chk.kid };
+  }
+
+  /** command_rejected for an overlay that did not arrive over the command channel (§S10.3). */
+  private overlayRejected(channel: OverlaySource, overlayId: string | null, code: number, reason: string, message: string): void {
+    this.logger.log("warn", "overlay", `overlay ${overlayId ?? "?"} from ${channel} rejected (${code} ${reason}): ${message}`);
+    const ch = channel === "api" || channel === "license" ? channel : channel.startsWith("inband") ? "inband" : "command";
+    this.analyticsRecord("command_rejected", { channel: ch, command_id: overlayId, issuer: null, seq: null, type: null, code, reason: analyticsRejectReason(reason), subscriber_id_hash: this.subscriberIdHash() }, "compliance");
+  }
+
+  /** In-band carriage (§S7.5): metadata → overlay command. */
+  private async handleInband(ev: Extract<EngineEvent, { type: "metadata" }>): Promise<void> {
+    if (this.destroyed) return;
+    const r = this.inband.map(ev, sectionOf(this.section("overlays"), "inband"));
+    if (r.kind === "none" || r.kind === "duplicate") return;
+    if (r.kind === "invalid") {
+      this.raise(6004, { message: r.message, reason: r.reason });
+      this.overlayRejected(r.source, null, 6004, "overlay-invalid", r.message);
+      return;
+    }
+    await this.acceptExternalOverlay(r.command, r.source, r.carriageTime);
+  }
+
+  /**
+   * In-band and licence overlays (§S7.5): signature when overlays.inband.requireSignature (default true; a present
+   * signature is always checked), validation, then scheduling; in-band commands are timed at their carriage time.
+   */
+  private async acceptExternalOverlay(cmd: JsonObject, source: OverlaySource, carriageTime: number | null): Promise<void> {
+    const gen = this.contentGen;
+    const id = typeof cmd.id === "string" ? cmd.id : null;
+    const required = sectionOf(this.section("overlays"), "inband").requireSignature !== false;
+    let sigKid: string | null = null;
+    if (required || typeof cmd.sig === "string") {
+      const chk = await this.verifyOverlaySignature(cmd);
+      if (this.destroyed || (source !== "license" && gen !== this.contentGen)) return;
+      if (!chk.ok) {
+        if (required) {
+          this.raise(6001, { message: `overlay ${id ?? "?"} from ${source}: ${chk.message}`, reason: chk.reason });
+          this.overlayRejected(source, id, 6001, chk.reason, chk.message);
+          return;
+        }
+      } else sigKid = chk.kid;
+    }
+    const v = validateOverlay(carriageTime !== null ? withCarriageStart(cmd, carriageTime) : cmd, { defaultScope: "content", overlaysConfig: this.section("overlays") });
+    if (!v.ok) {
+      this.raise(v.code, { message: `overlay from ${source}: ${v.message}`, reason: v.reason });
+      this.overlayRejected(source, id, v.code, "overlay-invalid", v.message);
+      return;
+    }
+    for (const w of v.warnings) this.raise(w.code, { message: w.message, ...(w.reason !== undefined ? { reason: w.reason } : {}) });
+    // In-band carriage reaches every viewer of the content: its target is ignored (§S7.2, §S7.3 target).
+    if (source.startsWith("inband")) v.overlay.target = null;
+    const origin: ItemOrigin = { namespace: source === "license" ? "license" : "inband", issuer: null, commandSeq: null, commandId: null, commandType: null, sigKid, ack: null };
+    if (this.scheduler.accept(v.overlay, source, origin) === "expired") this.raise(6002, { message: `overlay ${v.overlay.id} from ${source} expired before it was displayed (§S7.4 rule 8)` });
+  }
+
+  private async commandStop(reason: string, message: string | null): Promise<void> {
+    this.logger.log("info", "command", `player.stop: ${reason}${message ? ` (${message})` : ""}`);
+    if (this.source) await this.unload().catch(() => undefined);
+  }
+
+  /** player.reload (§S12.3): the current source at the current position (live: the live edge), like an auto-retry. */
+  private async commandReload(): Promise<boolean> {
+    if (!this.lastSource || !this.source) return false;
+    const src: Record<string, unknown> = { ...this.lastSource };
+    if (this.sm.isLive()) delete src.startPosition;
+    else src.startPosition = this.sm.position;
+    const resume = this.sm.state === "playing" || this.sm.state === "buffering";
+    this.loadInternal(src as unknown as Source, true).catch(() => undefined);
+    if (resume) this.sm.play("auto").catch(() => undefined);
+    return true;
+  }
+
+  /** emergency.alert tuneTo.url: loads the URL now and, with returnAfterSec, the previous source afterwards. */
+  private async commandTune(url: string, returnAfterSec: number | null): Promise<void> {
+    if (this.block) return;
+    const prev = this.lastSource;
+    this.cancelRetry();
+    this.retryAttempts = 0;
+    this.loadInternal({ url } as Source, false).catch(() => undefined);
+    this.sm.play("auto").catch(() => undefined);
+    if (returnAfterSec !== null && prev) {
+      if (this.tuneReturnTimer !== null) this.clock.clearTimer(this.tuneReturnTimer);
+      this.tuneReturnTimer = this.clock.setTimer(() => {
+        this.tuneReturnTimer = null;
+        if (this.destroyed || this.block) return;
+        this.loadInternal(prev as unknown as Source, false).catch(() => undefined);
+        this.sm.play("auto").catch(() => undefined);
+      }, returnAfterSec * 1000);
+    }
+  }
+
+  /** device.block / device.unblock (§S12.3): playback stops and 7012 is raised; load() and play() reject meanwhile. */
+  private applyBlock(b: DeviceBlock | null, fresh: boolean): void {
+    this.block = b;
+    if (!b) {
+      this.logger.log("info", "command", "device unblocked");
+      return;
+    }
+    if (this.source) void this.unload().catch(() => undefined);
+    if (fresh) this.analyticsRecord("device_blocked", { source: "command", command_id: b.commandId, issuer: b.issuer, reason: b.reason, until: b.until, subscriber_id_hash: this.subscriberIdHash() }, "compliance");
+    this.raise(7012, { message: b.message, reason: b.reason, severity: "fatal" });
+  }
+
+  /** §S7.15: playback moved to (or left) a surface the overlay host cannot draw on. */
+  private onUnrenderableSurface(on: boolean, surface: string): void {
+    if (this.destroyed) return;
+    if (on) {
+      const mode = this.section("overlays").unrenderableSurface ?? "prevent";
+      if (this.scheduler.hasCompliance()) this.raise(6009, { message: `playback moved to ${surface}, where overlays cannot be drawn (overlays.unrenderableSurface ${String(mode)})`, reason: surface });
+      this.scheduler.setHidden("unrenderable-surface", true);
+    } else this.scheduler.setHidden("unrenderable-surface", false);
   }
 
   /** Builds and sends one request from templates (§S4.5). */
@@ -1001,10 +1348,10 @@ class PlayerImpl implements Player {
         : null,
       playback: inSession
         ? {
-            position_s: this.sm.position, state: this.sm.state, context: "content", engine: this.active?.id ?? null, bitrate_kbps: this.tracks.currentVariant()?.bitrateKbps ?? null,
+            position_s: this.sm.position, state: this.sm.state, context: "content", engine: this.active?.id ?? null, bitrate_kbps: intOrNull(this.tracks.currentVariant()?.bitrateKbps),
             width: this.naturalSize?.width ?? null, height: this.naturalSize?.height ?? null, fps: null, video_codec: null,
             audio_codec: null, audio_lang: this.tracks.audioLanguage(), text_lang: null, rate: this.rate, volume: this.volume, muted: this.muted, fullscreen: this.services.display?.isFullscreen?.() ?? false,
-            pip: this.services.display?.isPictureInPicture?.() ?? false, casting: false, live_latency_s: this.stats.latencySec, buffer_s: null, bandwidth_kbps: this.stats.bandwidthKbps, cdn: null,
+            pip: this.services.display?.isPictureInPicture?.() ?? false, casting: false, live_latency_s: this.stats.latencySec, buffer_s: null, bandwidth_kbps: intOrNull(this.stats.bandwidthKbps), cdn: null,
           }
         : null,
       data,
@@ -1492,8 +1839,15 @@ class PlayerImpl implements Player {
       case "metadata": {
         const { generation: _g, type: _t, ...rest } = ev;
         this.emit("metadata", toJsonValue(rest) as JsonObject);
+        void this.handleInband(ev);
         break;
       }
+      case "timeupdate":
+        this.scheduler.onPosition(this.sm.position, "timeupdate");
+        break;
+      case "seeked":
+        this.scheduler.onPosition(this.sm.position, "seeked");
+        break;
       case "latency":
         this.stats.latencySec = ev.latencySec;
         this.emit("livelatency", { sec: ev.latencySec });
@@ -1568,6 +1922,7 @@ class PlayerImpl implements Player {
 
   load(source: Source): Promise<void> {
     if (this.destroyed) return Promise.reject(this.callError(9010, "load() on a destroyed player"));
+    if (this.block) return Promise.reject(this.callError(7012, `the device is blocked: ${this.block.message}`));
     this.cancelRetry();
     this.retryAttempts = 0;
     return this.loadInternal(source, false);
@@ -1609,7 +1964,11 @@ class PlayerImpl implements Player {
 
   /** Content change (§S7.7 rule 7): content-scope overlays end; a player-scope host restarts at the next first frame. */
   private endContent(): void {
+    this.previousChannelId = typeof this.source?.channelId === "string" ? this.source.channelId : null;
+    this.scheduler.lifecycle("content-end");
     this.scheduler.contentChanged();
+    this.inband.reset();
+    this.contentGen++;
     this.source = null;
     this.sessionId = null;
     this.naturalSize = null;
@@ -1622,8 +1981,11 @@ class PlayerImpl implements Player {
     if (this.refreshTimer !== null) this.clock.clearTimer(this.refreshTimer);
     this.refreshTimer = null;
     if (this.source) this.endContent();
-    this.scheduler.clear("content-change");
-    await this.scheduler.idle();
+    if (this.tuneReturnTimer !== null) this.clock.clearTimer(this.tuneReturnTimer);
+    this.tuneReturnTimer = null;
+    this.channel.destroy();
+    await this.channel.idle().catch(() => undefined);
+    await this.scheduler.shutdown();
     this.destroyed = true;
     this.drmManager.destroy();
     await this.sm.destroy();
@@ -1652,6 +2014,7 @@ class PlayerImpl implements Player {
 
   play(): Promise<void> {
     if (this.destroyed) return Promise.reject(this.callError(9010, "play() on a destroyed player"));
+    if (this.block) return Promise.reject(this.callError(7012, `the device is blocked: ${this.block.message}`));
     return this.sm.play();
   }
 
@@ -1951,7 +2314,7 @@ class PlayerImpl implements Player {
 
   // ------------------------------------------------------------------ diagnostics (§S11)
 
-  private async uploadLogs(opts: { ticket?: string; since?: string; level?: LogLevel }): Promise<{ ticketId: string }> {
+  private async uploadLogs(opts: { ticket?: string; since?: string; level?: LogLevel; commandId?: string }): Promise<{ ticketId: string }> {
     if (this.destroyed) throw this.callError(9010, "diagnostics.uploadLogs() on a destroyed player");
     const remote = sectionOf(this.section("logging"), "remote");
     if (typeof remote.url !== "string" || remote.url.length === 0) throw this.callError(9002, "diagnostics.uploadLogs() needs logging.remote.url (§S11)");
@@ -1962,9 +2325,9 @@ class PlayerImpl implements Player {
       schema: "openplayer.diagnostics/1.0",
       bundle_id: uuidv7(this.clock.wallNow(), this.services.crypto.randomBytes),
       created_at: isoMillis(this.clock.wallNow()),
-      trigger: "api",
+      trigger: opts.commandId !== undefined ? "command" : "api",
       ticket: typeof opts.ticket === "string" && opts.ticket.length > 0 ? opts.ticket : null,
-      command_id: null,
+      command_id: opts.commandId ?? null,
       range: { since, until: null, level },
       context: {
         player_id: this.id,
@@ -1999,6 +2362,16 @@ class PlayerImpl implements Player {
 }
 
 // ---------------------------------------------------------------- helpers
+
+/** A kbps figure as the integer of the analytics envelope (AnalyticsEventPlayback), or null. */
+function intOrNull(v: number | null | undefined): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null;
+}
+
+/** Runs fn after the current call stack (state-machine events must not re-enter the scheduler synchronously). */
+function queueMicrotaskSafe(fn: () => void): void {
+  void Promise.resolve().then(fn);
+}
 
 function toEngineError(e: unknown, fallbackCode = 3003): EngineError {
   if (isEngineError(e)) return e;

@@ -24,3 +24,4 @@ packages/android/schema/src/test/kotlin/dev/openplayer/schema/fixtures/** lingui
 packages/apple/Tests/OpenPlayerSchemaTests/FixturesGenerated/** linguist-generated=true
 packages/cpp/schema/tests/generated/** linguist-generated=true
 tools/op-cli/internal/schemas/data/** linguist-generated=true
+go/schemas/data/** linguist-generated=true

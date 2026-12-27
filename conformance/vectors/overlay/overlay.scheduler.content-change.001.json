@@ -1,0 +1,94 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.content-change.001",
+  "title": "§S7.7 rule 7: unload ends content-scope instances (content-change); global ones with persistAcrossContent continue",
+  "spec": ["S7.7", "S7.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "scriptedEngine", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "ecm",
+          "kind": "osd",
+          "scope": "content",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "CONTENT SCOPE" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "emm",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "GLOBAL SCOPE" },
+          "layout": { "mode": "preset", "preset": "bottom-left" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 2000 },
+    { "call": "unload" },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "ecm" } },
+        { "type": "overlay:shown", "match": { "id": "emm" } },
+        { "type": "overlay:hidden", "match": { "id": "ecm", "reason": "content-change" } }
+      ],
+      "absent": [{ "type": "overlay:hidden", "match": { "id": "emm", "reason": "content-change" } }]
+    },
+    "rects": { "mode": "exact", "items": [{ "id": "emm" }] },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "ecm", "scope": "content", "hidden_reason": "content-change", "duration_ms": 2000 },
+        "count": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.preempt-suspend-resume.001",
+  "title": "§S7.7 rule 2: a higher-priority item with preempt suspends the lowest active one, which resumes for its remaining time",
+  "spec": ["S7.7", "S7.13"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "low",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 10000 },
+          "content": { "text": "LOW PRIORITY" },
+          "layout": { "mode": "preset", "preset": "top-left" },
+          "behavior": { "priority": 40 }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "mid",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 10000 },
+          "content": { "text": "MID PRIORITY" },
+          "layout": { "mode": "preset", "preset": "top-left" },
+          "behavior": { "priority": 50 }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 2000 },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "high",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 3000 },
+          "content": { "text": "HIGH PRIORITY" },
+          "layout": { "mode": "preset", "preset": "top-left" },
+          "behavior": { "priority": 80, "preempt": true }
+        }
+      ],
+      "comment": "t = 2 s"
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 3000, "comment": "t = 5 s: high ends; low resumes with 8 s left" },
+    { "advanceMs": 8000, "comment": "t = 13 s: low ends" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown", "overlay:hidden"],
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "low" } },
+        { "type": "overlay:shown", "match": { "id": "mid" } },
+        { "type": "overlay:hidden", "match": { "id": "low", "reason": "preempted", "instance": 1 } },
+        { "type": "overlay:shown", "match": { "id": "high" } },
+        { "type": "overlay:hidden", "match": { "id": "high", "reason": "expired" } },
+        { "type": "overlay:shown", "match": { "id": "low", "instance": 1 } },
+        { "type": "overlay:hidden", "match": { "id": "mid", "reason": "expired" } },
+        { "type": "overlay:hidden", "match": { "id": "low", "reason": "expired" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "low",
+          "instance": 1,
+          "hidden_reason": "preempted",
+          "duration_ms": 2000,
+          "shown_at": "2026-12-18T10:00:00.000Z",
+          "hidden_at": "2026-12-18T10:00:02.000Z"
+        },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "low",
+          "instance": 1,
+          "hidden_reason": "expired",
+          "duration_ms": 8000,
+          "shown_at": "2026-12-18T10:00:05.000Z",
+          "hidden_at": "2026-12-18T10:00:13.000Z"
+        },
+        "count": 1
+      }
+    ]
+  },
+  "notes": [
+    "The lowest active item is low (40 < 50); it is suspended, not ended, and its second display interval yields its own proof record."
+  ]
+}

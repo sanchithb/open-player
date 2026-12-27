@@ -18,7 +18,7 @@ func configCommand() *cli.Command {
 	return &cli.Command{
 		Name:    "config",
 		Summary: "Configuration documents (§S4)",
-		Help:    "Configuration documents (spec §S4): validation now; lint, signing, migration and diff later.",
+		Help:    "Configuration documents (spec §S4): validation, signing and signature verification now; lint, migration and diff later.",
 		Sub: []*cli.Command{
 			{
 				Name:    "validate",
@@ -38,8 +38,9 @@ one with a warning.
 Exit codes: 0 all valid, 1 at least one document invalid, 3 a file or schema could not be read.`,
 				Run: runConfigValidate,
 			},
+			configSignCommand(),
+			configVerifyCommand(),
 			planned("lint", "Lint a configuration (privacy, secrets, deprecated keys)", "BE-1"),
-			planned("sign", "Sign a configuration as detached JWS (§S4.3)", "BE-1"),
 			planned("migrate", "Migrate a configuration to the current schema version (§S20)", "BE-1"),
 			planned("diff", "Show the effective difference between two configurations", "BE-1"),
 		},

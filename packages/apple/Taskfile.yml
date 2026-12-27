@@ -1,0 +1,47 @@
+# Apple (Swift) tasks (go-task v3). Run standalone with `task -d packages/apple <task>`; every path is derived from
+# TASKFILE_DIR, so the file can also be included from the root Taskfile (apple: ./packages/apple/Taskfile.yml).
+# Needs a Swift 6 toolchain on PATH: Xcode 26 on macOS, the swift.org toolchain on Windows (whose installer also sets
+# SDKROOT) and Linux. OpenPlayerAVFoundation and the AVFoundation agent compile only where AVFoundation exists (macOS,
+# iOS, tvOS, visionOS); elsewhere they are empty. Linux and Windows build OpenPlayerCore with swift-crypto (Ed25519,
+# P-256) where Apple platforms use CryptoKit.
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+vars:
+  VECTORS: '{{.VECTORS | default "conformance/vectors/**/*.json"}}'
+
+tasks:
+  build:
+    desc: Build every Swift target (OpenPlayerSchema, OpenPlayerCore, OpenPlayerAVFoundation, the conformance harness and agents)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - swift build {{.CLI_ARGS}}
+
+  test:
+    desc: Swift unit tests (schema round trip, core, harness protocol); pass XCTest filters after --, e.g. -- --filter HarnessAgentTests. Skipped with a message when swift is not on PATH
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - 'if command -v swift >/dev/null 2>&1; then swift test {{.CLI_ARGS}}; else echo "swift is not on PATH: Swift tests skipped"; fi'
+
+  build:agent:
+    desc: Build the Swift reference conformance agent (product openplayer-conformance-agent)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - swift build --product openplayer-conformance-agent
+
+  e2e:
+    desc: Run every conformance vector against the Swift reference agent (exit 0 only when every applicable vector passes)
+    # The repository root from this file's own location (go-task shares variables between included Taskfiles). The
+    # script builds the agent itself (SwiftPM skips unchanged sources); pass options after --, e.g.
+    # task apple:e2e -- --only <id> --verbose.
+    dir: "{{.TASKFILE_DIR}}/../.."
+    cmds:
+      - node conformance/scripts/e2e-swift.mjs --vectors "{{.VECTORS}}" --report conformance/reports/swift.json --junit conformance/reports/swift.junit.xml {{.CLI_ARGS}}
+
+  agent:
+    desc: Run the Swift reference agent against a runner on this host (RUNNER_PORT, default 7700; reconnects until stopped)
+    dir: "{{.TASKFILE_DIR}}"
+    vars:
+      RUNNER_PORT: '{{.RUNNER_PORT | default "7700"}}'
+    cmds:
+      - swift run openplayer-conformance-agent --runner ws://127.0.0.1:{{.RUNNER_PORT}}/agent --repo "{{.TASKFILE_DIR}}/../.."

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.unsupported-type.001",
+  "title": "§S12.3: an allowed type without a handler is acked failed unsupported-type (6106)",
+  "spec": ["S12.3", "S12.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    {
+      "command": {
+        "type": "markers.add",
+        "payload": { "contentId": "bbb", "markers": [{ "id": "m1", "type": "chapter", "time": 10, "label": "One" }] }
+      }
+    },
+    { "command": { "type": "config.patch", "payload": { "patch": { "ui": { "theme": "dark" } }, "ttlSec": 60 } } },
+    { "command": { "type": "analytics.flush", "payload": {} } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "failed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "failed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "failed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-1" }, "order": ["received", "failed:unsupported-type"] },
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-2", "status": "failed", "reason": "unsupported-type", "details": { "code": 6106 } },
+        "count": 1
+      },
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-3", "status": "failed", "reason": "unsupported-type" },
+        "count": 1
+      }
+    ],
+    "errors": [6106, 6106, 6106],
+    "analytics": [
+      { "event": "command_executed", "data": { "command_id": "cmd-1", "status": "failed", "code": 6106 }, "count": 1 }
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+# Reference services (go-task v3): config-svc (BE-1) and collector (BE-3). Included from the root Taskfile;
+# every task runs in this folder. README.md describes configuration and local development.
+version: "3"
+
+vars:
+  EXE: '{{if eq OS "windows"}}.exe{{end}}'
+  KEYS: ../conformance/fixtures/keys
+
+tasks:
+  build:
+    desc: Build bin/config-svc and bin/collector
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go build -trimpath -o bin/config-svc{{.EXE}} ./config-svc
+      - go build -trimpath -o bin/collector{{.EXE}} ./collector
+
+  test:
+    desc: Run the Go tests (httptest servers and port 0 only)
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go test ./...
+
+  lint:
+    desc: gofmt and go vet
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - cmd: test -z "$(gofmt -l .)" || (gofmt -l . && echo "run gofmt -w ." && exit 1)
+        platforms: [linux, darwin]
+      - go vet ./...
+
+  dev:keyset:
+    desc: Sign deploy/dev/keyset.jws (the test keys of conformance/fixtures/keys) for local runs
+    dir: "{{.TASKFILE_DIR}}/../tools/op-cli"
+    cmds:
+      - go run ./cmd/op-cli keys keyset --root ../../conformance/fixtures/keys/test-root-2026.private.jwk.json --out ../../services/deploy/dev/keyset.jws ../../services/deploy/dev/keyset.json
+
+  run:config-svc:
+    desc: Run config-svc on :8080 with the test keys (data in .data/config-svc, admin token dev-admin-token-change-me)
+    dir: "{{.TASKFILE_DIR}}"
+    deps: [dev:keyset]
+    env:
+      OP_CONFIG_SVC_DATA_DIR: .data/config-svc
+      OP_CONFIG_SVC_DEFAULT_TENANT: example-in
+      OP_CONFIG_SVC_SIGNING_KEY_FILE: "{{.KEYS}}/test-cfg-2026.private.jwk.json"
+      OP_CONFIG_SVC_KEYSET_FILE: deploy/dev/keyset.jws
+      OP_CONFIG_SVC_ROOT_KEYS: "{{.KEYS}}/test-root-2026.public.jwk.json"
+      OP_CONFIG_SVC_ADMIN_TOKEN: dev-admin-token-change-me
+      OP_CONFIG_SVC_LOG_FORMAT: text
+    cmds:
+      - go run ./config-svc
+
+  run:collector:
+    desc: Run the collector on :8081, writing NDJSON files to .data/collector
+    dir: "{{.TASKFILE_DIR}}"
+    env:
+      OP_COLLECTOR_LISTEN: ":8081"
+      OP_COLLECTOR_WRITER: ndjson
+      OP_COLLECTOR_NDJSON_DIR: .data/collector
+      OP_COLLECTOR_LOG_FORMAT: text
+    cmds:
+      - go run ./collector
+
+  compose:check:
+    desc: Validate deploy/docker-compose.yml (needs the Docker CLI, not the daemon)
+    dir: "{{.TASKFILE_DIR}}/deploy"
+    cmds:
+      - docker compose -f docker-compose.yml config --quiet

@@ -22,7 +22,7 @@ import {
   type RecoveryStep, type SideloadedTextTrack, type SourceInfo, type Unsubscribe,
 } from "@openplayer/core";
 import { EmeSession } from "./eme.js";
-import { audioTracksOf, metadataFromCue, rangesOf, resolveStart, textTracksOf, type AudioTrackLike, type DataCueLike, type TextTrackLike } from "./media.js";
+import { audioTracksOf, metadataFromCues, rangesOf, resolveStart, textTracksOf, type AudioTrackLike, type DataCueLike, type TextTrackLike } from "./media.js";
 
 export const NATIVE_ENGINE_ID = "native";
 
@@ -268,12 +268,14 @@ export class NativeEngine implements EngineAdapter {
       const fn = (): void => {
         const cues = t.activeCues;
         if (!cues) return;
+        const fresh: DataCueLike[] = [];
         for (let k = 0; k < cues.length; k++) {
           const c = cues[k]!;
           if (seen.has(c)) continue;
           seen.add(c);
-          this.emit(metadataFromCue(c as unknown as DataCueLike));
+          fresh.push(c as unknown as DataCueLike);
         }
+        for (const ev of metadataFromCues(fresh)) this.emit(ev);
       };
       t.addEventListener("cuechange", fn);
       this.cueListeners.set(t, fn);

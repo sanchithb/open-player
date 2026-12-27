@@ -1,0 +1,2193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/analytics-batch/v1.json",
+  "title": "AnalyticsBatch",
+  "description": "Analytics batch of the JSON sink format (§S10.2), POSTed to a sink with Content-Type application/json and the headers X-OpenPlayer-Schema (the schema member) and X-OpenPlayer-Batch (batch_id) (§S10.7 rule 1). Field names are snake_case (§S1). Routing, consent and delivery rules: schemas/analytics/README.md.",
+  "x-spec": "S10.2",
+  "type": "object",
+  "properties": {
+    "schema": { "type": "string", "minLength": 1, "pattern": "^openplayer\\.analytics/1\\.(0|[1-9][0-9]*)$", "description": "Analytics schema version openplayer.analytics/1.<minor>; this schema describes 1.0. Minor versions are additive and collectors accept unknown members (§S20)." },
+    "batch_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7", "description": "Identifies the assembled batch; a re-send of the same batch keeps it (§S10.7 rule 2)." },
+    "sent_at": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Device wall-clock time of this transmission attempt (updated on every re-send)." },
+    "dropped_events": { "type": "integer", "minimum": 0, "description": "Non-critical events of this sink's queue dropped by overflow since the previous batch was assembled (§S10.7 rule 4); every drop is counted in exactly one batch." },
+    "dropped_critical_events": { "type": "integer", "minimum": 0, "default": 0, "description": "Critical events dropped by overflow of queue.maxCriticalEvents since the previous batch was assembled (§S10.7 rule 4); absent means 0." },
+    "context": { "$ref": "#/$defs/AnalyticsContext", "description": "Context shared by every event of the batch." },
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/AnalyticsEvent", "description": "An event." },
+      "minItems": 1,
+      "description": "Events in capture order (seq ascending per session)."
+    }
+  },
+  "required": ["schema", "batch_id", "sent_at", "dropped_events", "context", "events"],
+  "additionalProperties": false,
+  "$defs": {
+    "AnalyticsContext": {
+      "title": "AnalyticsContext",
+      "description": "Context shared by every event of a batch (§S10.2). Every event of a batch was captured under this exact context: when a context value changes (identity, consent, experiment assignments — session-unit assignments change with each session —, network type), the producer starts a new batch.",
+      "x-spec": "S10.2",
+      "type": "object",
+      "properties": {
+        "device": { "$ref": "#/$defs/AnalyticsContextDevice", "description": "The device (§S10.2)." },
+        "app": { "$ref": "#/$defs/AnalyticsContextApp", "description": "The integrating app (§S10.2, config app.*)." },
+        "sdk": { "$ref": "#/$defs/AnalyticsContextSdk", "description": "The OpenPlayer package (§S10.2)." },
+        "user": { "$ref": "#/$defs/AnalyticsContextUser", "description": "Identity of the viewer (§S10.6). Absent when the events were captured only through analytics.consent.necessaryEvents, in batches for compliance sinks (which identify the subscriber only by subscriber_id_hash in event data) and in kids mode (§S10.10 rule 2, §S17.4)." },
+        "consent": { "$ref": "#/$defs/AnalyticsContextConsent", "description": "Consent state when the events were captured (§S17.1)." },
+        "experiments": { "type": "object", "description": "Experiment assignments, name → variant (§S4.4, §S5.1 rule 6); empty when no experiment is configured.", "propertyNames": { "pattern": "^[A-Za-z0-9._:-]{1,64}$" }, "additionalProperties": { "type": "string", "minLength": 1 } }
+      },
+      "required": ["device", "app", "sdk", "consent", "experiments"],
+      "additionalProperties": false
+    },
+    "AnalyticsContextDevice": {
+      "title": "AnalyticsContextDevice",
+      "description": "Device facts (§S10.2).",
+      "x-spec": "S10.2",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Device identifier for the sink's purpose (§S17.2): the analytics ID (random per install, session-scoped in kids mode) for sinks of purpose analytics, advertising and diagnostics; the security device ID (§S16.4) for sinks of purpose compliance." },
+        "platform": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/PlatformId", "description": "Canonical platform ID (§S1)." },
+        "os": { "type": "string", "minLength": 1, "description": "Operating system name in lower case, e.g. android, ios, tizen, webos, windows, macos, linux, roku, harmonyos; for web, the host OS." },
+        "os_version": { "type": ["string", "null"], "minLength": 1, "description": "Operating system version; null when unknown." },
+        "model": { "type": ["string", "null"], "minLength": 1, "description": "Device model; null on web and when unknown." },
+        "manufacturer": { "type": ["string", "null"], "minLength": 1, "description": "Device manufacturer; null on web and when unknown." },
+        "class": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/DeviceClass", "description": "Performance class from the platform capability table (§S4.5)." },
+        "screen_w": { "type": ["integer", "null"], "minimum": 1, "x-unit": "px", "description": "Width in physical pixels of the display the player renders on." },
+        "screen_h": { "type": ["integer", "null"], "minimum": 1, "x-unit": "px", "description": "Height in physical pixels of that display." },
+        "hdr": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AnalyticsHdrFormat", "description": "An HDR format." },
+          "uniqueItems": true,
+          "description": "HDR formats the display path supports; empty for SDR."
+        },
+        "network": { "type": "string", "enum": ["ethernet", "wifi", "cellular", "other", "unknown"], "description": "Network type when the events were captured." }
+      },
+      "required": ["id", "platform", "os", "os_version", "model", "manufacturer", "class", "screen_w", "screen_h", "hdr", "network"],
+      "additionalProperties": false
+    },
+    "AnalyticsContextApp": {
+      "title": "AnalyticsContextApp",
+      "description": "The integrating app (config app.*, §S10.2).",
+      "x-spec": "S10.2",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "app.id." },
+        "version": { "type": "string", "minLength": 1, "description": "app.version." },
+        "tenant_id": { "type": ["string", "null"], "minLength": 1, "description": "app.tenantId; null when not configured." },
+        "profile": { "type": ["string", "null"], "minLength": 1, "description": "Configuration profile (config profile, e.g. production); null when not configured." }
+      },
+      "required": ["id", "version", "tenant_id", "profile"],
+      "additionalProperties": false
+    },
+    "AnalyticsContextSdk": {
+      "title": "AnalyticsContextSdk",
+      "description": "The OpenPlayer package that produced the events (§S10.2).",
+      "x-spec": "S10.2",
+      "type": "object",
+      "properties": {
+        "package": { "type": "string", "minLength": 1, "description": "Package name, e.g. @openplayer/tizen or dev.openplayer:openplayer-android." },
+        "version": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SemVer", "description": "Package version (OpenPlayer.version)." },
+        "spec": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion", "description": "Spec version the package implements (OpenPlayer.specVersion)." }
+      },
+      "required": ["package", "version", "spec"],
+      "additionalProperties": false
+    },
+    "AnalyticsContextUser": {
+      "title": "AnalyticsContextUser",
+      "description": "Viewer identity from the host (§S10.6), hashed per identity.hash: client = SHA-256 with the tenant salt from signed config; server = raw over TLS to a first-party collector; none = raw.",
+      "x-spec": "S10.6",
+      "type": "object",
+      "properties": {
+        "id": { "type": ["string", "null"], "minLength": 1, "description": "HostContext.userId (or analytics.setUser()); null when not set." },
+        "profile_id": { "type": ["string", "null"], "minLength": 1, "description": "HostContext.profileId; null when not set." },
+        "subscriber_id": { "type": ["string", "null"], "minLength": 1, "description": "HostContext.subscriberId; null when not set." },
+        "household_id": { "type": ["string", "null"], "minLength": 1, "description": "HostContext.householdId; null when not set." },
+        "groups": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "description": "Groups from analytics.groups.static and the host (§S10.6), e.g. plan:premium, lco:LCO-4411." }
+      },
+      "required": ["id", "profile_id", "subscriber_id", "household_id", "groups"],
+      "additionalProperties": false
+    },
+    "AnalyticsContextConsent": {
+      "title": "AnalyticsContextConsent",
+      "description": "Consent granted per category when the events were captured (§S17.1); necessary is always granted and not listed.",
+      "x-spec": "S17.1",
+      "type": "object",
+      "properties": {
+        "analytics": { "type": "boolean", "description": "Analytics consent." },
+        "advertising": { "type": "boolean", "description": "Advertising consent." },
+        "diagnostics": { "type": "boolean", "description": "Diagnostics consent." },
+        "personalisation": { "type": "boolean", "description": "Personalisation consent." },
+        "vppa": { "type": "boolean", "description": "Separate consent to share viewing information with third parties (US VPPA, §S17.3)." }
+      },
+      "required": ["analytics", "advertising", "diagnostics"],
+      "additionalProperties": false
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "One event of a batch: the envelope plus event-specific data (§S10.1, §S10.2).",
+      "x-spec": "S10.2",
+      "type": "object",
+      "properties": {
+        "event_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7", "description": "Unique event ID; the server de-duplicates by it (§S10.7 rule 5). Assigned at capture: the same event carries the same event_id and seq in every sink." },
+        "event": {
+          "type": "string",
+          "enum": [
+            "player_init", "session_start", "manifest_loaded", "session_end", "play_requested", "first_frame", "playing", "pause", "resume", "seek",
+            "trickplay", "rate_change", "rebuffer_start", "rebuffer_end", "stall_recovered", "quality_change", "audio_track_change",
+            "text_track_change", "caption_style_change", "volume_change", "fullscreen_change", "pip_change", "cast_start", "cast_end",
+            "visibility_change", "heartbeat", "timeupdate", "drm_keysystem_selected", "drm_license_requested", "drm_license_received",
+            "drm_license_failed", "drm_key_status", "drm_session_rebuilt", "zap", "epg_open", "startover", "timeshift", "ui_interaction",
+            "settings_open", "thumbnail_scrub", "marker_clicked", "marker_reached", "chapter_change", "rage_click", "still_watching_prompt",
+            "ad_request", "ad_break_start", "ad_start", "ad_quartile", "ad_click", "ad_skip", "ad_complete", "ad_error", "ad_break_end",
+            "ad_viewability", "pause_ad_shown", "ad_loudness_adjusted", "overlay_displayed", "overlay_hidden", "overlay_ack", "overlay_tamper",
+            "command_received", "command_rejected", "command_executed", "rating_card_shown", "parental_block", "parental_unlock",
+            "concurrency_denied", "device_blocked", "download_start", "download_progress", "download_complete", "download_failed", "offline_play",
+            "error", "capability_report", "memory_warning", "thermal_warning", "decoder_reset", "abr_decision", "custom"
+          ],
+          "description": "Event name from the catalogue (schemas/analytics/event-catalogue.json)."
+        },
+        "seq": { "type": "integer", "minimum": 1, "description": "Counter per session starting at 1 with session_start; events outside a session (session_id null) are numbered by a per-player counter starting at 1. Assigned at capture, so a sink sees gaps where filters, sampling or consent removed events (§S10.7 rule 5)." },
+        "ts": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Device wall-clock time at capture, uncorrected; server time ≈ ts + clock_offset_ms (§S10.8)." },
+        "mono_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Monotonic clock at capture in ms (§S1); the origin is arbitrary, only differences within one player_id are meaningful." },
+        "clock_offset_ms": { "type": ["integer", "null"], "x-unit": "ms", "description": "Estimated server time − device time (§S10.8); null until a first estimate exists." },
+        "session_id": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7" },
+            { "type": "null" }
+          ],
+          "description": "Analytics session (§S10.6); null for events outside a session (player_init, capability_report, events while idle or stopped)."
+        },
+        "player_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7", "description": "Player.id of the player that captured the event." },
+        "previous_session_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UuidV7", "description": "Present on every event of a session started by zap, pause-timeout or rotation: the session it continues (§S10.6)." },
+        "content": {
+          "oneOf": [{ "$ref": "#/$defs/AnalyticsEventContent" }, { "type": "null" }],
+          "description": "Content of the session; null when session_id is null."
+        },
+        "playback": {
+          "oneOf": [{ "$ref": "#/$defs/AnalyticsEventPlayback" }, { "type": "null" }],
+          "description": "Playback state at capture; null when session_id is null."
+        },
+        "data": { "type": "object", "description": "Event-specific data (§S10.3). Validation selects its schema by event (allOf if/then → $defs/<EventName>Data, the catalogue's dataType); generated code keeps it as raw JSON and decodes it with that type. Collectors accept unknown members of a newer minor schema version (§S20)." }
+      },
+      "required": ["event_id", "event", "seq", "ts", "mono_ms", "clock_offset_ms", "session_id", "player_id", "content", "playback", "data"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "event": { "const": "player_init" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/PlayerInitData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "session_start" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/SessionStartData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "manifest_loaded" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ManifestLoadedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "session_end" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/SessionEndData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "play_requested" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/PlayRequestedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "first_frame" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/FirstFrameData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "playing" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/PlayingData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "pause" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/PauseData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "resume" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ResumeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "seek" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/SeekData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "trickplay" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/TrickplayData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "rate_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/RateChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "rebuffer_start" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/RebufferStartData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "rebuffer_end" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/RebufferEndData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "stall_recovered" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/StallRecoveredData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "quality_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/QualityChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "audio_track_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AudioTrackChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "text_track_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/TextTrackChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "caption_style_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/CaptionStyleChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "volume_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/VolumeChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "fullscreen_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/FullscreenChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "pip_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/PipChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "cast_start" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/CastStartData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "cast_end" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/CastEndData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "visibility_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/VisibilityChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "heartbeat" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/HeartbeatData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "timeupdate" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/TimeupdateData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "drm_keysystem_selected" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DrmKeysystemSelectedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "drm_license_requested" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DrmLicenseRequestedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "drm_license_received" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DrmLicenseReceivedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "drm_license_failed" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DrmLicenseFailedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "drm_key_status" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DrmKeyStatusData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "drm_session_rebuilt" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DrmSessionRebuiltData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "zap" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ZapData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "epg_open" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/EpgOpenData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "startover" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/StartoverData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "timeshift" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/TimeshiftData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ui_interaction" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/UiInteractionData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "settings_open" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/SettingsOpenData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "thumbnail_scrub" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ThumbnailScrubData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "marker_clicked" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/MarkerClickedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "marker_reached" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/MarkerReachedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "chapter_change" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ChapterChangeData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "rage_click" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/RageClickData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "still_watching_prompt" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/StillWatchingPromptData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_request" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdRequestData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_break_start" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdBreakStartData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_start" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdStartData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_quartile" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdQuartileData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_click" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdClickData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_skip" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdSkipData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_complete" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdCompleteData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_error" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdErrorData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_break_end" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdBreakEndData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_viewability" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdViewabilityData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "pause_ad_shown" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/PauseAdShownData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "ad_loudness_adjusted" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AdLoudnessAdjustedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "overlay_displayed" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/OverlayDisplayedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "overlay_hidden" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/OverlayHiddenData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "overlay_ack" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/OverlayAckData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "overlay_tamper" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/OverlayTamperData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "command_received" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/CommandReceivedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "command_rejected" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/CommandRejectedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "command_executed" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/CommandExecutedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "rating_card_shown" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/RatingCardShownData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "parental_block" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ParentalBlockData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "parental_unlock" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ParentalUnlockData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "concurrency_denied" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ConcurrencyDeniedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "device_blocked" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DeviceBlockedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "download_start" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DownloadStartData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "download_progress" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DownloadProgressData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "download_complete" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DownloadCompleteData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "download_failed" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DownloadFailedData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "offline_play" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/OfflinePlayData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "error" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ErrorData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "capability_report" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/CapabilityReportData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "memory_warning" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/MemoryWarningData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "thermal_warning" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/ThermalWarningData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "decoder_reset" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/DecoderResetData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "abr_decision" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/AbrDecisionData" } } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "custom" } }, "required": ["event"] },
+          "then": { "properties": { "data": { "$ref": "#/$defs/CustomData" } } }
+        }
+      ]
+    },
+    "AnalyticsEventContent": {
+      "title": "AnalyticsEventContent",
+      "description": "Content being played (§S10.2). Extension point: every Source.metadata entry is copied as a member (snake_case keys, scalar values); metadata keys equal to a member defined here are ignored (§S2.1).",
+      "x-spec": "S10.2",
+      "type": "object",
+      "properties": {
+        "id": { "type": ["string", "null"], "minLength": 1, "description": "Source.contentId; null when not set." },
+        "type": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ContentType", "description": "Content type (§S4.5 content.type)." },
+        "channel_id": { "type": ["string", "null"], "minLength": 1, "description": "Source.channelId; null when not set." },
+        "duration_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "Duration; null for live or before it is known." },
+        "rating": { "type": ["string", "null"], "minLength": 1, "description": "Source.rating value (ContentRating.value, §S18), e.g. U; null when not rated." }
+      },
+      "required": ["id", "type", "channel_id", "duration_s", "rating"],
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" },
+      "additionalProperties": { "type": ["string", "number", "boolean"] }
+    },
+    "AnalyticsEventPlayback": {
+      "title": "AnalyticsEventPlayback",
+      "description": "Playback state at capture (§S10.2). Every member is present; unknown values are null.",
+      "x-spec": "S10.2",
+      "type": "object",
+      "properties": {
+        "position_s": { "type": ["number", "null"], "x-unit": "s", "description": "Content position on the presentation timeline; during SSAI the content time, ad time excluded (§S9.3); null before it is known." },
+        "state": { "$ref": "#/$defs/AnalyticsPlayerState", "description": "State-machine state (§S3)." },
+        "context": { "type": "string", "enum": ["content", "ad"], "description": "Whether an ad is playing (§S3)." },
+        "engine": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/source/v1.json#/$defs/EngineId" },
+            { "type": "null" }
+          ],
+          "description": "Engine adapter in use (§S5); null before one is chosen."
+        },
+        "bitrate_kbps": { "type": ["integer", "null"], "minimum": 0, "x-unit": "kbps", "description": "Declared bandwidth of the rendered video variant (audio variant for audio-only)." },
+        "width": { "type": ["integer", "null"], "minimum": 0, "x-unit": "px", "description": "Width of the rendered video variant." },
+        "height": { "type": ["integer", "null"], "minimum": 0, "x-unit": "px", "description": "Height of the rendered video variant." },
+        "fps": { "type": ["number", "null"], "minimum": 0, "description": "Frame rate of the rendered video variant." },
+        "video_codec": { "type": ["string", "null"], "minLength": 1, "description": "RFC 6381 codec string of the rendered video, e.g. hvc1.2.4.L123.B0." },
+        "audio_codec": { "type": ["string", "null"], "minLength": 1, "description": "RFC 6381 codec string of the rendered audio, e.g. mp4a.40.2." },
+        "audio_lang": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag" },
+            { "type": "null" }
+          ],
+          "description": "Language of the selected audio track."
+        },
+        "text_lang": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag" },
+            { "type": "null" }
+          ],
+          "description": "Language of the shown text track; null when none is shown."
+        },
+        "rate": { "type": "number", "minimum": -64, "maximum": 64, "description": "Playback rate." },
+        "volume": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction", "description": "Volume 0–1." },
+        "muted": { "type": "boolean", "description": "Muted." },
+        "fullscreen": { "type": "boolean", "description": "Fullscreen, native or pseudo." },
+        "pip": { "type": "boolean", "description": "Picture-in-picture." },
+        "casting": { "type": "boolean", "description": "Remote playback is active." },
+        "live_latency_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "Live latency; null for VOD." },
+        "buffer_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "Forward buffer length." },
+        "bandwidth_kbps": { "type": ["integer", "null"], "minimum": 0, "x-unit": "kbps", "description": "Bandwidth estimate." },
+        "cdn": { "type": ["string", "null"], "minLength": 1, "description": "Host that served the most recent media segment." }
+      },
+      "required": [
+        "position_s", "state", "context", "engine", "bitrate_kbps", "width", "height", "fps", "video_codec", "audio_codec", "audio_lang", "text_lang",
+        "rate", "volume", "muted", "fullscreen", "pip", "casting", "live_latency_s", "buffer_s", "bandwidth_kbps", "cdn"
+      ],
+      "additionalProperties": false
+    },
+    "AnalyticsPlayerState": { "title": "AnalyticsPlayerState", "description": "Playback state (§S3).", "type": "string", "enum": ["idle", "loading", "ready", "playing", "paused", "buffering", "seeking", "ended", "stopped", "error", "destroyed"] },
+    "AnalyticsHdrFormat": { "title": "AnalyticsHdrFormat", "description": "HDR format.", "type": "string", "enum": ["hdr10", "hdr10plus", "hlg", "dolby-vision"] },
+    "AnalyticsInputMethod": {
+      "title": "AnalyticsInputMethod",
+      "description": "Input method of a viewer action (§S10.3 ui_interaction).",
+      "type": "string",
+      "enum": ["touch", "mouse", "key", "remote", "voice"],
+      "x-enum-descriptions": { "touch": "Touch screen.", "mouse": "Mouse or other pointer, including the webOS magic remote in pointer mode.", "key": "Keyboard.", "remote": "TV or STB remote control, game controller.", "voice": "Voice assistant." }
+    },
+    "AnalyticsSecurityLevel": { "title": "AnalyticsSecurityLevel", "description": "DRM security level reported uniformly across key systems (§S6.3).", "type": "string", "enum": ["hardware", "hardware-crypto", "software", "unknown"] },
+    "AnalyticsHdcpVersion": { "title": "AnalyticsHdcpVersion", "description": "HDCP version of an output; none when the output has no HDCP (§S6.5).", "type": "string", "enum": ["none", "1.0", "1.1", "1.2", "1.3", "1.4", "2.0", "2.1", "2.2", "2.3"] },
+    "AnalyticsLicenseMessageType": { "title": "AnalyticsLicenseMessageType", "description": "License-pipeline message type (§S6.4 step 1).", "type": "string", "enum": ["license-request", "license-renewal", "license-release", "individualization-request", "provisioning"] },
+    "AnalyticsOverlayKind": { "title": "AnalyticsOverlayKind", "description": "Overlay kind (§S7.1).", "type": "string", "enum": ["fingerprint", "osd", "ticker", "marquee", "forced-message", "mail", "emergency", "sprite", "image", "qr", "rating-card", "countdown"] },
+    "AnalyticsOverlaySource": {
+      "title": "AnalyticsOverlaySource",
+      "description": "Delivery channel of an overlay instance (§S7.13, §S7.5).",
+      "type": "string",
+      "enum": ["inband-dash", "inband-hls", "inband-id3", "inband-ts", "inband-scte35", "command", "license", "api", "schedule", "cas"],
+      "x-enum-descriptions": {
+        "inband-dash": "DASH EventStream or emsg.",
+        "inband-hls": "HLS EXT-X-DATERANGE.",
+        "inband-id3": "ID3 timed metadata.",
+        "inband-ts": "MPEG-TS private sections.",
+        "inband-scte35": "SCTE-35 private_command.",
+        "command": "Command channel (EMM-class).",
+        "license": "License piggyback.",
+        "api": "player.overlays.show().",
+        "schedule": "Generated by the player itself: overlays.fingerprint.schedule and automatic rating cards (G0 decision).",
+        "cas": "CAS bridge."
+      }
+    },
+    "AnalyticsOverlayHiddenReason": {
+      "title": "AnalyticsOverlayHiddenReason",
+      "description": "Why an overlay instance stopped being displayed (§S7.13, with the G0 additions dismissed, acknowledged and removed).",
+      "type": "string",
+      "enum": [
+        "expired", "replaced", "preempted", "content-change", "tamper", "app-background", "unrenderable-surface", "error", "dismissed",
+        "acknowledged", "removed"
+      ],
+      "x-enum-descriptions": {
+        "expired": "durationMs elapsed or expiresAt passed.",
+        "replaced": "overlay.update replaced it, or a newer instance of the same overlay started.",
+        "preempted": "Suspended by a higher-priority overlay (§S7.7 rule 2).",
+        "content-change": "Zap or unload ended an ECM-class instance (§S7.7 rule 7).",
+        "tamper": "Hidden by tamper handling (§S7.12).",
+        "app-background": "The app went to the background (§S7.7 rule 10).",
+        "unrenderable-surface": "Playback moved to a surface where overlays cannot be drawn (§S7.15).",
+        "error": "A rendering error.",
+        "dismissed": "The viewer dismissed a dismissible overlay (G0 addition).",
+        "acknowledged": "The viewer acknowledged a forced message (G0 addition).",
+        "removed": "overlay.hide or overlay.clear, or OverlayApi.hide()/clear() (G0 addition)."
+      }
+    },
+    "AnalyticsEngineInfo": {
+      "title": "AnalyticsEngineInfo",
+      "description": "An engine adapter and its capability flags (§S5).",
+      "x-spec": "S5",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "https://openplayer.dev/schemas/source/v1.json#/$defs/EngineId", "description": "Engine ID (§S5)." },
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*(:[a-z0-9-]+)?$" },
+          "uniqueItems": true,
+          "description": "Capability flags the engine declares, named as in §S5 (managedStreaming, customAbr, networkHooks, requestTimings, inbandEvents, scte35, nativeInterstitials, keyStatusEvents, hdcpQuery, persistentLicenses, multicast, secureSurface, pip, trickPlay, lowLatency, textRenderingNative, cea608, multiInstance, videoResize)."
+        }
+      },
+      "required": ["id", "capabilities"],
+      "additionalProperties": false
+    },
+    "AnalyticsCaptionStyle": {
+      "title": "AnalyticsCaptionStyle",
+      "description": "Caption style in effect (accessibility.captions.style, §S15.2), snake_case.",
+      "x-spec": "S15.2",
+      "type": "object",
+      "properties": {
+        "font_family": { "type": "string", "enum": ["default", "mono-serif", "prop-serif", "mono-sans", "prop-sans", "casual", "cursive", "small-caps"], "description": "Font family (§S15.2 (5))." },
+        "font_size": { "type": "string", "minLength": 1, "pattern": "^(5[0-9]|[6-9][0-9]|1[0-9]{2}|200)%$", "description": "Size relative to the default, 50 %–200 %, e.g. 150% (§S15.2 (4))." },
+        "font_color": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Color", "description": "Character colour." },
+        "font_opacity": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Opacity", "description": "Character opacity." },
+        "background_color": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Color", "description": "Background colour." },
+        "background_opacity": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Opacity", "description": "Background opacity." },
+        "window_color": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Color", "description": "Window colour." },
+        "window_opacity": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Opacity", "description": "Window opacity." },
+        "edge_style": { "type": "string", "enum": ["none", "raised", "depressed", "uniform", "drop-shadow"], "description": "Character edge style (§S15.2 (7))." },
+        "edge_color": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Color", "description": "Edge colour." },
+        "position": { "type": "string", "enum": ["auto", "top", "bottom"], "description": "Caption position." },
+        "line_spacing": { "type": "number", "exclusiveMinimum": 0, "description": "Line spacing multiplier." }
+      },
+      "required": [
+        "font_family", "font_size", "font_color", "font_opacity", "background_color", "background_opacity", "window_color", "window_opacity",
+        "edge_style", "edge_color", "position", "line_spacing"
+      ],
+      "additionalProperties": false
+    },
+    "OverlayProofRect": {
+      "title": "OverlayProofRect",
+      "description": "Placed overlay rectangle in fractions of its anchor box (§S7.8 reported rectangles, §S7.13).",
+      "x-spec": "S7.13",
+      "type": "object",
+      "properties": {
+        "x": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction", "description": "Left edge." },
+        "y": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction", "description": "Top edge." },
+        "w": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction", "description": "Width." },
+        "h": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction", "description": "Height." },
+        "anchor": { "type": "string", "enum": ["video", "screen"], "description": "Anchor box: video = videoContentRect, screen = the screen (§S7.8)." }
+      },
+      "required": ["x", "y", "w", "h", "anchor"],
+      "additionalProperties": false
+    },
+    "OverlayProofVerification": {
+      "title": "OverlayProofVerification",
+      "description": "Tamper checks of §S7.12 run during the displayed interval.",
+      "x-spec": "S7.13",
+      "type": "object",
+      "properties": {
+        "samples": { "type": "integer", "minimum": 0, "description": "Checks run (every 500 ms and on every host mutation)." },
+        "failed": { "type": "integer", "minimum": 0, "description": "Checks that failed." },
+        "topmost": { "type": ["boolean", "null"], "description": "Whether every check found the overlay topmost in its scope; null when no check ran (samples 0)." }
+      },
+      "required": ["samples", "failed", "topmost"],
+      "additionalProperties": false
+    },
+    "CapabilityReportKeySystem": {
+      "title": "CapabilityReportKeySystem",
+      "description": "Probe result of one key system (§S6.3).",
+      "x-spec": "S6.3",
+      "type": "object",
+      "properties": {
+        "key_system": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name (§S6.1) or DRM plugin ID." },
+        "key_system_string": { "type": "string", "minLength": 1, "description": "Platform key-system string probed." },
+        "security_level": { "$ref": "#/$defs/AnalyticsSecurityLevel", "description": "Best security level available." },
+        "video_robustness": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "description": "Video robustness levels that probed successfully, strongest first." },
+        "audio_robustness": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "description": "Audio robustness levels that probed successfully, strongest first." },
+        "encryption_schemes": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["cenc", "cbcs", "cbcs-1-9"], "description": "A scheme." },
+          "uniqueItems": true,
+          "description": "Encryption schemes supported (§S6.3)."
+        },
+        "persistent_license": { "type": "boolean", "description": "Whether persistent-license sessions are supported (§S6.8)." }
+      },
+      "required": [
+        "key_system", "key_system_string", "security_level", "video_robustness", "audio_robustness", "encryption_schemes", "persistent_license"
+      ],
+      "additionalProperties": false
+    },
+    "CapabilityReportPresetConflict": {
+      "title": "CapabilityReportPresetConflict",
+      "description": "Conflicting compliance-profile presets for one key; the stricter value is kept (§S18.0).",
+      "x-spec": "S18.0",
+      "type": "object",
+      "properties": {
+        "pointer": { "type": "string", "minLength": 1, "pattern": "^(/[^/]*)+$", "description": "JSON Pointer of the configuration key." },
+        "profiles": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }, "minItems": 2, "uniqueItems": true, "description": "Profiles whose presets conflict." },
+        "value": { "description": "The value kept (any JSON value)." }
+      },
+      "required": ["pointer", "profiles", "value"],
+      "additionalProperties": false
+    },
+    "PlayerInitData": {
+      "title": "PlayerInitData",
+      "description": "data of player_init (§S10.3, §S8): The player was created and its persistent analytics queue restored (§8 F1 step 3); the first event of every player, outside any session.",
+      "x-spec": ["S10.3", "S8"],
+      "type": "object",
+      "properties": {
+        "engines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AnalyticsEngineInfo", "description": "An engine." },
+          "minItems": 1,
+          "description": "Engines registered and usable on this device, in the order playback.engine prefers them (§S5)."
+        },
+        "config_hash": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex", "description": "SHA-256 of the JCS (RFC 8785) serialisation of the merged configuration after every layer (§S4.2); the same value as the diagnostics snapshot." },
+        "compliance_profiles": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }, "uniqueItems": true, "description": "Active compliance profile IDs (compliance.profiles, §S18)." },
+        "overlay_scope": { "type": "string", "enum": ["player", "app", "system"], "description": "Overlay host scope achieved at create() (§S7.6); differs from overlays.host.scope after a downgrade (9004)." },
+        "create_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Time from the create() call to the player being ready: configuration loaded and verified, capabilities probed (§8 F1)." }
+      },
+      "required": ["engines", "config_hash", "compliance_profiles", "overlay_scope", "create_ms"],
+      "additionalProperties": false
+    },
+    "SessionStartData": {
+      "title": "SessionStartData",
+      "description": "data of session_start (§S10.3, §S10.6, §S3): A new analytics session began: load() was accepted, a zap replaced the source, the next play after a pause timeout, or a live rotation (§S10.6). The first event of every session.",
+      "x-spec": ["S10.3", "S10.6", "S3"],
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": ["load", "zap", "pause-timeout", "rotation"],
+          "description": "Why the session started; with every reason except load the envelope carries previous_session_id (§S10.6).",
+          "x-enum-descriptions": { "load": "load() on a player without an active source, or replacing a source with the same channelId (§S3 rule 10).", "zap": "load() or liveTv.zap() with a different channelId replaced an active source (§S3 rule 10).", "pause-timeout": "The first play intent after a session ended with reason pause-timeout (§S10.4).", "rotation": "A live session reached analytics.session.maxHours and was rotated (§S10.6)." }
+        },
+        "source_type": { "$ref": "https://openplayer.dev/schemas/source/v1.json#/$defs/SourceType", "description": "Source.type as requested; auto when the host did not set it (§S2.1). The detected format is reported by manifest_loaded." },
+        "autoplay": { "type": "boolean", "description": "Whether playback starts without a play() call: playback.autoplay is true or muted-fallback (§S3 rule 9)." },
+        "start_position_s": { "type": ["number", "null"], "x-unit": "s", "description": "Requested start position (Source.startPosition, else playback.startPosition); null when playback starts at the default position (0 for VOD, the live edge for live) or at a saved resume point." },
+        "preloaded": { "type": "boolean", "description": "Whether the source had been pre-warmed (zapping preload or preload(): manifest, license session or first segments ready before load(), §S6.6, §8 F7)." }
+      },
+      "required": ["reason", "source_type", "autoplay", "start_position_s", "preloaded"],
+      "additionalProperties": false
+    },
+    "ManifestLoadedData": {
+      "title": "ManifestLoadedData",
+      "description": "data of manifest_loaded (§S10.3, §S5): The manifest was parsed and tracks were published (engine manifestloaded, §S5). Sources without a manifest (progressive, multicast, local, WHEP) report it when the media's tracks are known, with request_ms and parse_ms null.",
+      "x-spec": ["S10.3", "S5"],
+      "type": "object",
+      "properties": {
+        "format": { "type": "string", "enum": ["dash", "hls", "mss", "progressive", "mpegts-udp", "rtp", "rtsp", "whep", "local"], "description": "Detected delivery format (§S2.1 SourceType without auto)." },
+        "is_live": { "type": "boolean", "description": "Whether the presentation is live (dynamic MPD, HLS playlist without EXT-X-ENDLIST, multicast)." },
+        "duration_s": { "type": ["number", "null"], "x-unit": "s", "description": "Presentation duration; null for live." },
+        "variant_count": { "type": "integer", "minimum": 0, "description": "Video variants declared by the manifest before any filtering (DASH video Representations, HLS EXT-X-STREAM-INF entries); audio-only presentations count their audio variants." },
+        "audio_track_count": { "type": "integer", "minimum": 0, "description": "Audio tracks (languages and roles) declared." },
+        "text_track_count": { "type": "integer", "minimum": 0, "description": "Text tracks declared in the manifest, sideloaded tracks excluded." },
+        "request_ms": { "type": ["integer", "null"], "minimum": 0, "x-unit": "ms", "description": "Manifest request time: first request byte sent to the last response byte received, redirects and retries included (engine timing.requestMs); null when there is no manifest or the engine does not report it." },
+        "parse_ms": { "type": ["integer", "null"], "minimum": 0, "x-unit": "ms", "description": "Manifest parse time (engine timing.parseMs); null when unknown." },
+        "encrypted": { "type": "boolean", "description": "Whether the manifest signals content protection (§S6.2)." }
+      },
+      "required": ["format", "is_live", "duration_s", "variant_count", "audio_track_count", "text_track_count", "request_ms", "parse_ms", "encrypted"],
+      "additionalProperties": false
+    },
+    "SessionEndData": {
+      "title": "SessionEndData",
+      "description": "data of session_end (§S10.3, §S10.4, §S10.6): The session ended. Carries the totals of §S10.4, computed from the state-machine intervals on the monotonic clock (§S3). The last event of every session.",
+      "x-spec": ["S10.3", "S10.4", "S10.6"],
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": ["unload", "ended", "error", "pause-timeout", "app-exit", "zap", "destroy", "rotation"],
+          "description": "Why the session ended (§S10.3).",
+          "x-enum-descriptions": {
+            "unload": "unload() or a load() that replaced the source without a channel change (§S3 rules 10–11).",
+            "ended": "The presentation ended (§S3 rule 5).",
+            "error": "A fatal error after the last automatic retry (§S13.4).",
+            "pause-timeout": "Paused longer than analytics.session.pauseTimeoutSec (§S10.4).",
+            "app-exit": "The app or page was closed or killed while the session was active.",
+            "zap": "A source with a different channelId replaced this one (§S3 rule 10).",
+            "destroy": "destroy() (§S3 rule 12).",
+            "rotation": "Live rotation after analytics.session.maxHours (§S10.6)."
+          }
+        },
+        "play_duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Time in state playing with context content (§S10.4 Play duration)." },
+        "ad_play_duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Time in state playing with context ad (§S10.4)." },
+        "pause_duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Sum of pause durations, including a pause still open when the session ends (§S10.4 Pause duration)." },
+        "rebuffer_duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Total duration of buffering intervals with cause rebuffer, time paused excluded (§S3 rules 1 and 4, §S10.4)." },
+        "pause_count": { "type": "integer", "minimum": 0, "description": "Pauses in the session (pause events)." },
+        "seek_forward_count": { "type": "integer", "minimum": 0, "description": "Completed seeks with direction forward." },
+        "seek_backward_count": { "type": "integer", "minimum": 0, "description": "Completed seeks with direction backward." },
+        "rebuffer_count": { "type": "integer", "minimum": 0, "description": "Buffering intervals with cause rebuffer." },
+        "switch_up_count": { "type": "integer", "minimum": 0, "description": "Rendered video quality switches to a higher bitrate (quality_change)." },
+        "switch_down_count": { "type": "integer", "minimum": 0, "description": "Rendered video quality switches to a lower bitrate." },
+        "startup_ms": { "type": ["integer", "null"], "minimum": 0, "x-unit": "ms", "description": "mono(first frame) − mono(play intent) of the session's first start (§S10.4 Startup time); null when no frame was rendered (EBVS or VSF)." },
+        "unique_watched_s": { "type": "number", "x-unit": "s", "minimum": 0, "description": "Total length of the merged watched ranges of content (§S10.4 Watched ranges)." },
+        "completion_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "x-unit": "percent", "description": "100 × unique_watched_s / duration_s for VOD, clamped to [0, 100]; null for live or unknown duration (§S10.4)." },
+        "avg_bitrate_kbps": { "type": ["integer", "null"], "minimum": 0, "x-unit": "kbps", "description": "Video bitrate averaged over playing time, weighted by time (§S10.4 Average bitrate); null without playing time." },
+        "dropped_frame_ratio": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "x-unit": "fraction", "description": "dropped / (decoded + dropped) over the session (§S10.4); null when the engine does not count frames." },
+        "latency_p50_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "Median of the live-latency samples taken at each heartbeat (§S10.4 Live latency); null for VOD." },
+        "latency_p95_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "95th percentile of the live-latency samples (nearest-rank); null for VOD." },
+        "latency_max_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "Largest live-latency sample; null for VOD." },
+        "qoe_score": { "type": ["number", "null"], "minimum": 1, "maximum": 5, "description": "OP-QoE score in [1, 5] (§S10.4); null when analytics.qoe.enabled is false or nothing played." },
+        "qoe_model": { "type": ["string", "null"], "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Formula version of qoe_score, e.g. op-qoe-1 (analytics.qoe.model); null when qoe_score is null." },
+        "error_count": { "type": "integer", "minimum": 0, "description": "error events captured in the session, all severities." },
+        "fatal_error_code": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" },
+            { "type": "null" }
+          ],
+          "description": "Code of the fatal error that ended the session; null unless reason is error."
+        },
+        "ads_started_count": { "type": "integer", "minimum": 0, "description": "Ads that reached their first frame (ad_start)." },
+        "ads_completed_count": { "type": "integer", "minimum": 0, "description": "Ads that completed (ad_complete)." }
+      },
+      "required": [
+        "reason", "play_duration_ms", "ad_play_duration_ms", "pause_duration_ms", "rebuffer_duration_ms", "pause_count", "seek_forward_count",
+        "seek_backward_count", "rebuffer_count", "switch_up_count", "switch_down_count", "startup_ms", "unique_watched_s", "completion_pct",
+        "avg_bitrate_kbps", "dropped_frame_ratio", "latency_p50_s", "latency_p95_s", "latency_max_s", "qoe_score", "qoe_model", "error_count",
+        "fatal_error_code", "ads_started_count", "ads_completed_count"
+      ],
+      "additionalProperties": false
+    },
+    "PlayRequestedData": {
+      "title": "PlayRequestedData",
+      "description": "data of play_requested (§S10.3, §S10.4, §S3): A play intent while the session is not paused: the first play of the session, a restart from ended, or an automatic restart (§S10.4 Play log). A play intent while paused is reported as resume.",
+      "x-spec": ["S10.3", "S10.4", "S3"],
+      "type": "object",
+      "properties": {
+        "intent": {
+          "type": "string",
+          "enum": ["user", "auto", "api", "resume"],
+          "description": "Origin of the intent (§S10.3).",
+          "x-enum-descriptions": { "user": "The viewer activated play (UI control, remote or media key).", "auto": "Autoplay: playback.autoplay at load(), or up-next autoplay.", "api": "The host called play() without viewer input the player could see.", "resume": "The player restarted playback itself after an interruption: an automatic retry (§S13.4), a return from the background or regained audio focus." }
+        }
+      },
+      "required": ["intent"],
+      "additionalProperties": false
+    },
+    "FirstFrameData": {
+      "title": "FirstFrameData",
+      "description": "data of first_frame (§S10.3, §S10.4, §S10.11): The first frame of a play start was rendered. startup_ms is the §S10.4 startup time; the waterfall phases are the durations of the operations on the startup path, may overlap or precede the play intent, and do not necessarily sum to startup_ms (§S10.11 #10).",
+      "x-spec": ["S10.3", "S10.4", "S10.11"],
+      "type": "object",
+      "properties": {
+        "startup_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "mono(first frame) − mono(play intent) (§S10.4). The play intent is the play() call or UI activation; with autoplay it is the load() call." },
+        "config_ms": { "type": ["integer", "null"], "minimum": 0, "x-unit": "ms", "description": "For the first session of a player: create() call → configuration merged and verified; null for later sessions." },
+        "manifest_ms": { "type": ["integer", "null"], "minimum": 0, "x-unit": "ms", "description": "First manifest request sent → manifest parsed and tracks published (HLS: including the media playlists needed to start); null without a manifest." },
+        "license_ms": { "type": ["integer", "null"], "minimum": 0, "x-unit": "ms", "description": "First license-request (or HLS key) message → that license or key applied (session.update resolved); null for clear content or when keys were preloaded." },
+        "first_segment_ms": { "type": ["integer", "null"], "minimum": 0, "x-unit": "ms", "description": "First media segment request of the starting variant sent → its last byte received; null when the engine does not report request timings (capability requestTimings, §S5)." },
+        "decode_ms": { "type": ["integer", "null"], "minimum": 0, "x-unit": "ms", "description": "First media data handed to the decoder → first frame rendered; null when the engine does not report it." }
+      },
+      "required": ["startup_ms", "config_ms", "manifest_ms", "license_ms", "first_segment_ms", "decode_ms"],
+      "additionalProperties": false
+    },
+    "PlayingData": {
+      "title": "PlayingData",
+      "description": "data of playing (§S10.3, §S3): The state machine entered playing (§S3); cause says what preceded it.",
+      "x-spec": ["S10.3", "S3"],
+      "type": "object",
+      "properties": {
+        "cause": {
+          "type": "string",
+          "enum": ["start", "resume", "seek", "rebuffer", "retry"],
+          "description": "What playing follows (§S10.3).",
+          "x-enum-descriptions": { "start": "A play start (first frame after play_requested).", "resume": "A resume after a pause.", "seek": "The end of a seek started while playing.", "rebuffer": "The end of a rebuffering interval.", "retry": "An automatic retry reload (§S13.4)." }
+        }
+      },
+      "required": ["cause"],
+      "additionalProperties": false
+    },
+    "PauseData": {
+      "title": "PauseData",
+      "description": "data of pause (§S10.3, §S10.4): Playback paused (§S10.4 Pause log); the position is in the envelope.",
+      "x-spec": ["S10.3", "S10.4"],
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": ["user", "api", "app-background", "audio-focus", "ad", "system", "parental", "command"],
+          "description": "Why playback paused (§S10.3).",
+          "x-enum-descriptions": {
+            "user": "The viewer paused.",
+            "api": "The host called pause() without viewer input the player could see.",
+            "app-background": "The app or page went to the background.",
+            "audio-focus": "Another app took audio focus (call, assistant, other media).",
+            "ad": "The ad system paused content: click-through or an interactive creative.",
+            "system": "The OS paused playback (screen lock, HDMI or audio route change, power saving).",
+            "parental": "Parental control requires a PIN or age verification (7013).",
+            "command": "An operator action: a command or forced message with pausePlayback, overlay tamperAction pause, concurrency onDenied pause, or security.onCapture pause."
+          }
+        }
+      },
+      "required": ["reason"],
+      "additionalProperties": false
+    },
+    "ResumeData": {
+      "title": "ResumeData",
+      "description": "data of resume (§S10.3, §S10.4): A play intent while paused (§S10.4 Pause duration).",
+      "x-spec": ["S10.3", "S10.4"],
+      "type": "object",
+      "properties": {
+        "pause_duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "mono(resume) − mono(pause) of the pause that ends (§S10.4)." },
+        "intent": { "type": "string", "enum": ["user", "auto", "api", "resume"], "description": "Origin of the intent, as in play_requested." }
+      },
+      "required": ["pause_duration_ms", "intent"],
+      "additionalProperties": false
+    },
+    "SeekData": {
+      "title": "SeekData",
+      "description": "data of seek (§S10.3, §S10.4, §S3): A seek completed (§S10.4 Forward/Backward log, Seek latency). Seeks started while another is in progress merge into one event: from_s before the first, to_s of the last, latency from the first. Seeks recorded before ready (§S3 rule 13) are start positions, not seeks.",
+      "x-spec": ["S10.3", "S10.4", "S3"],
+      "type": "object",
+      "properties": {
+        "from_s": { "type": "number", "x-unit": "s", "description": "Position when the seek started." },
+        "to_s": { "type": "number", "x-unit": "s", "description": "Target position of the seek, after clamping to the seekable range; the position actually reached is playback.position_s." },
+        "direction": { "type": "string", "enum": ["forward", "backward"], "description": "forward when to_s ≥ from_s, otherwise backward." },
+        "distance_s": { "type": "number", "x-unit": "s", "minimum": 0, "description": "|to_s − from_s|." },
+        "method": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SeekMethod", "description": "What caused the seek (§S2.1)." },
+        "latency_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "mono(seeked) − mono(seek start), seeked being when a frame at the target can be shown; measured the same way while paused (§S10.4)." },
+        "resume_latency_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "For seeks during playback only: mono(playing after the seek) − mono(seek start) (§S10.4). Absent for seeks while paused." }
+      },
+      "required": ["from_s", "to_s", "direction", "distance_s", "method", "latency_ms"],
+      "additionalProperties": false
+    },
+    "TrickplayData": {
+      "title": "TrickplayData",
+      "description": "data of trickplay (§S10.3, §S10.4): A trick-play run (fast-forward or rewind from the rewind/fast-forward keys or controls) ended: normal playback resumed, playback paused, or a seek committed the position (§S10.4 Forward/Backward log).",
+      "x-spec": ["S10.3", "S10.4"],
+      "type": "object",
+      "properties": {
+        "rate": { "type": "number", "description": "Signed rate with the largest magnitude used in the run, e.g. 8 or −4; negative is rewind." },
+        "direction": { "type": "string", "enum": ["forward", "backward"], "description": "forward when rate > 1, backward when rate < 0." },
+        "from_s": { "type": "number", "x-unit": "s", "description": "Position when the run started." },
+        "to_s": { "type": "number", "x-unit": "s", "description": "Position when the run ended." },
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Monotonic duration of the run." }
+      },
+      "required": ["rate", "direction", "from_s", "to_s", "duration_ms"],
+      "additionalProperties": false
+    },
+    "RateChangeData": {
+      "title": "RateChangeData",
+      "description": "data of rate_change (§S10.3, §S10.11): The playback rate set through setPlaybackRate() or the speed control changed (§S10.11 #8). Low-latency catch-up and sign-language synchronisation adjustments are not reported.",
+      "x-spec": ["S10.3", "S10.11"],
+      "type": "object",
+      "properties": {
+        "from_rate": { "type": "number", "exclusiveMinimum": 0, "description": "Previous rate." },
+        "to_rate": { "type": "number", "exclusiveMinimum": 0, "description": "New rate." }
+      },
+      "required": ["from_rate", "to_rate"],
+      "additionalProperties": false
+    },
+    "RebufferStartData": {
+      "title": "RebufferStartData",
+      "description": "data of rebuffer_start (§S10.3, §S3): A buffering interval with cause rebuffer began (§S3 rules 1–3); startup and seek waiting are never rebuffering.",
+      "x-spec": ["S10.3", "S3"],
+      "type": "object",
+      "properties": {
+        "cause": {
+          "type": "string",
+          "enum": ["underrun", "stall", "drm", "other"],
+          "description": "Underlying cause.",
+          "x-enum-descriptions": { "underrun": "The engine reported waiting with an empty forward buffer (§S3 rule 2).", "stall": "The stall watchdog synthesised buffering: the position stopped without an engine waiting event (§S3 rule 3).", "drm": "Waiting for a license or key (rotation, renewal).", "other": "Any other cause." }
+        }
+      },
+      "required": ["cause"],
+      "additionalProperties": false
+    },
+    "RebufferEndData": {
+      "title": "RebufferEndData",
+      "description": "data of rebuffer_end (§S10.3, §S3, §S10.4): The rebuffering interval ended, for any reason.",
+      "x-spec": ["S10.3", "S3", "S10.4"],
+      "type": "object",
+      "properties": {
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Rebuffering time of the interval, time paused excluded (§S3 rule 4)." },
+        "cause": { "type": "string", "enum": ["underrun", "stall", "drm", "other"], "description": "Cause reported by the matching rebuffer_start." },
+        "ended_by": { "type": "string", "enum": ["playing", "pause", "seek", "session-end", "error"], "description": "What ended the interval: the position advanced, the viewer paused, a seek started, the session ended (abandonment), or a fatal error." }
+      },
+      "required": ["duration_ms", "cause", "ended_by"],
+      "additionalProperties": false
+    },
+    "StallRecoveredData": {
+      "title": "StallRecoveredData",
+      "description": "data of stall_recovered (§S10.3, §S3): The stall watchdog's recovery ladder resumed playback (§S3 rule 3).",
+      "x-spec": ["S10.3", "S3"],
+      "type": "object",
+      "properties": {
+        "step": { "type": "string", "enum": ["gap-jump", "nudge", "segment-reload", "pipeline-reset"], "description": "Ladder step that succeeded: (a) jump a gap ≤ 1 s, (b) nudge by +0.1 s, (c) reload the current segment, (d) reset the decoder/pipeline (§S3 rule 3)." },
+        "attempts": { "type": "integer", "minimum": 1, "description": "Ladder steps tried in this stall, the successful one included." },
+        "stalled_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Stall detection → playback advancing again." }
+      },
+      "required": ["step", "attempts", "stalled_ms"],
+      "additionalProperties": false
+    },
+    "QualityChangeData": {
+      "title": "QualityChangeData",
+      "description": "data of quality_change (§S10.3, §S5): The rendered video variant changed: reported at the first frame of the new variant, not when it was requested.",
+      "x-spec": ["S10.3", "S5"],
+      "type": "object",
+      "properties": {
+        "from_bitrate_kbps": { "type": ["integer", "null"], "minimum": 0, "x-unit": "kbps", "description": "Declared bandwidth of the previous variant; null for the first variant of the session." },
+        "to_bitrate_kbps": { "type": "integer", "minimum": 0, "x-unit": "kbps", "description": "Declared bandwidth of the new variant (DASH @bandwidth, HLS BANDWIDTH)." },
+        "from_height": { "type": ["integer", "null"], "minimum": 0, "description": "Height of the previous variant in pixels; null when unknown or for the first variant." },
+        "to_height": { "type": ["integer", "null"], "minimum": 0, "description": "Height of the new variant in pixels; null when the manifest does not declare it." },
+        "reason": { "type": "string", "enum": ["abr", "manual", "constraint", "drm", "startup"], "description": "Why it changed (engine variantchange reason, §S5)." }
+      },
+      "required": ["from_bitrate_kbps", "to_bitrate_kbps", "from_height", "to_height", "reason"],
+      "additionalProperties": false
+    },
+    "AudioTrackChangeData": {
+      "title": "AudioTrackChangeData",
+      "description": "data of audio_track_change (§S10.3, §S10.11, §S15.4): The selected audio track changed, including the initial automatic choice (§S10.11 #7, #17).",
+      "x-spec": ["S10.3", "S10.11", "S15.4"],
+      "type": "object",
+      "properties": {
+        "language": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag" },
+            { "type": "null" }
+          ],
+          "description": "Language of the new track; null when the track declares none."
+        },
+        "kind": { "type": "string", "enum": ["main", "alternate", "commentary", "dub", "description", "enhanced-audio-intelligibility", "other"], "description": "Role of the new track (DASH Role, HLS CHARACTERISTICS); description is audio description (§S15.4)." },
+        "channels": { "type": ["integer", "null"], "minimum": 1, "description": "Channel count of the new track; null when unknown." },
+        "cause": { "type": "string", "enum": ["user", "auto", "api"], "description": "user: the viewer chose it; auto: language preferences, system preferences or the default; api: selectAudioTrack()." }
+      },
+      "required": ["language", "kind", "channels", "cause"],
+      "additionalProperties": false
+    },
+    "TextTrackChangeData": {
+      "title": "TextTrackChangeData",
+      "description": "data of text_track_change (§S10.3, §S15.1): Captions or subtitles were switched on, off or to another track, including automatic forced-narrative selection (§S15.1).",
+      "x-spec": ["S10.3", "S15.1"],
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Whether a text track is shown after the change." },
+        "language": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/LanguageTag", "description": "Language of the new track; present when enabled." },
+        "kind": { "type": "string", "enum": ["subtitles", "captions"], "description": "captions for closed captions (CEA-608/708, SDH), otherwise subtitles; present when enabled." },
+        "forced": { "type": "boolean", "description": "Whether the new track is a forced-narrative track; present when enabled." },
+        "cause": { "type": "string", "enum": ["user", "auto", "api"], "description": "user: the viewer chose it; auto: preferences, textTrackDefault or forced-narrative matching; api: selectTextTrack()." }
+      },
+      "required": ["enabled", "cause"],
+      "additionalProperties": false
+    },
+    "CaptionStyleChangeData": {
+      "title": "CaptionStyleChangeData",
+      "description": "data of caption_style_change (§S10.3, §S15.2, §S15.3): The caption style changed (§S15.2, §S15.3), reported once the change is applied (a live-preview session reports its final result).",
+      "x-spec": ["S10.3", "S15.2", "S15.3"],
+      "type": "object",
+      "properties": {
+        "changed": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["font-family", "font-size", "font-color", "font-opacity", "background-color", "background-opacity", "window-color", "window-opacity", "edge-style", "edge-color", "position", "line-spacing"], "description": "A style property." },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Style properties whose value changed."
+        },
+        "source": { "type": "string", "enum": ["user", "system", "api", "reset"], "description": "user: settings UI; system: the OS caption settings changed (followSystemStyle); api: captions.setStyle(); reset: captions.resetStyle()." },
+        "style": { "$ref": "#/$defs/AnalyticsCaptionStyle", "description": "The resulting style." }
+      },
+      "required": ["changed", "source", "style"],
+      "additionalProperties": false
+    },
+    "VolumeChangeData": {
+      "title": "VolumeChangeData",
+      "description": "data of volume_change (§S10.3, §S10.9, §S10.11): Volume or mute changed, throttled to one event per second: changes within a second are merged (from_* before the first, to_* after the last) (§S10.11 #5).",
+      "x-spec": ["S10.3", "S10.9", "S10.11"],
+      "type": "object",
+      "properties": {
+        "from_volume": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction", "description": "Volume before the change." },
+        "to_volume": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Fraction", "description": "Volume after the change." },
+        "from_muted": { "type": "boolean", "description": "Muted before the change." },
+        "to_muted": { "type": "boolean", "description": "Muted after the change." },
+        "cause": { "type": "string", "enum": ["user", "api", "system"], "description": "user: player controls or keys; api: setVolume()/setMuted(); system: OS volume or audio route." }
+      },
+      "required": ["from_volume", "to_volume", "from_muted", "to_muted", "cause"],
+      "additionalProperties": false
+    },
+    "FullscreenChangeData": {
+      "title": "FullscreenChangeData",
+      "description": "data of fullscreen_change (§S10.3, §S7.15): Fullscreen was entered or left.",
+      "x-spec": ["S10.3", "S7.15"],
+      "type": "object",
+      "properties": {
+        "fullscreen": { "type": "boolean", "description": "Whether the player is fullscreen after the change." },
+        "mode": { "type": "string", "enum": ["native", "pseudo"], "description": "native: platform fullscreen; pseudo: a fixed full-viewport container used instead of native fullscreen (§S7.15 prevent). Present when fullscreen is true." }
+      },
+      "required": ["fullscreen"],
+      "additionalProperties": false
+    },
+    "PipChangeData": {
+      "title": "PipChangeData",
+      "description": "data of pip_change (§S10.3, §S7.15): Picture-in-picture was entered or left.",
+      "x-spec": ["S10.3", "S7.15"],
+      "type": "object",
+      "properties": {
+        "pip": { "type": "boolean", "description": "Whether picture-in-picture is active after the change." },
+        "kind": { "type": "string", "enum": ["system", "document"], "description": "system: the platform video PiP window; document: Document Picture-in-Picture, which carries the overlay host (§S7.15). Present when pip is true." }
+      },
+      "required": ["pip"],
+      "additionalProperties": false
+    },
+    "CastStartData": {
+      "title": "CastStartData",
+      "description": "data of cast_start (§S10.3, §S7.15): Playback moved to a cast or remote-playback receiver.",
+      "x-spec": ["S10.3", "S7.15"],
+      "type": "object",
+      "properties": {
+        "protocol": { "type": "string", "enum": ["cast", "airplay", "dlna", "other"], "description": "Remote-playback protocol." },
+        "openplayer_receiver": { "type": "boolean", "description": "Whether the receiver runs the OpenPlayer receiver app, which renders overlays (§S7.15 receiver)." }
+      },
+      "required": ["protocol", "openplayer_receiver"],
+      "additionalProperties": false
+    },
+    "CastEndData": {
+      "title": "CastEndData",
+      "description": "data of cast_end (§S10.3): Remote playback ended.",
+      "x-spec": "S10.3",
+      "type": "object",
+      "properties": {
+        "protocol": { "type": "string", "enum": ["cast", "airplay", "dlna", "other"], "description": "Remote-playback protocol." },
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Monotonic duration of the remote-playback period." },
+        "reason": { "type": "string", "enum": ["user", "disconnected", "error", "session-end"], "description": "Why it ended." }
+      },
+      "required": ["protocol", "duration_ms", "reason"],
+      "additionalProperties": false
+    },
+    "VisibilityChangeData": {
+      "title": "VisibilityChangeData",
+      "description": "data of visibility_change (§S10.3, §S10.11): The app or page moved to the foreground or background (§S10.11 #4).",
+      "x-spec": ["S10.3", "S10.11"],
+      "type": "object",
+      "properties": {
+        "state": { "type": "string", "enum": ["foreground", "background"], "description": "State after the change." },
+        "background_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Time spent in the background; present when state is foreground." }
+      },
+      "required": ["state"],
+      "additionalProperties": false
+    },
+    "HeartbeatData": {
+      "title": "HeartbeatData",
+      "description": "data of heartbeat (§S10.3, §S10.5, §S18.5): Every analytics.heartbeatIntervalSec (VOD 30, live 10) while a session is active (§S10.5). Counters are deltas since the previous heartbeat of the session (since session_start for the first), so the backend can rebuild every duration when session_end is lost; latency_s, buffer_s, bandwidth_kbps and cdn are samples at heartbeat time.",
+      "x-spec": ["S10.3", "S10.5", "S18.5"],
+      "type": "object",
+      "properties": {
+        "elapsed_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Monotonic time since the previous heartbeat (or session_start); the deltas cover exactly this span." },
+        "play_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Delta of time playing with context content." },
+        "pause_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Delta of time paused." },
+        "rebuffer_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Delta of rebuffering time (cause rebuffer, paused time excluded)." },
+        "rebuffer_count": { "type": "integer", "minimum": 0, "description": "Rebuffering intervals that started in the span." },
+        "ad_play_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Delta of time playing with context ad." },
+        "seeks_fwd": { "type": "integer", "minimum": 0, "description": "Forward seeks completed in the span." },
+        "seeks_back": { "type": "integer", "minimum": 0, "description": "Backward seeks completed in the span." },
+        "bytes": { "type": "integer", "minimum": 0, "x-unit": "bytes", "description": "Response-body bytes received for manifests, init and media segments (content and ads) in the span." },
+        "avg_bitrate_kbps": { "type": ["integer", "null"], "minimum": 0, "x-unit": "kbps", "description": "Video bitrate averaged over the span's playing time, weighted by time; null without playing time." },
+        "dropped_frames": { "type": "integer", "minimum": 0, "description": "Delta of the engine's dropped-frame counter." },
+        "decoded_frames": { "type": "integer", "minimum": 0, "description": "Delta of the engine's decoded-frame counter." },
+        "latency_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "Live latency sampled now; null for VOD." },
+        "buffer_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "Forward buffer length sampled now; null when unknown." },
+        "bandwidth_kbps": { "type": ["integer", "null"], "minimum": 0, "x-unit": "kbps", "description": "Bandwidth estimate sampled now; null when unknown." },
+        "cdn": { "type": ["string", "null"], "minLength": 1, "description": "Host that served the most recent media segment; null when unknown." },
+        "auto_tuned": { "type": "boolean", "description": "True while the session was started without viewer action — zap method boot or landing — and no viewer input has occurred since; ratings exclude such viewing (§S18.5)." }
+      },
+      "required": [
+        "elapsed_ms", "play_ms", "pause_ms", "rebuffer_ms", "rebuffer_count", "ad_play_ms", "seeks_fwd", "seeks_back", "bytes", "avg_bitrate_kbps",
+        "dropped_frames", "decoded_frames", "latency_s", "buffer_s", "bandwidth_kbps", "cdn", "auto_tuned"
+      ],
+      "additionalProperties": false
+    },
+    "TimeupdateData": {
+      "title": "TimeupdateData",
+      "description": "data of timeupdate (§S10.9, §S2.2): Position tick at the player-event rate (4 Hz, §S2.2). High volume: event sampling applies and analytics.sampling.events.timeupdate defaults to 0, so it is off unless enabled (§S10.9). The position is in the envelope.",
+      "x-spec": ["S10.9", "S2.2"],
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "DrmKeysystemSelectedData": {
+      "title": "DrmKeysystemSelectedData",
+      "description": "data of drm_keysystem_selected (§S10.3, §S6.3, §S6.5): Key-system selection (§S6.3) chose a system for the session.",
+      "x-spec": ["S10.3", "S6.3", "S6.5"],
+      "type": "object",
+      "properties": {
+        "key_system": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable name of the selected system (§S6.1) or DRM plugin ID." },
+        "key_system_string": { "type": "string", "minLength": 1, "description": "Platform key-system string, e.g. com.widevine.alpha (§S6.1)." },
+        "video_robustness": { "type": "string", "description": "Video robustness of the selected candidate; empty when none was requested (§S6.3)." },
+        "audio_robustness": { "type": "string", "description": "Audio robustness of the selected candidate; empty when none was requested." },
+        "security_level": { "$ref": "#/$defs/AnalyticsSecurityLevel", "description": "Security level achieved (§S6.3)." },
+        "encryption_scheme": { "type": "string", "enum": ["cenc", "cbcs", "cbcs-1-9"], "description": "Encryption scheme of the selected candidate (§S6.3)." },
+        "hdcp": {
+          "oneOf": [{ "$ref": "#/$defs/AnalyticsHdcpVersion" }, { "type": "null" }],
+          "description": "HDCP version of the current output; null when the platform cannot query it (§S6.5)."
+        },
+        "session_type": { "type": "string", "enum": ["temporary", "persistent-license"], "description": "Session type (§S6.3)." }
+      },
+      "required": [
+        "key_system", "key_system_string", "video_robustness", "audio_robustness", "security_level", "encryption_scheme", "hdcp", "session_type"
+      ],
+      "additionalProperties": false
+    },
+    "DrmLicenseRequestedData": {
+      "title": "DrmLicenseRequestedData",
+      "description": "data of drm_license_requested (§S10.3, §S6.4): A license-pipeline message was sent (§S6.4 step 3).",
+      "x-spec": ["S10.3", "S6.4"],
+      "type": "object",
+      "properties": {
+        "key_system": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name (§S6.1)." },
+        "message_type": { "$ref": "#/$defs/AnalyticsLicenseMessageType", "description": "Message type (§S6.4 step 1)." },
+        "kid_count": { "type": "integer", "minimum": 0, "description": "Key IDs in the request." },
+        "url_host": { "type": ["string", "null"], "minLength": 1, "pattern": "^[A-Za-z0-9.-]+(:[0-9]{1,5})?$", "description": "Host of the license or provisioning server (never the URL, §S17.5); null for a platform default server." }
+      },
+      "required": ["key_system", "message_type", "kid_count", "url_host"],
+      "additionalProperties": false
+    },
+    "DrmLicenseReceivedData": {
+      "title": "DrmLicenseReceivedData",
+      "description": "data of drm_license_received (§S10.3, §S6.4): A license was applied (§S6.4 step 7).",
+      "x-spec": ["S10.3", "S6.4"],
+      "type": "object",
+      "properties": {
+        "key_system": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name (§S6.1)." },
+        "message_type": { "$ref": "#/$defs/AnalyticsLicenseMessageType", "description": "Message type of the request it answers." },
+        "latency_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "CDM message → session.update resolved, retries included (§S6.4 step 7)." },
+        "bytes": { "type": "integer", "minimum": 0, "x-unit": "bytes", "description": "License response size." },
+        "renewal": { "type": "boolean", "description": "Whether the license renews keys already in use (CDM renewal or policy renewal, §S6.6)." },
+        "attempts": { "type": "integer", "minimum": 1, "description": "Attempts made, the first included (§S6.4 step 5)." },
+        "url_host": { "type": ["string", "null"], "minLength": 1, "pattern": "^[A-Za-z0-9.-]+(:[0-9]{1,5})?$", "description": "Host of the license server that answered (after failover); null for a platform default server." }
+      },
+      "required": ["key_system", "message_type", "latency_ms", "bytes", "renewal", "attempts", "url_host"],
+      "additionalProperties": false
+    },
+    "DrmLicenseFailedData": {
+      "title": "DrmLicenseFailedData",
+      "description": "data of drm_license_failed (§S10.3, §S6.4): A license exchange failed after retries and failover (§S6.4 step 8); an error event with the same code follows.",
+      "x-spec": ["S10.3", "S6.4"],
+      "type": "object",
+      "properties": {
+        "key_system": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name (§S6.1)." },
+        "message_type": { "$ref": "#/$defs/AnalyticsLicenseMessageType", "description": "Message type of the failed request." },
+        "http_status": { "type": ["integer", "null"], "minimum": 100, "maximum": 599, "description": "HTTP status of the last attempt; null for network failures." },
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Resulting error code (4003, 4004, 4005, 4007, …)." },
+        "attempts": { "type": "integer", "minimum": 1, "description": "Attempts made, the first included." },
+        "latency_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "First attempt sent → failure decided." },
+        "url_host": { "type": ["string", "null"], "minLength": 1, "pattern": "^[A-Za-z0-9.-]+(:[0-9]{1,5})?$", "description": "Host of the last license server tried; null for a platform default server." }
+      },
+      "required": ["key_system", "message_type", "http_status", "code", "attempts", "latency_ms", "url_host"],
+      "additionalProperties": false
+    },
+    "DrmKeyStatusData": {
+      "title": "DrmKeyStatusData",
+      "description": "data of drm_key_status (§S10.3, §S6.5): A key changed status (§S6.5); one event per key and status change.",
+      "x-spec": ["S10.3", "S6.5"],
+      "type": "object",
+      "properties": {
+        "key_system": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name (§S6.1)." },
+        "kid_hash": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex", "description": "SHA-256 of the 16 key-ID bytes (lower-case hex)." },
+        "status": { "type": "string", "enum": ["usable", "usable-in-future", "status-pending", "output-restricted", "output-downscaled", "expired", "released", "internal-error"], "description": "Normalised key status (§S6.5)." }
+      },
+      "required": ["key_system", "kid_hash", "status"],
+      "additionalProperties": false
+    },
+    "DrmSessionRebuiltData": {
+      "title": "DrmSessionRebuiltData",
+      "description": "data of drm_session_rebuilt (§S6.6): MediaKeys and sessions were rebuilt after the platform closed them, and playback resumed at the position without an error screen (§S6.6 Session loss).",
+      "x-spec": "S6.6",
+      "type": "object",
+      "properties": {
+        "key_system": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name (§S6.1)." },
+        "reason": { "type": "string", "enum": ["hardware-context-reset", "resource-evicted"], "description": "Close reason reported by the platform (§S6.6)." },
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Session closed → playback resumed." }
+      },
+      "required": ["key_system", "reason", "duration_ms"],
+      "additionalProperties": false
+    },
+    "ZapData": {
+      "title": "ZapData",
+      "description": "data of zap (§S10.3, §S10.4, §S18.5): A channel change reached the first frame of the new channel; emitted in the new session (§S10.4 Zap time). A zap that fails before its first frame produces only session_start (reason zap) and session_end.",
+      "x-spec": ["S10.3", "S10.4", "S18.5"],
+      "type": "object",
+      "properties": {
+        "from_channel": { "type": ["string", "null"], "minLength": 1, "description": "channelId of the previous channel; null at boot or when nothing was playing." },
+        "to_channel": { "type": "string", "minLength": 1, "description": "channelId of the new channel." },
+        "zap_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "mono(first frame of the new channel) − mono(zap input) (§S10.4)." },
+        "method": {
+          "type": "string",
+          "enum": ["key", "number", "epg", "api", "boot", "landing"],
+          "description": "How the zap was requested (§S10.3); boot and landing views are excluded from audience ratings (§S18.5).",
+          "x-enum-descriptions": { "key": "Channel up/down or next/previous keys.", "number": "Digit entry of a channel number.", "epg": "Selection in the EPG or channel list.", "api": "liveTv.zap() or load() by the host without viewer input the player could see.", "boot": "The channel tuned at app or device start (liveTv.bootToLive, §S18.8).", "landing": "A channel started automatically by a landing page or launcher." }
+        },
+        "preloaded": { "type": "boolean", "description": "Whether the target channel had been pre-warmed (liveTv.zapping.preloadAdjacent, §8 F7)." }
+      },
+      "required": ["from_channel", "to_channel", "zap_ms", "method", "preloaded"],
+      "additionalProperties": false
+    },
+    "EpgOpenData": {
+      "title": "EpgOpenData",
+      "description": "data of epg_open (§S10.3, §S2.1): The EPG was opened: from the player UI (epg control or guide key) or reported by the host through overlays.setAppScreen('epg').",
+      "x-spec": ["S10.3", "S2.1"],
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "enum": ["key", "control", "host"], "description": "key: guide key; control: the epg control; host: setAppScreen('epg')." }
+      },
+      "required": ["source"],
+      "additionalProperties": false
+    },
+    "StartoverData": {
+      "title": "StartoverData",
+      "description": "data of startover (§S10.3, §S2.1): Playback jumped to the start of the current programme within the DVR window (liveTv.startOver()).",
+      "x-spec": ["S10.3", "S2.1"],
+      "type": "object",
+      "properties": {
+        "programme_id": { "type": ["string", "null"], "minLength": 1, "description": "EPG programme id; null when the host supplied no EPG." },
+        "programme_start": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+            { "type": "null" }
+          ],
+          "description": "Programme start used for the jump; null when unknown."
+        },
+        "offset_s": { "type": "number", "x-unit": "s", "minimum": 0, "description": "Distance behind the live edge after the jump." }
+      },
+      "required": ["programme_id", "programme_start", "offset_s"],
+      "additionalProperties": false
+    },
+    "TimeshiftData": {
+      "title": "TimeshiftData",
+      "description": "data of timeshift (§S10.3, §S14.4): Live playback moved behind the live edge by more than the live threshold of §S14.4 (max(3 × segment duration, targetLatency + 2 s)), or returned within it.",
+      "x-spec": ["S10.3", "S14.4"],
+      "type": "object",
+      "properties": {
+        "state": { "type": "string", "enum": ["entered", "exited"], "description": "entered: now time-shifted; exited: back at the live edge." },
+        "offset_s": { "type": "number", "x-unit": "s", "minimum": 0, "description": "Distance behind the live edge after the change." }
+      },
+      "required": ["state", "offset_s"],
+      "additionalProperties": false
+    },
+    "UiInteractionData": {
+      "title": "UiInteractionData",
+      "description": "data of ui_interaction (§S10.3, §S14.2): The viewer activated a control of the built-in UI (§S14.2).",
+      "x-spec": ["S10.3", "S14.2"],
+      "type": "object",
+      "properties": {
+        "control": { "type": "string", "minLength": 1, "pattern": "^([a-z][A-Za-z0-9]*|custom:[A-Za-z0-9._-]+)$", "description": "Control ID of §S14.2 (play, rewind, captions, …, custom:<id>)." },
+        "input": { "$ref": "#/$defs/AnalyticsInputMethod", "description": "How the viewer acted (§S10.3 ui_interaction)." }
+      },
+      "required": ["control", "input"],
+      "additionalProperties": false
+    },
+    "SettingsOpenData": {
+      "title": "SettingsOpenData",
+      "description": "data of settings_open (§S10.3, §S14.6): The settings menu, or one of its sections, was opened (§S14.6).",
+      "x-spec": ["S10.3", "S14.6"],
+      "type": "object",
+      "properties": {
+        "input": { "$ref": "#/$defs/AnalyticsInputMethod", "description": "How the viewer acted (§S10.3 ui_interaction)." },
+        "section": { "type": "string", "enum": ["quality", "audio", "subtitles", "caption-style", "speed", "audio-description", "sign-language", "stats", "report"], "description": "Section opened directly; absent for the settings menu itself." }
+      },
+      "required": ["input"],
+      "additionalProperties": false
+    },
+    "ThumbnailScrubData": {
+      "title": "ThumbnailScrubData",
+      "description": "data of thumbnail_scrub (§S10.3, §S8.4, §S10.11): A scrub with thumbnail previews ended (§S10.11 #28 Scrub accuracy).",
+      "x-spec": ["S10.3", "S8.4", "S10.11"],
+      "type": "object",
+      "properties": {
+        "previews": { "type": "integer", "minimum": 0, "description": "Thumbnail previews shown during the scrub." },
+        "committed": { "type": "boolean", "description": "Whether the scrub ended with a seek." },
+        "preview_s": { "type": "number", "x-unit": "s", "description": "Position of the last preview shown." },
+        "target_s": { "type": "number", "x-unit": "s", "description": "Committed seek target; present when committed." }
+      },
+      "required": ["previews", "committed", "preview_s"],
+      "additionalProperties": false
+    },
+    "MarkerClickedData": {
+      "title": "MarkerClickedData",
+      "description": "data of marker_clicked (§S10.3, §S8.3): The viewer activated a timeline marker; the seek it triggers is reported as seek with method marker (§S8.3).",
+      "x-spec": ["S10.3", "S8.3"],
+      "type": "object",
+      "properties": {
+        "marker_id": { "type": "string", "minLength": 1, "description": "Marker id (§S8.1)." },
+        "marker_type": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Marker type, e.g. goal or chapter (§S8.1)." },
+        "marker_time_s": { "type": "number", "x-unit": "s", "description": "Marker time on the presentation timeline." },
+        "input": { "$ref": "#/$defs/AnalyticsInputMethod", "description": "How the viewer acted (§S10.3 ui_interaction)." }
+      },
+      "required": ["marker_id", "marker_type", "marker_time_s", "input"],
+      "additionalProperties": false
+    },
+    "MarkerReachedData": {
+      "title": "MarkerReachedData",
+      "description": "data of marker_reached (§S8.3): The playhead crossed a marker, once per pass (§S8.3).",
+      "x-spec": "S8.3",
+      "type": "object",
+      "properties": {
+        "marker_id": { "type": "string", "minLength": 1, "description": "Marker id (§S8.1)." },
+        "marker_type": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Marker type, e.g. goal or chapter (§S8.1)." },
+        "marker_time_s": { "type": "number", "x-unit": "s", "description": "Marker time on the presentation timeline." }
+      },
+      "required": ["marker_id", "marker_type", "marker_time_s"],
+      "additionalProperties": false
+    },
+    "ChapterChangeData": {
+      "title": "ChapterChangeData",
+      "description": "data of chapter_change (§S10.3, §S8.1): The playhead entered another chapter.",
+      "x-spec": ["S10.3", "S8.1"],
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "description": "Zero-based index of the new chapter." },
+        "title": { "type": ["string", "null"], "minLength": 1, "description": "Chapter title; null when it has none." },
+        "start_s": { "type": "number", "x-unit": "s", "description": "Chapter start on the presentation timeline." }
+      },
+      "required": ["index", "title", "start_s"],
+      "additionalProperties": false
+    },
+    "RageClickData": {
+      "title": "RageClickData",
+      "description": "data of rage_click (§S10.3, §S10.11): Three or more activations of one control within 1 s with no state change (§S10.3, §S10.11 #9).",
+      "x-spec": ["S10.3", "S10.11"],
+      "type": "object",
+      "properties": {
+        "control": { "type": "string", "minLength": 1, "pattern": "^([a-z][A-Za-z0-9]*|custom:[A-Za-z0-9._-]+)$", "description": "Control ID of §S14.2 (play, rewind, captions, …, custom:<id>)." },
+        "count": { "type": "integer", "minimum": 3, "description": "Activations in the burst." },
+        "input": { "$ref": "#/$defs/AnalyticsInputMethod", "description": "How the viewer acted (§S10.3 ui_interaction)." }
+      },
+      "required": ["control", "count", "input"],
+      "additionalProperties": false
+    },
+    "StillWatchingPromptData": {
+      "title": "StillWatchingPromptData",
+      "description": "data of still_watching_prompt (§S10.3, §S14.6): The Still watching? prompt was answered or timed out (§S14.6).",
+      "x-spec": ["S10.3", "S14.6"],
+      "type": "object",
+      "properties": {
+        "trigger": { "type": "string", "enum": ["inactivity", "autoplay-episodes"], "description": "inactivity: no input for ui.stillWatching.afterMin; autoplay-episodes: the autoplayed-episode limit was reached." },
+        "answer": { "type": "string", "enum": ["continue", "stop", "timeout"], "description": "The viewer's answer; timeout pauses playback and ends the session." },
+        "response_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Prompt shown → answer; absent on timeout." }
+      },
+      "required": ["trigger", "answer"],
+      "additionalProperties": false
+    },
+    "AdRequestData": {
+      "title": "AdRequestData",
+      "description": "data of ad_request (§S10.3, §S9.2): An ad request completed or failed (§S9.2).",
+      "x-spec": ["S10.3", "S9.2"],
+      "type": "object",
+      "properties": {
+        "request_type": { "type": "string", "enum": ["vmap", "vast", "wrapper", "ssai-session", "asset-list", "pause"], "description": "vmap/vast: ad schedule or ad request; wrapper: a VAST wrapper URI; ssai-session: SSAI session initialisation; asset-list: HLS interstitial X-ASSET-LIST; pause: pause-ad request." },
+        "host": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9.-]+(:[0-9]{1,5})?$", "description": "Host of the request URL (never the URL, §S17.5)." },
+        "latency_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Request sent → response complete or failure." },
+        "outcome": { "type": "string", "enum": ["filled", "no-fill", "error", "timeout"], "description": "Result of the request." },
+        "http_status": { "type": "integer", "minimum": 100, "maximum": 599, "description": "HTTP status, when a response arrived." },
+        "break_id": { "type": "string", "minLength": 1, "description": "Break the request belongs to, when known." }
+      },
+      "required": ["request_type", "host", "latency_ms", "outcome"],
+      "additionalProperties": false
+    },
+    "AdBreakStartData": {
+      "title": "AdBreakStartData",
+      "description": "data of ad_break_start (§S10.3, §S9.1): An ad break began (AdTimeline state playing, §S9.1).",
+      "x-spec": ["S10.3", "S9.1"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "position": { "type": "string", "enum": ["pre", "mid", "post"], "description": "Break position (§S9.1)." },
+        "source": { "type": "string", "enum": ["vmap", "schedule", "scte35", "hls-interstitial", "dash-alt-mpd", "vendor", "command", "api"], "description": "Where the break came from (§S9.1)." },
+        "kind": { "type": "string", "enum": ["linear", "nonlinear", "pause", "squeeze", "overlay"], "description": "Break kind (§S9.1)." },
+        "insertion": { "type": "string", "enum": ["csai", "ssai", "sgai"], "description": "Insertion mode of the break (§S9.1)." },
+        "ad_count": { "type": "integer", "minimum": 0, "description": "Ads planned in the pod." },
+        "duration_s": { "type": ["number", "null"], "x-unit": "s", "minimum": 0, "description": "Planned break duration; null when unknown." }
+      },
+      "required": ["break_id", "position", "source", "kind", "insertion", "ad_count", "duration_s"],
+      "additionalProperties": false
+    },
+    "AdStartData": {
+      "title": "AdStartData",
+      "description": "data of ad_start (§S10.3, §S9.2): An ad rendered its first frame (Impression, creativeView and start fire then, §S9.2).",
+      "x-spec": ["S10.3", "S9.2"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "ad_id": { "type": "string", "minLength": 1, "description": "Ad identifier: VAST Ad@id, else the creative ID, else the media file URL hash (§S9.2)." },
+        "creative_id": { "type": ["string", "null"], "minLength": 1, "description": "VAST Creative@id; null when absent." },
+        "universal_ad_id": { "type": ["string", "null"], "minLength": 1, "description": "VAST UniversalAdId as idRegistry:idValue; null when absent." },
+        "ad_system": { "type": ["string", "null"], "minLength": 1, "description": "VAST AdSystem; null when absent." },
+        "duration_s": { "type": "number", "x-unit": "s", "minimum": 0, "description": "Ad duration (VAST Duration)." },
+        "pod_position": { "type": "integer", "minimum": 1, "description": "1-based position in the pod." },
+        "pod_size": { "type": "integer", "minimum": 1, "description": "Ads in the pod." },
+        "skippable": { "type": "boolean", "description": "Whether the ad has a skip offset." },
+        "insertion": { "type": "string", "enum": ["csai", "ssai", "sgai"], "description": "Insertion mode of the break (§S9.1)." }
+      },
+      "required": [
+        "break_id", "ad_id", "creative_id", "universal_ad_id", "ad_system", "duration_s", "pod_position", "pod_size", "skippable", "insertion"
+      ],
+      "additionalProperties": false
+    },
+    "AdQuartileData": {
+      "title": "AdQuartileData",
+      "description": "data of ad_quartile (§S10.3, §S9.2): An ad reached 25, 50, 75 or 100 % of its played ad time (pauses and buffering excluded, §S9.2); q 4 is emitted immediately before ad_complete.",
+      "x-spec": ["S10.3", "S9.2"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "ad_id": { "type": "string", "minLength": 1, "description": "Ad identifier: VAST Ad@id, else the creative ID, else the media file URL hash (§S9.2)." },
+        "q": { "type": "integer", "minimum": 1, "maximum": 4, "description": "Quartile: 1 = 25 %, 2 = 50 %, 3 = 75 %, 4 = 100 %." }
+      },
+      "required": ["break_id", "ad_id", "q"],
+      "additionalProperties": false
+    },
+    "AdClickData": {
+      "title": "AdClickData",
+      "description": "data of ad_click (§S10.3, §S9.2): The viewer activated the ad's click-through (§S9.2).",
+      "x-spec": ["S10.3", "S9.2"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "ad_id": { "type": "string", "minLength": 1, "description": "Ad identifier: VAST Ad@id, else the creative ID, else the media file URL hash (§S9.2)." },
+        "action": { "type": "string", "enum": ["open", "qr"], "description": "open: the click-through URL was opened; qr: a QR code of it was shown (TVs, ads.ctv.clickBehaviour qr)." }
+      },
+      "required": ["break_id", "ad_id", "action"],
+      "additionalProperties": false
+    },
+    "AdSkipData": {
+      "title": "AdSkipData",
+      "description": "data of ad_skip (§S10.3, §S9.2): The viewer skipped the ad (§S9.2).",
+      "x-spec": ["S10.3", "S9.2"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "ad_id": { "type": "string", "minLength": 1, "description": "Ad identifier: VAST Ad@id, else the creative ID, else the media file URL hash (§S9.2)." },
+        "ad_position_s": { "type": "number", "x-unit": "s", "minimum": 0, "description": "Played ad time when skipped." }
+      },
+      "required": ["break_id", "ad_id", "ad_position_s"],
+      "additionalProperties": false
+    },
+    "AdCompleteData": {
+      "title": "AdCompleteData",
+      "description": "data of ad_complete (§S10.3, §S9.2): The ad played to its end.",
+      "x-spec": ["S10.3", "S9.2"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "ad_id": { "type": "string", "minLength": 1, "description": "Ad identifier: VAST Ad@id, else the creative ID, else the media file URL hash (§S9.2)." }
+      },
+      "required": ["break_id", "ad_id"],
+      "additionalProperties": false
+    },
+    "AdErrorData": {
+      "title": "AdErrorData",
+      "description": "data of ad_error (§S10.3, §S9.2, §S13.3): An ad or ad request failed; the ad, then the break, is skipped (§S9.2). An error event with the same code is emitted as well.",
+      "x-spec": ["S10.3", "S9.2", "S13.3"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": ["string", "null"], "minLength": 1, "description": "Break of the failure; null when it is not tied to a break." },
+        "ad_id": { "type": ["string", "null"], "minLength": 1, "description": "Ad of the failure; null when it is not tied to an ad." },
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "OpenPlayer code, 5001–5009 (§S13.3)." },
+        "vast_code": { "type": ["integer", "null"], "minimum": 100, "maximum": 999, "description": "IAB VAST error code fired to the Error URLs; null for 5009." }
+      },
+      "required": ["break_id", "ad_id", "code", "vast_code"],
+      "additionalProperties": false
+    },
+    "AdBreakEndData": {
+      "title": "AdBreakEndData",
+      "description": "data of ad_break_end (§S10.3, §S9.1): The ad break ended and content resumed or the break was abandoned.",
+      "x-spec": ["S10.3", "S9.1"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "ads_started": { "type": "integer", "minimum": 0, "description": "Ads of the break that reached their first frame." },
+        "ads_completed": { "type": "integer", "minimum": 0, "description": "Ads that completed." },
+        "ads_skipped": { "type": "integer", "minimum": 0, "description": "Ads the viewer skipped." },
+        "ads_failed": { "type": "integer", "minimum": 0, "description": "Ads that failed (ad_error)." },
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "ad_break_start → ad_break_end, monotonic." }
+      },
+      "required": ["break_id", "ads_started", "ads_completed", "ads_skipped", "ads_failed", "duration_ms"],
+      "additionalProperties": false
+    },
+    "AdViewabilityData": {
+      "title": "AdViewabilityData",
+      "description": "data of ad_viewability (§S10.3, §S9.6): Viewability and audibility of an ad were measured (§S9.6).",
+      "x-spec": ["S10.3", "S9.6"],
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "ad_id": { "type": "string", "minLength": 1, "description": "Ad identifier: VAST Ad@id, else the creative ID, else the media file URL hash (§S9.2)." },
+        "viewable": { "type": "boolean", "description": "Whether the ad met the viewability standard (ViewableImpression; OM SDK when present)." },
+        "audible": { "type": "boolean", "description": "Whether the ad was audible (not muted, volume > 0) for the measurement period." },
+        "measured_by": { "type": "string", "enum": ["omid", "player"], "description": "omid: the OM SDK measured it; player: the player's own measurement." }
+      },
+      "required": ["break_id", "ad_id", "viewable", "audible", "measured_by"],
+      "additionalProperties": false
+    },
+    "PauseAdShownData": {
+      "title": "PauseAdShownData",
+      "description": "data of pause_ad_shown (§S10.3, §S9.5): A pause ad was displayed (§S9.5).",
+      "x-spec": ["S10.3", "S9.5"],
+      "type": "object",
+      "properties": {
+        "ad_id": { "type": "string", "minLength": 1, "description": "Ad identifier: VAST Ad@id, else the creative ID, else the media file URL hash (§S9.2)." },
+        "creative_id": { "type": ["string", "null"], "minLength": 1, "description": "VAST Creative@id; null when absent." },
+        "ad_system": { "type": ["string", "null"], "minLength": 1, "description": "VAST AdSystem; null when absent." }
+      },
+      "required": ["ad_id", "creative_id", "ad_system"],
+      "additionalProperties": false
+    },
+    "AdLoudnessAdjustedData": {
+      "title": "AdLoudnessAdjustedData",
+      "description": "data of ad_loudness_adjusted (§S9.7): The player attenuated a CSAI creative to the loudness target (§S9.7).",
+      "x-spec": "S9.7",
+      "type": "object",
+      "properties": {
+        "break_id": { "type": "string", "minLength": 1, "description": "Ad break identifier from the AdTimeline (§S9.1)." },
+        "ad_id": { "type": "string", "minLength": 1, "description": "Ad identifier: VAST Ad@id, else the creative ID, else the media file URL hash (§S9.2)." },
+        "measured_lufs": { "type": "number", "x-unit": "LUFS", "description": "Integrated loudness declared by the creative (openplayer-loudness extension)." },
+        "target_lufs": { "type": "number", "x-unit": "LUFS", "description": "ads.loudness.targetLufs." },
+        "attenuation_db": { "type": "number", "minimum": 0, "x-unit": "dB", "description": "Attenuation applied: measured − target when the creative is louder than the target, otherwise 0; the player never amplifies (§S9.7)." }
+      },
+      "required": ["break_id", "ad_id", "measured_lufs", "target_lufs", "attenuation_db"],
+      "additionalProperties": false
+    },
+    "OverlayDisplayedData": {
+      "title": "OverlayDisplayedData",
+      "description": "data of overlay_displayed (§S10.3, §S7.13): Proof-of-display record (§S7.13): one per displayed interval of an overlay instance, emitted when the interval ends. Normally one interval per instance; an instance interrupted by the app going to the background (§S7.7 rule 10) yields one record per interval, with the same overlay_id and instance. The proof fields event, content_id, channel_id and device_id travel as the envelope event, content.id, content.channel_id and context device.id.",
+      "x-spec": ["S10.3", "S7.13"],
+      "type": "object",
+      "properties": {
+        "overlay_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId", "description": "Overlay command id (§S7.3)." },
+        "instance": { "type": "integer", "minimum": 1, "description": "Instance number of the overlay, 1…n (§S7.7 rule 4)." },
+        "kind": { "$ref": "#/$defs/AnalyticsOverlayKind", "description": "Overlay kind (§S7.1)." },
+        "scope": { "type": "string", "enum": ["content", "global"], "description": "content = ECM-class, global = EMM-class (§S7.2)." },
+        "visibility": { "type": "string", "enum": ["overt", "covert"], "description": "Overlay visibility (§S7.3)." },
+        "source": { "$ref": "#/$defs/AnalyticsOverlaySource", "description": "Delivery channel of the overlay (§S7.13)." },
+        "shown_at": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Device wall-clock time the interval started; correct with the envelope clock_offset_ms (§S10.8)." },
+        "hidden_at": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "Device wall-clock time the interval ended." },
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Monotonic duration of the interval (equals hidden_at − shown_at unless the wall clock was adjusted)." },
+        "hidden_reason": { "$ref": "#/$defs/AnalyticsOverlayHiddenReason", "description": "Why the interval ended (§S7.13)." },
+        "rect": {
+          "oneOf": [{ "$ref": "#/$defs/OverlayProofRect" }, { "type": "null" }],
+          "description": "Placed rectangle normalised to the anchor box before the safe-area shrink (§S7.8); null for covert dot-pattern instances, which have no single box."
+        },
+        "text_sha256": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "SHA-256 of the UTF-8 text as rendered (macros resolved; for spans, the span texts concatenated); null when the overlay has no text."
+        },
+        "style_sha256": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex", "description": "SHA-256 of the JCS (RFC 8785) serialisation of the overlay's style object as received, before defaults ({} when absent); for locally generated instances (schedule, rating card), of the style object the player generated." },
+        "verification": { "$ref": "#/$defs/OverlayProofVerification", "description": "Tamper checks run while the interval lasted (§S7.12)." },
+        "media_time_start": { "type": ["number", "null"], "x-unit": "s", "description": "Presentation time when the interval started; null when no content was playing." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        },
+        "app_screen": { "type": "string", "enum": ["player", "menu", "epg", "settings", "other"], "description": "Last value of overlays.setAppScreen() when the interval started; player when the host never called it (§S7.13)." },
+        "command_seq": { "type": ["integer", "null"], "minimum": 0, "description": "seq of the command envelope that delivered the overlay (§S12.2); null for other sources." },
+        "issuer": { "type": ["string", "null"], "minLength": 1, "description": "Issuer of the command, or meta.issuer of an in-band or API overlay; null for local instances (schedule, rating card). With command_seq it identifies the command in the per-issuer ledger (§S12.2)." },
+        "sig_kid": { "type": ["string", "null"], "minLength": 1, "description": "kid of the JWS that signed the overlay or its command; null when unsigned." },
+        "profile": { "type": ["string", "null"], "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "compliance.profile of the overlay command; for instances without one, the first active compliance profile; null when none is active." },
+        "scope_achieved": { "type": "string", "enum": ["player", "app", "system"], "description": "Overlay host scope actually achieved (§S7.6); differs from overlays.host.scope after a downgrade." }
+      },
+      "required": [
+        "overlay_id", "instance", "kind", "scope", "visibility", "source", "shown_at", "hidden_at", "duration_ms", "hidden_reason", "rect",
+        "text_sha256", "style_sha256", "verification", "media_time_start", "subscriber_id_hash", "app_screen", "command_seq", "issuer", "sig_kid",
+        "profile", "scope_achieved"
+      ],
+      "additionalProperties": false
+    },
+    "OverlayHiddenData": {
+      "title": "OverlayHiddenData",
+      "description": "data of overlay_hidden (§S10.3, §S7.13): Any overlay instance (with or without proof logging) stopped being displayed.",
+      "x-spec": ["S10.3", "S7.13"],
+      "type": "object",
+      "properties": {
+        "overlay_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId", "description": "Overlay command id (§S7.3)." },
+        "instance": { "type": "integer", "minimum": 1, "description": "Instance number of the overlay, 1…n (§S7.7 rule 4)." },
+        "kind": { "$ref": "#/$defs/AnalyticsOverlayKind", "description": "Overlay kind (§S7.1)." },
+        "hidden_reason": { "$ref": "#/$defs/AnalyticsOverlayHiddenReason", "description": "Why it was hidden (§S7.13)." },
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Monotonic duration of the displayed interval that ended." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["overlay_id", "instance", "kind", "hidden_reason", "duration_ms", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "OverlayAckData": {
+      "title": "OverlayAckData",
+      "description": "data of overlay_ack (§S10.3, §S7.1): The viewer acknowledged a forced message (§S7.1 forced-message).",
+      "x-spec": ["S10.3", "S7.1"],
+      "type": "object",
+      "properties": {
+        "overlay_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId", "description": "Overlay command id (§S7.3)." },
+        "instance": { "type": "integer", "minimum": 1, "description": "Instance number of the overlay, 1…n (§S7.7 rule 4)." },
+        "response_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Shown → acknowledged, monotonic." },
+        "input": { "$ref": "#/$defs/AnalyticsInputMethod", "description": "How the viewer acted (§S10.3 ui_interaction)." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["overlay_id", "instance", "response_ms", "input", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "OverlayTamperData": {
+      "title": "OverlayTamperData",
+      "description": "data of overlay_tamper (§S10.3, §S7.12): A tamper check kept failing beyond tamperPolicy.graceMs and the tamperAction was applied (§S7.12); 6003 is raised as well.",
+      "x-spec": ["S10.3", "S7.12"],
+      "type": "object",
+      "properties": {
+        "overlay_id": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/IssuerScopedId", "description": "Overlay command id (§S7.3)." },
+        "instance": { "type": "integer", "minimum": 1, "description": "Instance number of the overlay, 1…n (§S7.7 rule 4)." },
+        "kind": { "$ref": "#/$defs/AnalyticsOverlayKind", "description": "Overlay kind (§S7.1)." },
+        "check": { "type": "string", "enum": ["detached", "not-topmost", "opacity", "size", "viewport", "transform"], "description": "Check that failed (§S7.12): host detached, not topmost in its scope, effective opacity below 90 % of the configured value, zero size, outside the viewport, transformed away." },
+        "tamper_count": { "type": "integer", "minimum": 1, "description": "Re-creations of the overlay in this instance so far (§S7.12)." },
+        "action": { "type": "string", "enum": ["log", "pause", "stop", "blackout"], "description": "tamperAction applied (§S7.12)." },
+        "failure_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "First failed check → action applied." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["overlay_id", "instance", "kind", "check", "tamper_count", "action", "failure_ms", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "CommandReceivedData": {
+      "title": "CommandReceivedData",
+      "description": "data of command_received (§S10.3, §S12.2): A command envelope that passed schema validation (§S12.2 step 1) was received, before the remaining verification steps.",
+      "x-spec": ["S10.3", "S12.2"],
+      "type": "object",
+      "properties": {
+        "command_id": { "type": "string", "minLength": 1, "description": "Envelope id (§S12.2)." },
+        "issuer": { "type": "string", "minLength": 1, "description": "Envelope issuer." },
+        "seq": { "type": "integer", "minimum": 0, "description": "Envelope seq." },
+        "type": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "Command type (§S12.3)." },
+        "transport": { "type": "string", "enum": ["websocket", "sse", "mqtt", "poll"], "description": "Transport that delivered it (§S12.1); push-triggered polls report poll." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["command_id", "issuer", "seq", "type", "transport", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "CommandRejectedData": {
+      "title": "CommandRejectedData",
+      "description": "data of command_rejected (§S10.3, §S12.2, §S7.4): A command, or an in-band, license or API overlay, failed verification (§S12.2 steps 1–5 and 7, §S7.4 rule 9). Not-targeted envelopes are dropped silently and are not reported (§S12.2 step 6).",
+      "x-spec": ["S10.3", "S12.2", "S7.4"],
+      "type": "object",
+      "properties": {
+        "channel": { "type": "string", "enum": ["command", "inband", "license", "api"], "description": "Delivery channel of the rejected item (§S7.5)." },
+        "transport": { "type": "string", "enum": ["websocket", "sse", "mqtt", "poll"], "description": "Command-channel transport; present when channel is command." },
+        "command_id": { "type": ["string", "null"], "minLength": 1, "description": "Command id (envelope id, §S12.2); null when the envelope could not be parsed that far." },
+        "issuer": { "type": ["string", "null"], "minLength": 1, "description": "Issuer of the command (envelope issuer, §S12.2); null when the envelope could not be parsed that far." },
+        "seq": { "type": ["integer", "null"], "minimum": 0, "description": "Envelope seq; null when unknown." },
+        "type": { "type": ["string", "null"], "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "Command type, e.g. overlay.show (§S12.3); null when unknown." },
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Error raised: 6107, 6101, 6102, 6103, 6104, 6001, 6004 or 6006." },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "invalid", "signature-invalid", "key-not-authorised", "expired", "issued-in-future", "outside-window", "replayed", "type-not-allowed",
+            "payload-invalid"
+          ],
+          "description": "Rejection reason, as sent in the ack (§S12.2, §S12.4).",
+          "x-enum-descriptions": {
+            "invalid": "Schema invalid or unsupported v (6107).",
+            "signature-invalid": "JWS invalid, kid unknown or revoked (6101, 6001).",
+            "key-not-authorised": "The key's op claims do not cover purpose, issuer, tenant or type (6101).",
+            "expired": "expiresAt has passed (6102).",
+            "issued-in-future": "issuedAt is later than now + maxClockSkewSec (6102).",
+            "outside-window": "seq at or below high − 1024 (6102).",
+            "replayed": "seq already in the issuer's ledger (6103).",
+            "type-not-allowed": "type not in commands.allowedTypes (6104).",
+            "payload-invalid": "The payload failed validation, e.g. an overlay command (6004, 6006)."
+          }
+        },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["channel", "command_id", "issuer", "seq", "type", "code", "reason", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "CommandExecutedData": {
+      "title": "CommandExecutedData",
+      "description": "data of command_executed (§S10.3, §S12.2, §S12.4): A verified command was dispatched and its handler finished (§S12.2 step 8).",
+      "x-spec": ["S10.3", "S12.2", "S12.4"],
+      "type": "object",
+      "properties": {
+        "command_id": { "type": "string", "minLength": 1, "description": "Envelope id (§S12.2)." },
+        "issuer": { "type": "string", "minLength": 1, "description": "Envelope issuer." },
+        "seq": { "type": "integer", "minimum": 0, "description": "Envelope seq." },
+        "type": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$", "description": "Command type (§S12.3)." },
+        "status": { "type": "string", "enum": ["executed", "failed"], "description": "executed, or failed when the handler threw (ack status failed, 6106)." },
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Error raised when status is failed (6106)." },
+        "latency_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Received → handler finished, monotonic; for commands held until notBefore, from release." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["command_id", "issuer", "seq", "type", "status", "latency_ms", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "RatingCardShownData": {
+      "title": "RatingCardShownData",
+      "description": "data of rating_card_shown (§S10.3, §S18.3, §S18.6): A rating card was displayed (§S7.1 rating-card, §S18).",
+      "x-spec": ["S10.3", "S18.3", "S18.6"],
+      "type": "object",
+      "properties": {
+        "rating_system": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Rating system of the content (ContentRating.system, §S2.1)." },
+        "rating": { "type": "string", "minLength": 1, "description": "Rating value (ContentRating.value), e.g. UA13 (§S18.3)." },
+        "descriptors": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Content descriptors shown (ContentRating.descriptors)." },
+        "trigger": { "type": "string", "enum": ["content-start", "repeat", "after-ad-break", "continuous"], "description": "content-start: programme start; repeat: overlays.ratingCard.repeatEveryMin; after-ad-break: afterAdBreak; continuous: a rating in continuousRatings (§S18.6)." },
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Planned display duration (overlays.ratingCard.durationSec × 1000; 0 for continuous)." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["rating_system", "rating", "descriptors", "trigger", "duration_ms", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "ParentalBlockData": {
+      "title": "ParentalBlockData",
+      "description": "data of parental_block (§S10.3, §S18.3, §S14.6): Parental control blocked the content (7013) or locked the PIN entry.",
+      "x-spec": ["S10.3", "S18.3", "S14.6"],
+      "type": "object",
+      "properties": {
+        "rating_system": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Rating system of the content (ContentRating.system, §S2.1)." },
+        "rating": { "type": "string", "minLength": 1, "description": "Rating value (ContentRating.value), e.g. UA13 (§S18.3)." },
+        "max_allowed_rating": { "type": ["string", "null"], "minLength": 1, "description": "parental.maxAllowedRating in force; null when the block comes from age verification only." },
+        "action": { "type": "string", "enum": ["pin-required", "age-verification-required", "pin-locked"], "description": "pin-required: the PIN dialog opened; age-verification-required: the host's age verification is required (parental.ageVerification); pin-locked: too many wrong PINs, entry locked until locked_until." },
+        "locked_until": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime", "description": "End of the lock from the verification response (lockedUntil); present when action is pin-locked." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["rating_system", "rating", "max_allowed_rating", "action", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "ParentalUnlockData": {
+      "title": "ParentalUnlockData",
+      "description": "data of parental_unlock (§S10.3, §S18.3): Blocked content was unlocked.",
+      "x-spec": ["S10.3", "S18.3"],
+      "type": "object",
+      "properties": {
+        "rating_system": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Rating system of the content (ContentRating.system, §S2.1)." },
+        "rating": { "type": "string", "minLength": 1, "description": "Rating value (ContentRating.value), e.g. UA13 (§S18.3)." },
+        "method": { "type": "string", "enum": ["pin", "age-verification"], "description": "pin: verified at parental.pin.verifyUrl; age-verification: confirmed by the host." },
+        "attempts": { "type": "integer", "minimum": 1, "description": "PIN attempts, the successful one included; 1 for age verification." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["rating_system", "rating", "method", "attempts", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "ConcurrencyDeniedData": {
+      "title": "ConcurrencyDeniedData",
+      "description": "data of concurrency_denied (§S10.3, §S6.7): The concurrency heartbeat answered allow: false (§S6.7); 4020 is raised as well.",
+      "x-spec": ["S10.3", "S6.7"],
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "enum": ["stop-with-message", "pause", "log"], "description": "drm.concurrency.onDenied applied (§S6.7)." },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["action", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "DeviceBlockedData": {
+      "title": "DeviceBlockedData",
+      "description": "data of device_blocked (§S10.3, §S12.3, §S6.10): The device was blocked by a device.block command or a CAS blacklist event (§S12.3, §S6.10); 7012 is raised as well.",
+      "x-spec": ["S10.3", "S12.3", "S6.10"],
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "enum": ["command", "cas"], "description": "command: device.block; cas: CAS bridge blacklist event." },
+        "command_id": { "type": ["string", "null"], "minLength": 1, "description": "Envelope id of the device.block command; null for CAS." },
+        "issuer": { "type": ["string", "null"], "minLength": 1, "description": "Issuer of the command; null for CAS." },
+        "reason": { "type": "string", "minLength": 1, "description": "reason of the command payload, or the CAS vendor reason." },
+        "until": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+            { "type": "null" }
+          ],
+          "description": "End of the block (payload until); null until device.unblock."
+        },
+        "subscriber_id_hash": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Hashed subscriber ID (§S10.10 rule 2): SHA-256 (lower-case hex) of the host's subscriberId as identity.hash client computes it (§S10.6); null when the host supplied no subscriber ID. Compliance-class events carry it in data because compliance batches have no user context."
+        }
+      },
+      "required": ["source", "command_id", "issuer", "reason", "until", "subscriber_id_hash"],
+      "additionalProperties": false
+    },
+    "DownloadStartData": {
+      "title": "DownloadStartData",
+      "description": "data of download_start (§S10.3, §S6.8): An offline download started (OfflineApi.download, §S6.8).",
+      "x-spec": ["S10.3", "S6.8"],
+      "type": "object",
+      "properties": {
+        "download_id": { "type": "string", "minLength": 1, "description": "Download identifier (OfflineApi, §S6.8)." },
+        "content_id": { "type": ["string", "null"], "minLength": 1, "description": "Source.contentId of the download; null when absent." },
+        "bytes_total": { "type": ["integer", "null"], "minimum": 0, "x-unit": "bytes", "description": "Expected size; null when unknown." },
+        "height": { "type": ["integer", "null"], "minimum": 0, "description": "Height of the selected video variant; null for audio-only." },
+        "bitrate_kbps": { "type": ["integer", "null"], "minimum": 0, "x-unit": "kbps", "description": "Declared bandwidth of the selected video variant; null for audio-only." },
+        "key_system": { "type": ["string", "null"], "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name of the persistent license; null for clear content." },
+        "persistent_license": { "type": "boolean", "description": "Whether a persistent license is stored with the download." }
+      },
+      "required": ["download_id", "content_id", "bytes_total", "height", "bitrate_kbps", "key_system", "persistent_license"],
+      "additionalProperties": false
+    },
+    "DownloadProgressData": {
+      "title": "DownloadProgressData",
+      "description": "data of download_progress (§S10.3, §S10.9): Download progress (sampled, §S10.9).",
+      "x-spec": ["S10.3", "S10.9"],
+      "type": "object",
+      "properties": {
+        "download_id": { "type": "string", "minLength": 1, "description": "Download identifier (OfflineApi, §S6.8)." },
+        "bytes_downloaded": { "type": "integer", "minimum": 0, "x-unit": "bytes", "description": "Bytes stored so far." },
+        "bytes_total": { "type": ["integer", "null"], "minimum": 0, "x-unit": "bytes", "description": "Expected size; null when unknown." },
+        "percent": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "x-unit": "percent", "description": "100 × bytes_downloaded / bytes_total; null when bytes_total is null." }
+      },
+      "required": ["download_id", "bytes_downloaded", "bytes_total", "percent"],
+      "additionalProperties": false
+    },
+    "DownloadCompleteData": {
+      "title": "DownloadCompleteData",
+      "description": "data of download_complete (§S10.3, §S6.8): An offline download completed.",
+      "x-spec": ["S10.3", "S6.8"],
+      "type": "object",
+      "properties": {
+        "download_id": { "type": "string", "minLength": 1, "description": "Download identifier (OfflineApi, §S6.8)." },
+        "bytes": { "type": "integer", "minimum": 0, "x-unit": "bytes", "description": "Bytes stored." },
+        "duration_ms": { "type": "integer", "minimum": 0, "x-unit": "ms", "description": "Start → completion, monotonic, pauses included." }
+      },
+      "required": ["download_id", "bytes", "duration_ms"],
+      "additionalProperties": false
+    },
+    "DownloadFailedData": {
+      "title": "DownloadFailedData",
+      "description": "data of download_failed (§S10.3, §S6.8): An offline download failed (8006 or the underlying error).",
+      "x-spec": ["S10.3", "S6.8"],
+      "type": "object",
+      "properties": {
+        "download_id": { "type": "string", "minLength": 1, "description": "Download identifier (OfflineApi, §S6.8)." },
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Error code of the failure." },
+        "bytes_downloaded": { "type": "integer", "minimum": 0, "x-unit": "bytes", "description": "Bytes stored before the failure." }
+      },
+      "required": ["download_id", "code", "bytes_downloaded"],
+      "additionalProperties": false
+    },
+    "OfflinePlayData": {
+      "title": "OfflinePlayData",
+      "description": "data of offline_play (§S10.3, §S6.8): Playback of a downloaded item started.",
+      "x-spec": ["S10.3", "S6.8"],
+      "type": "object",
+      "properties": {
+        "download_id": { "type": "string", "minLength": 1, "description": "Download identifier (OfflineApi, §S6.8)." },
+        "license_expires_at": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/UtcDateTime" },
+            { "type": "null" }
+          ],
+          "description": "Expiry of the persistent license; null for clear content."
+        },
+        "playback_window_s": { "type": ["integer", "null"], "minimum": 0, "x-unit": "s", "description": "Playback window of the license once playback starts; null when unlimited or unknown." }
+      },
+      "required": ["download_id", "license_expires_at", "playback_window_s"],
+      "additionalProperties": false
+    },
+    "ErrorData": {
+      "title": "ErrorData",
+      "description": "data of error (§S10.3, §S13.1): An error of any severity (§S13.1): the error object in snake_case; session_id, position and ts are in the envelope. Never event-sampled (§S10.9). Without diagnostics or analytics consent it is captured through analytics.consent.necessaryEvents only when its severity is fatal (§S10.10).",
+      "x-spec": ["S10.3", "S13.1"],
+      "type": "object",
+      "properties": {
+        "code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Error code (§S13.3)." },
+        "name": { "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerErrorName", "description": "Catalogue name of the code." },
+        "category": { "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerErrorCategory", "description": "Category (§S13.1)." },
+        "severity": { "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerErrorSeverity", "description": "Severity of this occurrence (§S13.1)." },
+        "message": { "type": "string", "minLength": 1, "description": "Developer message, redacted per logging.redact (§S11)." },
+        "platform_code": { "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerPlatformCode", "description": "Namespaced native error, when there is one (§S13.1)." },
+        "http_status": { "type": "integer", "minimum": 100, "maximum": 599, "description": "HTTP status, when the error comes from an HTTP response." },
+        "url": { "type": "string", "minLength": 1, "description": "URL of the failed request with redacted query parameters (§S11); identifier macros never appear in URLs (§S4.5)." },
+        "vast_code": { "type": "integer", "minimum": 100, "maximum": 999, "description": "IAB VAST error code, on 5xxx errors." },
+        "key_system": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable key-system name, on DRM errors." },
+        "retryable": { "type": "boolean", "description": "Catalogue retryable value for the code." },
+        "attempts": { "type": "integer", "minimum": 0, "description": "Attempts of the failed operation, the first included (§S13.1)." },
+        "retried": { "type": "boolean", "description": "True when an automatic retry (§S13.4) follows this error; a playing event with cause retry then marks the recovery." },
+        "support_code": { "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerSupportCode", "description": "Support code shown to the viewer (§S13.1)." },
+        "user_message_key": { "$ref": "https://openplayer.dev/schemas/error-object/v1.json#/$defs/OpenPlayerUserMessageKey", "description": "End-user message key (§S13.5)." },
+        "cause_code": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode", "description": "Code of the cause, when the cause is an OpenPlayer error." },
+        "cause_message": { "type": "string", "minLength": 1, "description": "Message of the cause, when there is one." }
+      },
+      "required": ["code", "name", "category", "severity", "message", "retryable", "attempts", "retried", "support_code", "user_message_key"],
+      "additionalProperties": false
+    },
+    "CapabilityReportData": {
+      "title": "CapabilityReportData",
+      "description": "data of capability_report (§S10.3, §S6.3, §S18.0, §S19.6): Device capabilities, once per install and once per package version (§S10.3, §S10.11 #13); outside any session.",
+      "x-spec": ["S10.3", "S6.3", "S18.0", "S19.6"],
+      "type": "object",
+      "properties": {
+        "reason": { "type": "string", "enum": ["install", "version-change"], "description": "install: first run after installation (or after identifiers were reset); version-change: the package version differs from the last report." },
+        "engines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AnalyticsEngineInfo", "description": "An engine." },
+          "minItems": 1,
+          "description": "Engines and their capability flags (§S5)."
+        },
+        "video_codecs": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "description": "RFC 6381 video codec strings of the platform probe list reported decodable." },
+        "audio_codecs": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "description": "RFC 6381 audio codec strings reported decodable." },
+        "hdr": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AnalyticsHdrFormat", "description": "An HDR format." },
+          "uniqueItems": true,
+          "description": "HDR formats the display path supports."
+        },
+        "hdcp": {
+          "oneOf": [{ "$ref": "#/$defs/AnalyticsHdcpVersion" }, { "type": "null" }],
+          "description": "HDCP version of the current output; null when unknown."
+        },
+        "key_systems": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CapabilityReportKeySystem", "description": "A probed key system." },
+          "description": "Probe results (§S6.3), one entry per key system with every supported candidate."
+        },
+        "overlay_scope": { "type": "string", "enum": ["player", "app", "system"], "description": "Highest overlay host scope the device achieves (§S7.6)." },
+        "compat_workarounds": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }, "uniqueItems": true, "description": "IDs of the compatibility workarounds loaded (§S19.6)." },
+        "preset_conflicts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CapabilityReportPresetConflict", "description": "A conflict." },
+          "description": "Conflicting compliance-profile presets and the stricter value kept (§S18.0)."
+        }
+      },
+      "required": [
+        "reason", "engines", "video_codecs", "audio_codecs", "hdr", "hdcp", "key_systems", "overlay_scope", "compat_workarounds", "preset_conflicts"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryWarningData": {
+      "title": "MemoryWarningData",
+      "description": "data of memory_warning (§S10.3, §S10.11): The OS signalled memory pressure (§S10.11 #16); 9008 is raised as well.",
+      "x-spec": ["S10.3", "S10.11"],
+      "type": "object",
+      "properties": {
+        "level": { "type": "string", "enum": ["moderate", "low", "critical"], "description": "moderate: Android TRIM_MEMORY_RUNNING_MODERATE and equivalents; low: TRIM_MEMORY_RUNNING_LOW, iOS didReceiveMemoryWarning; critical: TRIM_MEMORY_RUNNING_CRITICAL and imminent termination." },
+        "used_mb": { "type": ["number", "null"], "minimum": 0, "x-unit": "MB", "description": "Memory used by the app or page when known; null otherwise." },
+        "limit_mb": { "type": ["number", "null"], "minimum": 0, "x-unit": "MB", "description": "Memory limit when the platform exposes one (e.g. Roku roAppMemoryMonitor); null otherwise." }
+      },
+      "required": ["level", "used_mb", "limit_mb"],
+      "additionalProperties": false
+    },
+    "ThermalWarningData": {
+      "title": "ThermalWarningData",
+      "description": "data of thermal_warning (§S10.3, §S10.11): The thermal state changed and the new or previous state is not nominal (§S10.11 #16). Android statuses map NONE → nominal, LIGHT and MODERATE → fair, SEVERE → serious, CRITICAL and above → critical.",
+      "x-spec": ["S10.3", "S10.11"],
+      "type": "object",
+      "properties": {
+        "state": { "type": "string", "enum": ["nominal", "fair", "serious", "critical"], "description": "Thermal state after the change (Apple ProcessInfo.ThermalState names)." },
+        "previous_state": { "type": "string", "enum": ["nominal", "fair", "serious", "critical"], "description": "Thermal state before the change." }
+      },
+      "required": ["state", "previous_state"],
+      "additionalProperties": false
+    },
+    "DecoderResetData": {
+      "title": "DecoderResetData",
+      "description": "data of decoder_reset (§S10.3, §S3): The decoder or pipeline was reset (§S3 rule 3 step d, 3001 recovery, surface loss).",
+      "x-spec": ["S10.3", "S3"],
+      "type": "object",
+      "properties": {
+        "reason": { "type": "string", "enum": ["error", "surface-loss", "resource-reclaimed", "stall-recovery", "format-change", "other"], "description": "Why the reset happened." },
+        "decoder": { "type": ["string", "null"], "minLength": 1, "description": "Decoder name reported by the engine (EngineStats decoder name, §S5); null when unknown." },
+        "code": {
+          "oneOf": [
+            { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ErrorCode" },
+            { "type": "null" }
+          ],
+          "description": "Error that caused the reset; null when none."
+        }
+      },
+      "required": ["reason", "decoder", "code"],
+      "additionalProperties": false
+    },
+    "AbrDecisionData": {
+      "title": "AbrDecisionData",
+      "description": "data of abr_decision (§S10.3, §S5.1, §S10.11): One ABR decision (§S5.1), sampled at analytics.abrTrace.sampleRate when analytics.abrTrace.enabled (§S10.11 #30).",
+      "x-spec": ["S10.3", "S5.1", "S10.11"],
+      "type": "object",
+      "properties": {
+        "algorithm": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "streaming.abr.algorithm in force (dynamic, bola, throughput, bba, l2a, lolp, robust-mpc, soda or a plugin ID)." },
+        "rule": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Rule that decided: throughput, bola, bba, l2a, lolp, robust-mpc, soda, abandonment, dropped-frames, cap, startup, or a plugin rule name." },
+        "buffer_s": { "type": "number", "x-unit": "s", "minimum": 0, "description": "Forward buffer at decision time." },
+        "throughput_kbps": { "type": "integer", "minimum": 0, "x-unit": "kbps", "description": "Throughput estimate used (the lower of the dual EWMA, §S5.1 rule 1)." },
+        "chosen_rung": { "type": "integer", "minimum": 0, "description": "Index of the chosen rung, 0 = lowest bitrate." },
+        "chosen_bitrate_kbps": { "type": "integer", "minimum": 0, "x-unit": "kbps", "description": "Declared bandwidth of the chosen rung." },
+        "previous_rung": { "type": ["integer", "null"], "minimum": 0, "description": "Index of the previous rung; null for the first decision." },
+        "ladder_size": { "type": "integer", "minimum": 1, "description": "Rungs in the ladder after filtering." },
+        "max_height": { "type": ["integer", "null"], "minimum": 0, "description": "Height cap applied after the algorithm (§S5.1 rule 4); null when none." },
+        "max_bitrate_kbps": { "type": ["integer", "null"], "minimum": 0, "x-unit": "kbps", "description": "Bitrate cap applied after the algorithm; null when none." }
+      },
+      "required": [
+        "algorithm", "rule", "buffer_s", "throughput_kbps", "chosen_rung", "chosen_bitrate_kbps", "previous_rung", "ladder_size", "max_height",
+        "max_bitrate_kbps"
+      ],
+      "additionalProperties": false
+    },
+    "CustomData": {
+      "title": "CustomData",
+      "description": "data of custom (§S10.3, §S2.1): A host event from analytics.track(name, props).",
+      "x-spec": ["S10.3", "S2.1"],
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "description": "Event name chosen by the host." },
+        "props": {
+          "type": "object",
+          "description": "Extension point: host properties, snake_case keys with scalar values.",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" },
+          "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+        }
+      },
+      "required": ["name", "props"],
+      "additionalProperties": false
+    }
+  }
+}

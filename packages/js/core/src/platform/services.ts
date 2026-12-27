@@ -278,11 +278,47 @@ export interface DisplayService {
   release?(): void;
 }
 
+// ---------------------------------------------------------------- command-channel streams (§S12.1)
+
+/** A WebSocket connection (browser WebSocket, `ws` in Node). Text frames only. */
+export interface SocketLike {
+  send(text: string): void;
+  close(code?: number, reason?: string): void;
+  onopen: (() => void) | null;
+  onmessage: ((text: string) => void) | null;
+  onclose: ((code: number, reason: string) => void) | null;
+  onerror: ((message: string) => void) | null;
+}
+
+/** A streaming HTTP response (Server-Sent Events). */
+export interface StreamResponse {
+  status: number;
+  /** Header names in lower case. */
+  headers: Record<string, string>;
+  /** Next chunk of text, or null at the end of the stream. */
+  read(): Promise<string | null>;
+  cancel(): void;
+}
+
+export interface NetworkStreams {
+  /** Opens a WebSocket with these subprotocols; `headers` are sent only where the platform can (not browsers). */
+  webSocket?(url: string, protocols: string[], headers: Record<string, string>): SocketLike;
+  /** Streaming GET (SSE): resolves with the status and headers, then the body chunk by chunk. */
+  stream?(req: HttpRequestInit): Promise<StreamResponse>;
+  /** False where WebSocket requests cannot carry headers (browsers): the token travels in the auth message. */
+  readonly webSocketHeaders: boolean;
+}
+
 // ---------------------------------------------------------------- the bundle
 
 export interface PlatformServices {
   readonly http: HttpService;
   readonly storage: StorageService;
+  /**
+   * Encrypted storage (§S16.5) for persisted EMM-class commands, the inbox, held commands, the ledger, acks and the
+   * device block; absent: `storage` is used.
+   */
+  readonly secureStorage?: StorageService;
   readonly crypto: CryptoService;
   readonly clock: ClockService;
   readonly device: DeviceService;
@@ -291,6 +327,10 @@ export interface PlatformServices {
   readonly display?: DisplayService;
   /** DRM probe and HDCP queries (§S6.3, §S6.5); absent on platforms without a CDM. */
   readonly drm?: DrmPlatform;
+  /** WebSocket and streaming HTTP for the command channel (§S12.1); absent: only the poll transport works. */
+  readonly streams?: NetworkStreams;
+  /** The platform's overlay host (§S7.6); absent: overlays are scheduled and proved but not drawn. */
+  readonly overlayHost?: import("../overlay/render.js").OverlayRenderer;
 }
 
 /** An in-memory StorageService (fallback when the platform storage is unavailable; tests). */

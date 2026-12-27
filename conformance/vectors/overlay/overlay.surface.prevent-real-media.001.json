@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.surface.prevent-real-media.001",
+  "title": "§S7.15 prevent (web): while a compliance overlay is scheduled the video disables system picture-in-picture and remote playback",
+  "spec": ["S7.15", "S19.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["realMedia", "format:dash", "overlayDom"],
+  "clock": "real",
+  "config": {
+    "$ref": "configs/base.json",
+    "playback": { "muted": true },
+    "overlays": {
+      "unrenderableSurface": "prevent",
+      "fingerprint": {
+        "enabled": true,
+        "template": "${device.idShort}",
+        "minChars": 8,
+        "schedule": { "intervalSec": 60, "durationSec": 30, "jitterSec": 0, "initialDelaySec": 0 }
+      }
+    }
+  },
+  "source": "stream:dash-clear-vod",
+  "steps": [
+    { "call": "load", "saveAs": "load1", "timeoutMs": 20000 },
+    { "call": "play", "saveAs": "play1", "timeoutMs": 20000 },
+    { "waitFor": { "event": "overlay:shown", "match": { "id": "schedule.fingerprint" } }, "timeoutMs": 20000 },
+    { "sleepMs": 1200, "comment": "the host applies the policy on show and at every 500 ms check" }
+  ],
+  "expect": {
+    "overlayHost": {
+      "scope": "player",
+      "pipDisabled": true,
+      "remotePlaybackDisabled": true,
+      "instances": { "$contains": { "id": "schedule.fingerprint", "kind": "fingerprint" } }
+    }
+  }
+}

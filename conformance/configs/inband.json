@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openplayer.dev/schemas/config/v1.json",
+  "$ref": "configs/base.json",
+  "streaming": { "stallWatchdogMs": 3600000 },
+  "security": {
+    "trustedKeys": [
+      { "id": "test-root-2026", "kid": "test-root-2026", "alg": "EdDSA", "crv": "Ed25519", "x": "zVSc8waDameDE6o30rITWyOF4tufAcD0xy-NwpZL2N4" }
+    ],
+    "keysetUrl": "cmd:keyset"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.transport.poll-alongside.001",
+  "title": "§S12.1: a poll entry after the primary runs alongside it as a safety net",
+  "spec": ["S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:websocket"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": {
+      "transports": [{ "type": "websocket", "url": "cmd:ws" }, { "type": "poll", "url": "cmd:poll", "intervalSec": 60 }]
+    }
+  },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} }, "via": "poll" },
+    { "command": { "type": "ping", "payload": {} }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "set",
+      "types": ["command:received"],
+      "items": [
+        { "type": "command:received", "match": { "id": "cmd-1", "transport": "poll" } },
+        { "type": "command:received", "match": { "id": "cmd-2", "transport": "websocket" } }
+      ]
+    }
+  }
+}

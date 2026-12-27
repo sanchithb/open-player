@@ -1,0 +1,56 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.transport.websocket.001",
+  "title": "§S12.1 websocket: subprotocol openplayer.cmd.v1, an auth message first, commands as command messages",
+  "spec": ["S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:websocket"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "overlay.show",
+        "payload": {
+          "id": "via-ws",
+          "kind": "osd",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "OVER WEBSOCKET" }
+        }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "command:received", "match": { "id": "cmd-1", "transport": "websocket" } },
+        { "type": "overlay:shown", "match": { "id": "via-ws", "source": "command" } }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "urlPattern": "/cmd/command\\.transport\\.websocket\\.001/ws$",
+        "headers": { "sec-websocket-protocol": { "$regex": "openplayer\\.cmd\\.v1" } }
+      },
+      { "method": "WS", "body": { "type": "auth", "deviceId": "conformance-device-0001", "cursor": null } }
+    ],
+    "analytics": [{ "event": "command_received", "data": { "command_id": "cmd-1", "transport": "websocket" } }]
+  }
+}

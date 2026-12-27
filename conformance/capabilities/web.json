@@ -37,7 +37,18 @@
             "errorMapping:gstreamer",
             "errorMapping:tizen-avplay",
             "errorMapping:roku",
-            "errorMapping:harmony"
+            "errorMapping:harmony",
+            "appLifecycle",
+            "overlayInput",
+            "overlaySurface",
+            "overlayDom",
+            "overlayTamper",
+            "overlayScheduler",
+            "inbandOverlays",
+            "commandChannel",
+            "commandTransport:websocket",
+            "commandTransport:sse",
+            "commandTransport:poll"
           ]
         }
       }
@@ -80,14 +91,38 @@
             "format:hls",
             "engineFormat:shaka.dash",
             "engineFormat:shaka.hls",
-            "engineFormat:native.hls"
+            "engineFormat:native.hls",
+            "appLifecycle",
+            "overlayInput",
+            "overlaySurface",
+            "overlayDom",
+            "overlayTamper",
+            "overlayScheduler",
+            "inbandOverlays",
+            "commandChannel",
+            "commandTransport:websocket",
+            "commandTransport:sse",
+            "commandTransport:poll"
           ]
         },
         "in-it-rules-2021": {
           "required": [
             "overlayScope:app"
           ],
-          "optional": []
+          "optional": [
+            "ackCapture",
+            "appLifecycle",
+            "overlayInput",
+            "overlaySurface",
+            "overlayDom",
+            "overlayTamper",
+            "overlayScheduler",
+            "inbandOverlays",
+            "commandChannel",
+            "commandTransport:websocket",
+            "commandTransport:sse",
+            "commandTransport:poll"
+          ]
         }
       }
     },
@@ -116,7 +151,19 @@
             "format:hls",
             "engineFormat:shaka.dash",
             "engineFormat:shaka.hls",
-            "engineFormat:native.hls"
+            "engineFormat:native.hls",
+            "ackCapture",
+            "appLifecycle",
+            "overlayInput",
+            "overlaySurface",
+            "overlayDom",
+            "overlayTamper",
+            "overlayScheduler",
+            "inbandOverlays",
+            "commandChannel",
+            "commandTransport:websocket",
+            "commandTransport:sse",
+            "commandTransport:poll"
           ]
         }
       }

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule8-expired-not-before.001",
+  "title": "§S7.4 rule 8: an expired overlay is not shown (6002); one with notBefore in the future is held until then",
+  "spec": ["S7.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "old",
+          "kind": "osd",
+          "timing": { "durationMs": 5000, "expiresAt": "2026-12-18T09:59:00.000Z" },
+          "content": { "text": "TOO LATE" }
+        }
+      ],
+      "expectError": 6002
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "later",
+          "kind": "osd",
+          "timing": { "durationMs": 5000, "notBefore": "2026-12-18T10:00:30.000Z" },
+          "content": { "text": "NOT YET" }
+        }
+      ]
+    },
+    { "advanceMs": 29999 },
+    {
+      "assert": {
+        "events": {
+          "mode": "subsequence",
+          "items": [],
+          "absent": [{ "type": "overlay:shown", "match": { "id": "later" } }]
+        }
+      }
+    },
+    { "advanceMs": 1 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "later", "instance": 1 } }]
+    },
+    "analytics": [{ "event": "overlay_displayed", "count": 0, "data": { "overlay_id": "old" } }]
+  }
+}

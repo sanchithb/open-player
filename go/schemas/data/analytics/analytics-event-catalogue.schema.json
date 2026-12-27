@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openplayer.dev/schemas/analytics-event-catalogue/v1.json",
+  "title": "AnalyticsEventCatalogue",
+  "description": "The analytics event catalogue (§S10.3) as data: per event its group, classes (§S10.7 rule 0), consent category per class (§S10.10 rule 1), criticality, sampling and data type. Its normative instance is schemas/analytics/event-catalogue.json; schemas/analytics/check-analytics.mjs checks it against plan.md and the analytics schemas.",
+  "x-spec": "S10.3",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string", "const": "https://openplayer.dev/schemas/analytics-event-catalogue/v1.json", "description": "Identifies the schema of this data file (schemas/README.md rule 11)." },
+    "specVersion": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion", "description": "Spec version the catalogue describes (§S20)." },
+    "schema": { "type": "string", "minLength": 1, "pattern": "^openplayer\\.analytics/1\\.(0|[1-9][0-9]*)$", "description": "Analytics schema version the events belong to (AnalyticsBatch.schema)." },
+    "groups": { "type": "array", "items": { "$ref": "#/$defs/AnalyticsEventGroup" }, "minItems": 1, "description": "Event groups in §S10.3 order." },
+    "events": { "type": "array", "items": { "$ref": "#/$defs/AnalyticsEventCatalogueEntry" }, "minItems": 1, "description": "Every event, in group order; names are unique." }
+  },
+  "required": ["$schema", "specVersion", "schema", "groups", "events"],
+  "additionalProperties": false,
+  "$defs": {
+    "AnalyticsEventGroupId": { "title": "AnalyticsEventGroupId", "description": "Group of §S10.3.", "type": "string", "enum": ["session", "play-pause", "seeking", "buffering", "quality-tracks", "display", "periodic", "drm", "live-tv", "ui", "ads", "overlays-commands", "policy", "offline", "diagnostics", "custom"] },
+    "AnalyticsEventGroup": {
+      "title": "AnalyticsEventGroup",
+      "description": "A §S10.3 group.",
+      "x-spec": "S10.3",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/AnalyticsEventGroupId", "description": "Group identifier." },
+        "title": { "type": "string", "minLength": 1, "description": "Group name as in §S10.3." }
+      },
+      "required": ["id", "title"],
+      "additionalProperties": false
+    },
+    "AnalyticsEventCatalogueEntry": {
+      "title": "AnalyticsEventCatalogueEntry",
+      "description": "One analytics event (§S10.3).",
+      "x-spec": "S10.3",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "Event name, snake_case (§S1)." },
+        "group": { "$ref": "#/$defs/AnalyticsEventGroupId", "description": "§S10.3 group." },
+        "classes": {
+          "type": "array",
+          "items": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/DataPurpose" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Data classes of the event; a sink receives it only when its purpose is one of them (§S10.7 rule 0)."
+        },
+        "consentByClass": {
+          "type": "object",
+          "description": "Consent category that gates the event for sinks of each of its classes (§S10.10 rule 1): analytics → analytics, advertising → advertising, diagnostics → diagnostics, compliance → necessary.",
+          "propertyNames": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/DataPurpose" },
+          "additionalProperties": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/ConsentCategory" },
+          "minProperties": 1
+        },
+        "critical": { "type": "boolean", "description": "Flushed immediately, never sampled, kept under queue.maxCriticalEvents and dead-lettered on 400 by critical sinks (§S10.7 rules 2–4): error, session_end and every compliance-class event." },
+        "sampleable": { "type": "boolean", "description": "Whether event sampling (analytics.sampling.events) may apply: only the high-volume events timeupdate, volume_change, abr_decision and download_progress (§S10.9)." },
+        "dataType": { "type": "string", "minLength": 1, "pattern": "^[A-Z][A-Za-z0-9]*Data$", "description": "Title of the data schema in analytics-batch $defs (generated type name)." },
+        "spec": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^S[0-9]{1,2}(\\.[0-9]{1,2})?$" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Defining sections; S10.3 first for events of the §S10.3 table, otherwise the section that defines the event."
+        },
+        "since": { "$ref": "https://openplayer.dev/schemas/common/v1.json#/$defs/SpecVersion", "description": "Spec version that introduced the event." },
+        "description": { "type": "string", "minLength": 1, "description": "When the event is emitted." }
+      },
+      "required": ["name", "group", "classes", "consentByClass", "critical", "sampleable", "dataType", "spec", "since", "description"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.overlay-clear.001",
+  "title": "§S12.3 overlay.clear removes the issuer's overlays, optionally only one layer or kind",
+  "spec": ["S12.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:websocket", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "overlay.show",
+        "payload": { "id": "c-osd", "kind": "osd", "timing": { "durationMs": 60000 }, "content": { "text": "OSD" } }
+      },
+      "via": "websocket"
+    },
+    {
+      "command": {
+        "type": "overlay.show",
+        "payload": {
+          "id": "c-ticker",
+          "kind": "ticker",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "TICKER" },
+          "motion": { "type": "scroll" }
+        }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    { "command": { "type": "overlay.clear", "payload": { "layer": "ticker" } }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:hidden", "match": { "id": "c-ticker", "reason": "removed" } }],
+      "absent": [{ "type": "overlay:hidden", "match": { "id": "c-osd" } }]
+    },
+    "rects": { "mode": "exact", "items": [{ "id": "c-osd" }] }
+  }
+}

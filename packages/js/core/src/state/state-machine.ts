@@ -410,7 +410,8 @@ export class PlaybackStateMachine {
     return d.promise;
   }
 
-  pause(): void {
+  /** pause(); `reason` is reported in the `pause` event (§S2.2): api for API calls, command or system for player-initiated pauses. */
+  pause(reason: string = "api"): void {
     switch (this.st) {
       case "destroyed":
         throw this.err(9010, "pause() on a destroyed player");
@@ -419,7 +420,7 @@ export class PlaybackStateMachine {
         if (this.playIntent) {
           this.clearIntent(true);
           this.starting = false;
-          this.emit("pause", { reason: "api" });
+          this.emit("pause", { reason });
         }
         return;
       case "playing":
@@ -427,7 +428,7 @@ export class PlaybackStateMachine {
         this.cancelTimers();
         this.o.engine.pause();
         this.setState("paused");
-        this.emit("pause", { reason: "api" });
+        this.emit("pause", { reason });
         return;
       case "buffering":
         this.clearIntent(true);
@@ -435,13 +436,13 @@ export class PlaybackStateMachine {
         this.o.engine.pause();
         this.leaveBuffering();
         this.setState("paused");
-        this.emit("pause", { reason: "api" });
+        this.emit("pause", { reason });
         return;
       case "seeking":
         if (this.playIntent) {
           this.clearIntent(true);
           this.o.engine.pause();
-          this.emit("pause", { reason: "api" });
+          this.emit("pause", { reason });
         }
         return;
       default:

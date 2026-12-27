@@ -1,0 +1,72 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.rating.continuous.001",
+  "title": "§S18.6 rating card: a value in continuousRatings stays for the whole programme (trigger continuous, duration_ms 0)",
+  "spec": ["S7.10", "S18.6"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "scriptedEngine", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": {
+      "ratingCard": { "style": "kr-circle", "continuousRatings": ["19"], "position": "top-right", "repeatEveryMin": 1 }
+    }
+  },
+  "source": {
+    "url": "https://media.example.com/vod/bbb/manifest.mpd",
+    "type": "dash",
+    "contentId": "bbb",
+    "rating": { "system": "kr-kcsc", "value": "19" }
+  },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    { "advanceMs": 150000, "comment": "2.5 min: beyond durationSec (10 s) and two repeat periods (repeatEveryMin 1)" }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "schedule.rating-card", "kind": "rating-card" } }],
+      "absent": [{ "type": "overlay:hidden", "match": { "id": "schedule.rating-card" } }]
+    },
+    "analytics": [
+      {
+        "event": "rating_card_shown",
+        "data": { "rating": "19", "trigger": "continuous", "duration_ms": 0 },
+        "count": 1
+      }
+    ],
+    "rects": { "mode": "exact", "items": [{ "id": "schedule.rating-card", "layer": "rating" }] }
+  }
+}

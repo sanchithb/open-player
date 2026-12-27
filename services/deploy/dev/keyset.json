@@ -1,0 +1,14 @@
+{
+  "keys": [
+    { "jwk": "../../../conformance/fixtures/keys/test-cfg-2026.public.jwk.json",
+      "nbf": "2026-12-01T00:00:00Z", "exp": "2027-12-01T00:00:00Z",
+      "op": { "purposes": ["config"], "tenants": ["example-in"] } },
+    { "jwk": "../../../conformance/fixtures/keys/test-cmd-2026.public.jwk.json",
+      "nbf": "2026-12-01T00:00:00Z", "exp": "2027-12-01T00:00:00Z",
+      "op": { "purposes": ["command"], "tenants": ["example-in"], "issuers": ["sms.example.com"],
+              "types": ["overlay.*", "message.*", "markers.*", "ping", "player.*", "device.*", "config.*", "logs.upload"] } },
+    { "jwk": "../../../conformance/fixtures/keys/test-ovl-2026.public.jwk.json",
+      "nbf": "2026-12-01T00:00:00Z", "exp": "2027-12-01T00:00:00Z",
+      "op": { "purposes": ["overlay"], "tenants": ["example-in"] } }
+  ]
+}

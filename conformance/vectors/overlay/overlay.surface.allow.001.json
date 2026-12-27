@@ -1,0 +1,70 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.surface.allow.001",
+  "title": "§S7.15 allow: moving to a surface overlays cannot reach raises 6009 and hides instances (unrenderable-surface) until it ends",
+  "spec": ["S7.15", "S7.13"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "overlaySurface", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "unrenderableSurface": "allow" }
+  },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-s",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 10000 },
+          "content": { "text": "SUB-0012345678" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 2000 },
+    { "surface": { "surface": "pip", "on": true } },
+    { "advanceMs": 3000 },
+    { "surface": { "surface": "pip", "on": false } },
+    { "advanceMs": 0 },
+    { "advanceMs": 8000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "fp-s" } },
+        { "type": "warning", "match": { "code": 6009 } },
+        { "type": "overlay:hidden", "match": { "id": "fp-s", "reason": "unrenderable-surface" } },
+        { "type": "overlay:shown", "match": { "id": "fp-s", "instance": 1 } },
+        { "type": "overlay:hidden", "match": { "id": "fp-s", "reason": "expired" } }
+      ]
+    },
+    "errors": [6009],
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "fp-s", "hidden_reason": "unrenderable-surface", "duration_ms": 2000 },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "fp-s", "hidden_reason": "expired", "duration_ms": 8000 },
+        "count": 1
+      }
+    ]
+  }
+}

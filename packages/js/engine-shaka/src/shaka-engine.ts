@@ -159,8 +159,11 @@ export class ShakaEngine implements EngineAdapter {
       const d = (e as Event & { detail?: unknown }).detail;
       if (d) this.emit(metadataFromRegion(d as never, this.format === "hls", (t) => this.utcAt(t)));
     });
+    // Only ID3 frames: Shaka also reports every HLS DATERANGE attribute as a `metadata` event (metadataType = CLASS),
+    // which the daterange source already covers through timelineregionadded (§S5).
     on(p, "metadata", (e) => {
-      const m = e as Event & { startTime?: number; endTime?: number | null; payload?: unknown };
+      const m = e as Event & { startTime?: number; endTime?: number | null; payload?: unknown; metadataType?: string };
+      if (m.metadataType !== undefined && m.metadataType !== "org.id3") return;
       if (typeof m.startTime === "number" && m.payload) this.emit(metadataFromId3(m.startTime, m.endTime, m.payload as never, (t) => this.utcAt(t)));
     });
     on(v, "playing", () => this.onPlaying());

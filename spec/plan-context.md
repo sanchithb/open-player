@@ -247,6 +247,8 @@ open-player/
 │                                  clickhouse/ (DDL), grafana/ (dashboards)
 ├─ tools/                        ← op-cli (Go): validate/sign config and commands, inject in-band
 │                                  overlay/marker events, thumbnails/BIF, fingerprint detector
+├─ go/                           ← shared Go module: JCS, JOSE, keysets, signature profiles, embedded
+│                                  schemas; used by tools/op-cli and services/ (go.work at the root)
 ├─ samples/                      ← one runnable app per platform
 ├─ docs/                         ← Docusaurus site, ADRs, RFCs, per-platform guides
 └─ .github/                      ← CI workflows, CODEOWNERS, templates, security policy

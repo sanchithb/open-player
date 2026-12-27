@@ -1,0 +1,49 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.device-block-until.001",
+  "title": "§S12.3 device.block with until lifts itself at that time",
+  "spec": ["S12.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:websocket", "virtualClock", "ackCapture", "scriptedEngine"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    {
+      "command": {
+        "type": "device.block",
+        "payload": { "reason": "maintenance", "message": "Back in a minute", "until": "2026-12-18T10:01:00.000Z" }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "call": "load", "expectError": 7012 },
+    { "advanceMs": 60000 },
+    { "call": "load", "await": false, "saveAs": "load2" },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [],
+          "text": []
+        }
+      ]
+    },
+    { "waitFor": { "call": "load2" } }
+  ],
+  "expect": { "results": [{ "pointer": "/load2/status", "match": "fulfilled" }] }
+}

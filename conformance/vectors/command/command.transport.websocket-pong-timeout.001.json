@@ -1,0 +1,42 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.transport.websocket-pong-timeout.001",
+  "title": "§S12.1 websocket: a ping every 30 s; no pong within 10 s means the connection is down, and the client reconnects",
+  "spec": ["S12.1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:websocket"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "commandServer": { "pong": false } },
+    { "advanceMs": 30000, "comment": "the client pings" },
+    { "sleepMs": 300 },
+    { "advanceMs": 9999 },
+    { "sleepMs": 300 },
+    { "assert": { "requests": [{ "method": "WS", "body": { "type": "auth" }, "count": 1 }] } },
+    { "advanceMs": 1, "comment": "10 s without pong: down" },
+    { "sleepMs": 300 },
+    { "advanceMs": 1200, "comment": "reconnect after 1 s × U(0.8, 1.2)" },
+    { "sleepMs": 500 }
+  ],
+  "expect": {
+    "requests": [
+      { "method": "WS", "body": { "type": "ping" }, "count": 1 },
+      { "method": "WS", "body": { "type": "auth", "cursor": "c1" }, "count": 1 }
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.fresh-position-seed42.001",
+  "title": "§S7.7 rule 4: each instance of a random-layout overlay gets a fresh position (layout drawn before the jitter, seed 42)",
+  "spec": ["S7.7", "S7.8", "S1"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "seededRandom", "fixedTextMetrics", "analyticsCapture"],
+  "seed": 42,
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "hop",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 1000, "repeat": { "count": 2, "intervalMs": 5000, "jitterMs": 0 } },
+          "content": { "text": "RANDOM PLACE" },
+          "layout": { "mode": "random", "avoid": [] }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 6000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown"],
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "hop", "instance": 1 } },
+        { "type": "overlay:shown", "match": { "id": "hop", "instance": 2 } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "hop", "instance": 1, "shown_at": "2026-12-18T10:00:00.000Z" },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "hop", "instance": 2, "shown_at": "2026-12-18T10:00:05.000Z" },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "hop",
+          "instance": 1,
+          "rect": {
+            "x": { "approx": 0.555966, "tol": 0.0001 },
+            "y": { "approx": 0.158305, "tol": 0.0001 },
+            "w": { "approx": 0.1341, "tol": 0.0001 },
+            "h": { "approx": 0.0464, "tol": 0.0001 },
+            "anchor": "video"
+          }
+        },
+        "count": 1
+      },
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "hop",
+          "instance": 2,
+          "rect": { "x": { "approx": 0.674162, "tol": 0.0001 }, "y": { "approx": 0.117525, "tol": 0.0001 } }
+        },
+        "count": 1
+      }
+    ]
+  },
+  "notes": [
+    "Box of the 12 code points of RANDOM PLACE with fixed text metrics: 257.472 × 50.112 px; R = (96, 54, 1728, 972) (as in overlay.fingerprint.random-placement.001).",
+    "Draws (seed 42): instance 1 x #1, y #2, then the jitter of instance 2 #3 (jitterMs 0 still draws); instance 2 x #4, y #5.",
+    "Instance 1: x = 96 + 0.6606156826 × 1470.528 = 1067.4539 → 0.555966, y = 54 + 0.1268800497 × 921.888 = 170.9692 → 0.158305; instance 2: x = 96 + 0.8149393797 × 1470.528 → 0.674162, y = 54 + 0.0791056156 × 921.888 → 0.117525."
+  ]
+}

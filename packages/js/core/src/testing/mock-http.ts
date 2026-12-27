@@ -39,6 +39,11 @@ export class MockHttp implements HttpService {
   private routes: Array<MockRoute & { used: number }> = [];
   readonly captured: CapturedRequest[] = [];
   private clockRef: Clock | null = null;
+  /**
+   * Answers requests no route matches (the agents pass the runner's command server, §S12.1, and the media server
+   * through to the real network); null: a network error as before.
+   */
+  fallback: ((req: HttpRequestInit) => Promise<HttpResponseData> | null) | null = null;
 
   /** The clock of the player being created or running (delays and capture times use it). */
   setClock(clock: Clock): void {
@@ -99,7 +104,13 @@ export class MockHttp implements HttpService {
     };
     this.captured.push(record);
     const route = this.find(method, req.url);
-    if (!route) throw new HttpError("network", `no mock route for ${method} ${req.url}`);
+    if (!route) {
+      const real = this.fallback?.(req) ?? null;
+      if (!real) throw new HttpError("network", `no mock route for ${method} ${req.url}`);
+      const res = await real;
+      record.status = res.status;
+      return res;
+    }
     route.used++;
     const r = route.respond;
     await this.delay(r.delayMs ?? 0);

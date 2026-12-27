@@ -62,6 +62,7 @@
         { "$ref": "https://openplayer.dev/schemas/source/v1.json" }
       ]
     },
+    "commandServer": { "$ref": "#/$defs/ConformanceCommandServer", "description": "Keyset and initial behaviour of the runner's command server for this vector (§S12.1). Strings cmd:ws, cmd:sse, cmd:poll, cmd:acks and cmd:keyset anywhere in config, configOverrides, host, call arguments and steps are resolved to the endpoints of this vector's URL space on the command server." },
     "network": {
       "description": "Network trace applied before the first step (§S19.5): net.profile in the agent, or op-netem.",
       "type": ["string", "null"],
@@ -130,7 +131,7 @@
     },
     "ConformanceStep": {
       "title": "ConformanceStep",
-      "description": "One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError) selects its kind; every step may carry comment.",
+      "description": "One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError, command, commandServer, background, tamper, overlayInput, surface) selects its kind; every step may carry comment.",
       "oneOf": [
         { "$ref": "#/$defs/ConformanceCallStep" },
         { "$ref": "#/$defs/ConformanceWaitForStep" },
@@ -146,7 +147,13 @@
         { "$ref": "#/$defs/ConformanceCreateStep" },
         { "$ref": "#/$defs/ConformanceDestroyStep" },
         { "$ref": "#/$defs/ConformanceResetStep" },
-        { "$ref": "#/$defs/ConformanceMapErrorStep" }
+        { "$ref": "#/$defs/ConformanceMapErrorStep" },
+        { "$ref": "#/$defs/ConformanceCommandStep" },
+        { "$ref": "#/$defs/ConformanceCommandServerStep" },
+        { "$ref": "#/$defs/ConformanceBackgroundStep" },
+        { "$ref": "#/$defs/ConformanceTamperStep" },
+        { "$ref": "#/$defs/ConformanceOverlayInputStep" },
+        { "$ref": "#/$defs/ConformanceSurfaceStep" }
       ],
       "x-codegen": "json"
     },
@@ -182,7 +189,7 @@
     },
     "ConformanceWaitCondition": {
       "title": "ConformanceWaitCondition",
-      "description": "What waitFor waits for; exactly one of event, state, analytics and call. event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled.",
+      "description": "What waitFor waits for; exactly one of event, state, analytics, call and ack. ack: at least count (default 1) acknowledgements matching the ack matcher were received by the runner's command server (source server, the default) or captured by the agent (source agent, capture.acks). event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled.",
       "type": "object",
       "properties": {
         "event": { "type": "string", "minLength": 1, "description": "Player event type." },
@@ -190,9 +197,12 @@
         "state": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessPlayerState", "description": "Player state." },
         "analytics": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Analytics event name." },
         "data": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for the analytics event's data member." },
-        "call": { "$ref": "#/$defs/ConformanceSaveName", "description": "saveAs of a call step with await false." }
+        "call": { "$ref": "#/$defs/ConformanceSaveName", "description": "saveAs of a call step with await false." },
+        "ack": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for one acknowledgement {cmdId, issuer, seq, deviceId, status, reason, ts, details} (§S12.4)." },
+        "source": { "type": "string", "enum": ["server", "agent"], "default": "server", "description": "Where ack looks: the runner's command server or capture.acks." },
+        "count": { "type": "integer", "minimum": 1, "default": 1, "description": "Number of matching acknowledgements to wait for." }
       },
-      "oneOf": [{ "required": ["event"] }, { "required": ["state"] }, { "required": ["analytics"] }, { "required": ["call"] }],
+      "oneOf": [{ "required": ["event"] }, { "required": ["state"] }, { "required": ["analytics"] }, { "required": ["call"] }, { "required": ["ack"] }],
       "additionalProperties": false
     },
     "ConformanceWaitForStep": {
@@ -371,6 +381,117 @@
       "required": ["mapError", "saveAs"],
       "additionalProperties": false
     },
+    "ConformanceCommandStep": {
+      "title": "ConformanceCommandStep",
+      "description": "Pushes one command through the runner's command server (§S12.1, conformance/README.md \"Command server\") on the transport via: websocket and sse deliver it to the connected client (or to the next one that connects), poll answers it on the next poll. The runner fills absent envelope members — v 1, id cmd-<n>, seq 1000 + n (n counts the vector's command steps from 1), issuer sms.test, issuedAt harness.now, expiresAt issuedAt + 24 h, target {all: true}, payload {}, ack {required: true, levels: [received, executed, displayed, completed]} — removes the members listed in omit, then signs JCS(envelope without sig) with the test key sign. Command and commandServer steps placed before the first player step run before player.create. raw sends a text message as it is instead (unparseable messages). The step returns once the command is queued.",
+      "type": "object",
+      "properties": {
+        "command": { "type": "object", "x-codegen": "json", "description": "Envelope members (§S12.2); absent members are filled as described above." },
+        "raw": { "type": "string", "description": "A message delivered as it is, instead of an envelope." },
+        "via": { "type": "string", "enum": ["websocket", "sse", "poll"], "description": "Transport; default: the type of the vector's first commands.transports entry." },
+        "sign": { "description": "kid of a test key of conformance/fixtures/keys (default test-cmd-2026), false for no signature, or {kid, corrupt: true} for a signature that does not verify.", "x-codegen": "json" },
+        "omit": { "type": "array", "items": { "type": "string" }, "description": "Envelope members removed after the defaults are filled (schema-invalid envelopes)." },
+        "saveAs": { "$ref": "#/$defs/ConformanceSaveName", "description": "Saves the envelope as sent under value." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "oneOf": [{ "required": ["command"] }, { "required": ["raw"] }],
+      "additionalProperties": false
+    },
+    "ConformanceCommandServerStep": {
+      "title": "ConformanceCommandServerStep",
+      "description": "Changes the behaviour of the runner's command server from now on.",
+      "type": "object",
+      "properties": {
+        "commandServer": { "$ref": "#/$defs/ConformanceCommandServerControl", "description": "The change." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["commandServer"],
+      "additionalProperties": false
+    },
+    "ConformanceCommandServerControl": {
+      "title": "ConformanceCommandServerControl",
+      "description": "Command-server behaviour: disconnect closes the connected clients of a transport; refuse makes a transport refuse connections and requests (WebSocket upgrades fail, sse and poll answer 503) until set back to false; error sends a WebSocket error message (§S12.1 codes) and closes; acks replaces the answers to ack POSTs; ackConfirm and pong turn WebSocket acked and pong replies on or off.",
+      "type": "object",
+      "properties": {
+        "disconnect": { "type": "string", "enum": ["websocket", "sse"], "description": "Close the clients of this transport now." },
+        "refuse": { "type": "object", "properties": { "websocket": { "type": "boolean", "description": "Refuse WebSocket connections." }, "sse": { "type": "boolean", "description": "Answer 503 to SSE requests." }, "poll": { "type": "boolean", "description": "Answer 503 to polls." } }, "additionalProperties": false, "description": "Transports that refuse service." },
+        "error": { "type": "object", "properties": { "code": { "$ref": "https://openplayer.dev/schemas/command-ws-message/v1.json#/$defs/CommandWsErrorCode", "description": "Error code." }, "retryAfterSec": { "type": "integer", "minimum": 1, "description": "Retry delay." } }, "required": ["code"], "additionalProperties": false, "description": "WebSocket error sent to the connected clients, which are then closed." },
+        "acks": { "type": "array", "items": { "$ref": "#/$defs/ConformanceAckResponse" }, "description": "Answers of POST acks in order; the last one repeats." },
+        "ackConfirm": { "type": "boolean", "description": "Answer WebSocket ack batches with acked (default true)." },
+        "pong": { "type": "boolean", "description": "Answer WebSocket pings with pong (default true)." }
+      },
+      "additionalProperties": false
+    },
+    "ConformanceAckResponse": {
+      "title": "ConformanceAckResponse",
+      "description": "One answer of the command server to POST acks: the status (2xx accepts the batch) and Retry-After, for times requests (absent: every following request).",
+      "type": "object",
+      "properties": {
+        "status": { "type": "integer", "minimum": 100, "maximum": 599, "description": "HTTP status." },
+        "retryAfterSec": { "type": "integer", "minimum": 1, "description": "Retry-After header." },
+        "times": { "type": "integer", "minimum": 1, "description": "Number of requests answered so." }
+      },
+      "required": ["status"],
+      "additionalProperties": false
+    },
+    "ConformanceCommandServer": {
+      "title": "ConformanceCommandServer",
+      "description": "The runner's per-vector command server (§S12.1, §S16.2): the keyset it serves at cmd:keyset (keys use the public halves of conformance/fixtures/keys; absent: test-cmd-2026 authorised for every type of issuer sms.test and tenant conformance, and test-ovl-2026 for overlays of tenant conformance; signedBy names the root key, default test-root-2026), and the initial behaviour of ConformanceCommandServerControl.",
+      "type": "object",
+      "properties": {
+        "keyset": { "type": "object", "x-codegen": "json", "description": "{keys: [{kid, nbf?, exp?, op}], iat?, signedBy?}." },
+        "refuse": { "type": "object", "properties": { "websocket": { "type": "boolean", "description": "Refuse WebSocket connections." }, "sse": { "type": "boolean", "description": "Answer 503 to SSE requests." }, "poll": { "type": "boolean", "description": "Answer 503 to polls." } }, "additionalProperties": false, "description": "Transports that refuse service from the start." },
+        "acks": { "type": "array", "items": { "$ref": "#/$defs/ConformanceAckResponse" }, "description": "Answers of POST acks in order; the last one repeats (default 200)." },
+        "ackConfirm": { "type": "boolean", "default": true, "description": "Answer WebSocket ack batches with acked." },
+        "pong": { "type": "boolean", "default": true, "description": "Answer WebSocket pings with pong." }
+      },
+      "additionalProperties": false
+    },
+    "ConformanceBackgroundStep": {
+      "title": "ConformanceBackgroundStep",
+      "description": "app.lifecycle: the app goes to the background (true) or returns (false) (§S7.7 rule 10).",
+      "type": "object",
+      "properties": {
+        "background": { "type": "boolean", "description": "In the background." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["background"],
+      "additionalProperties": false
+    },
+    "ConformanceTamperStep": {
+      "title": "ConformanceTamperStep",
+      "description": "overlay.tamper: tampers with the overlay host (§S7.12).",
+      "type": "object",
+      "properties": {
+        "tamper": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessOverlayTamperParams", "description": "The tamper." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["tamper"],
+      "additionalProperties": false
+    },
+    "ConformanceOverlayInputStep": {
+      "title": "ConformanceOverlayInputStep",
+      "description": "overlay.input: a viewer acknowledges or dismisses an overlay (§S7.1); the HarnessOverlayInputResult is saved under saveAs as value.",
+      "type": "object",
+      "properties": {
+        "overlayInput": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessOverlayInputParams", "description": "The action." },
+        "saveAs": { "$ref": "#/$defs/ConformanceSaveName", "description": "Save the outcome." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["overlayInput"],
+      "additionalProperties": false
+    },
+    "ConformanceSurfaceStep": {
+      "title": "ConformanceSurfaceStep",
+      "description": "overlay.surface: playback enters or leaves a surface overlays cannot be drawn on (§S7.15).",
+      "type": "object",
+      "properties": {
+        "surface": { "$ref": "https://openplayer.dev/schemas/harness-protocol/v1.json#/$defs/HarnessOverlaySurfaceParams", "description": "The surface change." },
+        "comment": { "type": "string", "description": "Free text." }
+      },
+      "required": ["surface"],
+      "additionalProperties": false
+    },
     "ConformanceMatcher": {
       "title": "ConformanceMatcher",
       "description": "Expected value; compared with an actual value as follows. (1) The string \"*\" matches any present value (null included) — use {\"$exact\": \"*\"} for the literal. (2) An object with exactly the members approx and tol (§S19.1) matches a number n with |n − approx| ≤ tol. (3) An object whose members all start with $ is an operator object; every operator must hold: $regex (ECMAScript, tested with search semantics against a string), $absent (true: the member must be missing), $type (string, number, integer, boolean, null, array, object), $gt/$gte/$lt/$lte (numbers), $len (length of a string or array, itself a matcher), $oneOf (any listed matcher), $not (the matcher must fail), $contains (some element of an array matches), $exact (deep JSON equality, no subset semantics), $sameAs (a JSON Pointer into the vector's saved results — the document that expect.results pointers address; holds when the actual value deeply equals the value there). (4) Any other object matches an object that has every listed member with a matching value; members not listed are ignored (subset semantics). (5) An array matches an array of the same length element by element. (6) Strings, booleans and null match by equality; numbers match by numeric equality (1 = 1.0). Failures are reported with the JSON Pointer of the first mismatch, the expected and the actual value.",
@@ -499,6 +620,20 @@
         }
       ]
     },
+    "ConformanceAckExpectation": {
+      "title": "ConformanceAckExpectation",
+      "description": "Expected acknowledgements (§S12.4) among those captured by the agent (source agent, capture.acks: every ack the player queued, in order) or received by the runner's command server (source server: every ack of every batch it was sent, in arrival order, with via http or websocket and the batchId). match is a ConformanceMatcher for one ack; count is exact; absent true: none may match; otherwise at least one.",
+      "type": "object",
+      "properties": {
+        "match": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for one ack." },
+        "source": { "type": "string", "enum": ["agent", "server"], "default": "agent", "description": "Which capture." },
+        "count": { "type": "integer", "minimum": 0, "description": "Exact number of matching acks." },
+        "absent": { "type": "boolean", "description": "No ack may match." },
+        "order": { "type": "array", "items": { "type": "string" }, "description": "Statuses (or status:reason) of the matching acks, in order (exact)." }
+      },
+      "required": ["match"],
+      "additionalProperties": false
+    },
     "ConformanceScreenshotExpectation": {
       "title": "ConformanceScreenshotExpectation",
       "description": "Golden comparison of a screenshot (§S19.4): SSIM on the luma channel against conformance/expected/<platform>/<vector id>/<name>.png. Not evaluated (reported as skipped) when the agent lacks the screenshot capability.",
@@ -526,6 +661,8 @@
         "state": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for capture.state." },
         "rects": { "$ref": "#/$defs/ConformanceRectsExpectation", "description": "Overlay rectangles." },
         "errors": { "$ref": "#/$defs/ConformanceErrorsExpectation", "description": "Error codes." },
+        "acks": { "type": "array", "items": { "$ref": "#/$defs/ConformanceAckExpectation" }, "description": "Command acknowledgements (§S12.4)." },
+        "overlayHost": { "$ref": "#/$defs/ConformanceMatcher", "description": "Matcher for the overlay.host result's host member (capability overlayDom)." },
         "screenshots": {
           "type": "object",
           "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },

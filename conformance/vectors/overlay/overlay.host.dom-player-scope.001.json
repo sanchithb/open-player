@@ -1,0 +1,78 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.host.dom-player-scope.001",
+  "title": "§S7.6 web: player scope draws in a closed shadow root inside the player container; text style, opacity and aria follow §S7.10/§S7.14",
+  "spec": ["S7.6", "S7.10", "S7.14"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayDom", "overlayScheduler", "virtualClock", "fixedTextMetrics"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "styled",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "STYLED TEXT" },
+          "style": { "color": "#FFCC00", "opacity": 0.5, "background": { "color": "#000000", "opacity": 0.6 } },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-dom",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "SUB-0012345678" },
+          "layout": { "mode": "preset", "preset": "bottom-right" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        { "id": "em-dom", "kind": "emergency", "timing": { "durationMs": 60000 }, "content": { "text": "ALERT" } }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 }
+  ],
+  "expect": {
+    "overlayHost": {
+      "scope": "player",
+      "attached": true,
+      "parent": "player",
+      "shadow": "closed",
+      "position": "absolute",
+      "allInitial": true,
+      "blackout": false,
+      "instances": {
+        "$contains": {
+          "id": "styled",
+          "kind": "osd",
+          "text": "STYLED TEXT",
+          "lines": ["STYLED TEXT"],
+          "textAlpha": { "approx": 0.5, "tol": 0.001 },
+          "backgroundAlpha": { "approx": 0.6, "tol": 0.001 },
+          "visible": true,
+          "ariaHidden": false
+        }
+      }
+    }
+  }
+}

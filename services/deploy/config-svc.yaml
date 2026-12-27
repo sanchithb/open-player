@@ -1,0 +1,16 @@
+# config-svc for docker-compose.yml. It signs with the project's TEST keys
+# (conformance/fixtures/keys): never trust them in a real configuration.
+listen: ":8080"
+dataDir: /var/lib/openplayer/config-svc
+defaultTenant: example-in
+signing:
+  keyFile: /etc/openplayer/keys/test-cfg-2026.private.jwk.json
+keyset:
+  file: /etc/openplayer/dev/keyset.jws          # task services:dev:keyset
+  rootKeys: [/etc/openplayer/keys/test-root-2026.public.jwk.json]
+cacheControl: no-cache
+cors:
+  allowOrigins: ["*"]
+log:
+  level: info
+  format: json

@@ -88,6 +88,33 @@ export function testDrmFiltersPlugin(): Plugin {
 }
 
 /**
+ * Test plugin `test-command-handlers` (harness capability testPlugins): registers vendor command handlers (§S12.3
+ * x-<vendor>.<name>, CommandApi.registerHandler) so vectors can observe dispatch of vendor types:
+ *   plugins: [{ "id": "h", "name": "test-command-handlers", "options": {
+ *     "echo": ["x-test.echo"],   // handler resolves {echo: <payload>} (sent as the executed ack's details)
+ *     "fail": ["x-test.fail"]    // handler throws (ack failed, reason handler-failed, 6106)
+ *   } }]
+ */
+export const TEST_COMMAND_HANDLERS_PLUGIN = "test-command-handlers";
+
+export function testCommandHandlersPlugin(): Plugin {
+  return {
+    name: TEST_COMMAND_HANDLERS_PLUGIN,
+    version: "1.0.0",
+    setup: (ctx) => {
+      const o = ctx.options as Record<string, unknown>;
+      const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === "string") : []);
+      for (const t of list(o.echo)) ctx.player.commands.registerHandler(t, (cmd) => ({ echo: (cmd as Record<string, unknown>).payload ?? null }));
+      for (const t of list(o.fail)) {
+        ctx.player.commands.registerHandler(t, () => {
+          throw new Error(`test handler for ${t} failed on purpose`);
+        });
+      }
+    },
+  };
+}
+
+/**
  * A DrmPlatform for runs without a CDM (the scripted engine): every probe succeeds, HDCP cannot be queried.
  * Reference agents without EME use no platform at all, which the DrmManager treats the same way.
  */

@@ -49,7 +49,7 @@ With `privacy.vppa: true` (default), third-party sinks and ad beacons never rece
 ## S17.5 Minimisation, retention and rights
 
 - No PII in URLs: identifier macros are forbidden in every part of a URL — path, query and fragment — unless hashed ([§S4.5](S04-configuration.md#s45-macros-endpoint-templating)); `op-cli config lint` reports them as errors and the runtime refuses to send such a request. Query parameters are redacted in logs.
-- IPs are never put in payloads (`privacy.sendIp: false`); the collector truncates them (IPv4 /24, IPv6 /48) after geo lookup, or drops them.
+- IPs are never put in payloads (`privacy.sendIp: false`); the collector truncates them (IPv4 /24, IPv6 /48) after geo lookup, or drops them. The collector takes the address from the connection, and from `X-Forwarded-For` only when the request comes from a configured trusted proxy.
 - Retention defaults (BE-3/BE-4): raw events 13 months; aggregates 5 years; compliance proofs per profile (TRAI ≥ 3 years); logs ≥ 1 year where the DPDP Rules require.
 - Data-subject requests: export and delete by user, analytics or device ID (BE-3), completed in ClickHouse within 30 days.
 - Data residency: BE services deploy per region (India, EU, in-country China); sinks are configured per region.

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.verify.replay-window.001",
+  "title": "§S12.2 step 5: a seq already accepted is replayed (6103); one more than 1024 below the highest is outside-window (6102)",
+  "spec": ["S12.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:poll", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/commands.json" },
+  "steps": [
+    { "command": { "type": "ping", "payload": {}, "seq": 5000 } },
+    { "command": { "type": "ping", "payload": {}, "seq": 5000, "id": "cmd-again" } },
+    { "command": { "type": "ping", "payload": {}, "seq": 3000 } },
+    { "command": { "type": "ping", "payload": {}, "seq": 4990 } },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-again", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "rejected" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-4", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "acks": [
+      { "source": "server", "match": { "cmdId": "cmd-again", "status": "rejected", "reason": "replayed" }, "count": 1 },
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-3", "status": "rejected", "reason": "outside-window" },
+        "count": 1
+      },
+      { "source": "server", "match": { "cmdId": "cmd-4", "status": "executed" }, "count": 1 }
+    ],
+    "errors": [6103, 6102],
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-again", "code": 6103, "reason": "replayed" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "command", "command_id": "cmd-3", "code": 6102, "reason": "outside-window" },
+        "count": 1
+      }
+    ]
+  },
+  "notes": ["seq 4990 is new and inside the window of the highest accepted seq 5000, so it is accepted out of order."]
+}

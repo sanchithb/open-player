@@ -1,0 +1,14 @@
+# collector for docker-compose.yml: stores into the ClickHouse service (DDL: services/clickhouse).
+listen: ":8080"
+ip: truncate                  # IPv4 /24, IPv6 /48 (§S17.5)
+writer:
+  type: clickhouse
+  clickhouse:
+    url: http://clickhouse:8123
+    database: openplayer
+    user: openplayer          # password: OP_COLLECTOR_CLICKHOUSE_PASSWORD
+cors:
+  allowOrigins: ["*"]
+log:
+  level: info
+  format: json

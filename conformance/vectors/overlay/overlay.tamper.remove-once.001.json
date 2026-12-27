@@ -1,0 +1,63 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.tamper.remove-once.001",
+  "title": "§S7.12 web: a removed or hidden host is re-created at once and counted as a failed check; no tamper action follows",
+  "spec": ["S7.12", "S7.13"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayTamper", "overlayDom", "overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "fingerprint": { "tamperPolicy": { "action": "pause", "graceMs": 2000 } } }
+  },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-t1",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 10000 },
+          "content": { "text": "SUB-0012345678" },
+          "layout": { "mode": "preset", "preset": "center" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 },
+    { "tamper": { "action": "remove-host" } },
+    { "advanceMs": 3000 },
+    { "tamper": { "action": "hide-host" } },
+    { "advanceMs": 6000 }
+  ],
+  "expect": {
+    "errors": [],
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": {
+          "overlay_id": "fp-t1",
+          "verification": { "failed": 2, "samples": { "$gte": 20 }, "topmost": false },
+          "hidden_reason": "expired"
+        },
+        "count": 1
+      },
+      { "event": "overlay_tamper", "count": 0 }
+    ],
+    "overlayHost": { "attached": true, "instances": [] }
+  },
+  "notes": [
+    "Each tamper changes the host element, so a check runs at once, fails (detached, then size) and re-creates the host; the next 500 ms check passes, so the failure never lasts graceMs. topmost is false because a check failed."
+  ]
+}

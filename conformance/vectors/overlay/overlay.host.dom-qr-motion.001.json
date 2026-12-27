@@ -1,0 +1,56 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.host.dom-qr-motion.001",
+  "title": "§S7.10 web: a QR code is generated locally (version and modules per ISO/IEC 18004); a ticker scrolls as a function of the clock",
+  "spec": ["S7.10", "S7.9"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayDom", "overlayScheduler", "virtualClock", "fixedTextMetrics"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "qr-1",
+          "kind": "qr",
+          "scope": "global",
+          "timing": { "durationMs": 60000 },
+          "content": { "qr": { "data": "HELLO WORLD", "ecc": "q" } },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "tk-1",
+          "kind": "ticker",
+          "scope": "global",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "BREAKING NEWS TICKER" },
+          "motion": { "type": "scroll", "speedPxPerSec": 200 }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 }
+  ],
+  "expect": {
+    "overlayHost": {
+      "instances": { "$contains": { "id": "qr-1", "qr": { "version": 1, "modules": 21, "ecc": "q", "quietZone": 4 } } }
+    },
+    "rects": { "mode": "contains", "items": [{ "id": "tk-1", "layer": "ticker" }] }
+  },
+  "notes": ["\"HELLO WORLD\" in alphanumeric mode fits version 1 at ECC Q (capacity 16 characters): 21 × 21 modules."]
+}

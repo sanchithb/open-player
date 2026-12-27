@@ -9,6 +9,8 @@ import { ConnectionClosedError, RpcCallError, RpcTimeoutError, type AgentConnect
 import { resolveConfig, type CapabilityMatrix, type LoadedVector } from "./vectors.js";
 import { compareScreenshot } from "./ssim.js";
 import { mergeRequests, type MediaContext } from "./media.js";
+import type { CommandServer, CommandTransportType } from "./commands.js";
+import { applyTransforms, type TestKeys } from "./signing.js";
 
 export type Verdict = "passed" | "failed" | "not-applicable" | "error";
 
@@ -46,7 +48,19 @@ export interface ExecOptions {
   rpcTimeoutMs: number;
   /** Real media (§S19.3): local: URL resolution and the media server's request log; absent without one. */
   media?: MediaContext | null;
+  /** The command server (§S12.1): cmd: URLs, command steps, server-side acks and its request log. */
+  commands?: CommandServer | null;
+  /** Test signing keys for command steps and $signed transforms. */
+  keys?: TestKeys | null;
+  /**
+   * Validates captured analytics events of the overlay and command catalogue (§S10.3) against
+   * schemas/analytics (AnalyticsEvent); returns the problems of one event, or null when it is valid.
+   */
+  validateAnalytics?: ((event: unknown) => string[] | null) | null;
 }
+
+/** Events of the overlay and command catalogue (WEB-3) whose captured records are schema-checked in every vector. */
+export const SCHEMA_CHECKED_EVENTS = new Set(["overlay_displayed", "overlay_hidden", "overlay_ack", "overlay_tamper", "command_received", "command_rejected", "command_executed", "rating_card_shown", "device_blocked"]);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -95,6 +109,7 @@ export class VectorExecution {
   private readonly doc: Record<string, unknown>;
   private readonly config: Record<string, unknown>;
   private readonly source: Record<string, unknown> | null;
+  private commandCount = 0;
 
   constructor(
     private readonly v: LoadedVector,
@@ -113,6 +128,30 @@ export class VectorExecution {
       this.config = v.config;
       this.source = v.source;
     }
+    const c = opts.commands;
+    if (c) {
+      this.doc = c.resolve(this.doc, v.id);
+      this.config = c.resolve(this.config, v.id);
+      this.source = this.source ? c.resolve(this.source, v.id) : null;
+    }
+  }
+
+  /** $signed, $base64 … transforms of step contents (signing.ts). */
+  private transform<T>(v: T): T {
+    return this.opts.keys ? (applyTransforms(v, this.opts.keys) as T) : v;
+  }
+
+  /** The vector's default command transport: the type of config.commands.transports[0]. */
+  private defaultVia(): CommandTransportType {
+    const cmds = isObj(this.config.commands) ? this.config.commands : {};
+    const first = Array.isArray(cmds.transports) ? cmds.transports.find(isObj) : undefined;
+    const t = first && typeof first.type === "string" ? first.type : "poll";
+    return t === "websocket" || t === "sse" ? t : "poll";
+  }
+
+  private async agentAcks(): Promise<Array<Record<string, unknown>>> {
+    if (!this.hello.capabilities.includes("ackCapture")) return [];
+    return (await this.rpc<{ acks: Array<Record<string, unknown>> }>("capture.acks")).acks;
   }
 
   private onNotification(n: Notification): void {
@@ -230,8 +269,8 @@ export class VectorExecution {
     return this.opts.media ? this.opts.media.resolve(v, this.v.id) : v;
   }
 
-  private captures(state: Record<string, unknown> | null, rects: Array<Record<string, unknown>>, analytics: Captures["analytics"], requests: Captures["requests"]): Captures {
-    return { events: this.events, analytics, requests, state, rects, results: this.results };
+  private captures(state: Record<string, unknown> | null, rects: Array<Record<string, unknown>>, analytics: Captures["analytics"], requests: Captures["requests"], extra: Pick<Captures, "acks" | "serverAcks" | "overlayHost">): Captures {
+    return { events: this.events, analytics, requests, state, rects, results: this.results, ...extra };
   }
 
   private async snapshot(): Promise<Captures> {
@@ -248,7 +287,11 @@ export class VectorExecution {
         throw new InfraError(`media server log: ${(e as Error).message}`);
       }
     }
-    return this.captures(state, rects, analytics, requests);
+    if (this.opts.commands) requests = mergeRequests(requests, this.opts.commands.log(this.v.id) as never);
+    const acks = await this.agentAcks();
+    const serverAcks = this.opts.commands ? this.opts.commands.acks(this.v.id) : [];
+    const overlayHost = caps.includes("overlayDom") ? (await this.rpc<{ host: unknown }>("overlay.host")).host : undefined;
+    return this.captures(state, rects, analytics, requests, { acks, serverAcks, overlayHost });
   }
 
   private static isPlayerStep(s: Record<string, unknown>): boolean {
@@ -261,6 +304,7 @@ export class VectorExecution {
     try {
       await this.rpc("reset");
       await this.rpc("events.subscribe", { types: ["*"] });
+      this.opts.commands?.beginVector(this.v.id, this.doc.commandServer);
       if (this.opts.media?.server) {
         try {
           await this.opts.media.beginVector();
@@ -274,9 +318,10 @@ export class VectorExecution {
         await this.rpc("net.profile", { trace: doc.network });
       }
       const steps = (Array.isArray(doc.steps) ? doc.steps : []) as Array<Record<string, unknown>>;
-      // Mock steps before the first player step run before player.create (create() may fetch documents).
+      // Mock and command-server steps before the first player step run before player.create (create() may fetch
+      // documents and connect the command channel).
       let i = 0;
-      for (; i < steps.length && "mock" in steps[i]!; i++) await this.step(steps[i]!, i);
+      for (; i < steps.length && ("mock" in steps[i]! || "command" in steps[i]! || "raw" in steps[i]! || "commandServer" in steps[i]!); i++) await this.step(steps[i]!, i);
       const firstPlayer = steps.slice(i).find((s) => VectorExecution.isPlayerStep(s));
       if (!(firstPlayer && "create" in firstPlayer)) await this.create({}, undefined, undefined, "create");
       if (!this.playerExists && !(firstPlayer && "create" in firstPlayer)) return { failures: this.failures, skipped: this.skipped };
@@ -295,11 +340,20 @@ export class VectorExecution {
       const expect = isObj(doc.expect) ? doc.expect : {};
       const caps = await this.snapshot();
       this.failures.push(...evaluate(expect, caps));
+      if (this.opts.validateAnalytics) {
+        for (const r of caps.analytics) {
+          const ev = isObj(r.event) ? r.event : null;
+          if (!ev || typeof ev.event !== "string" || !SCHEMA_CHECKED_EVENTS.has(ev.event)) continue;
+          const problems = this.opts.validateAnalytics(ev);
+          if (problems) this.failures.push({ where: "analytics (schema)", message: `${ev.event} does not validate against schemas/analytics: ${problems.join("; ")}`, actual: ev });
+        }
+      }
       if (isObj(expect.screenshots)) await this.compareScreenshots(expect.screenshots);
       return { failures: this.failures, skipped: this.skipped };
     } finally {
       this.conn.off("notification", this.onNote);
       if (!this.conn.closed) await this.conn.request("player.destroy", {}, this.opts.rpcTimeoutMs).catch(() => undefined);
+      this.opts.commands?.endVector(this.v.id);
     }
   }
 
@@ -336,7 +390,7 @@ export class VectorExecution {
         if (!this.source) throw new Error("load without args needs the vector's source");
         args = [this.source];
       }
-      args = this.substituteResults(args) as unknown[];
+      args = this.transform(this.substituteResults(args) as unknown[]);
       const saveAs = typeof s.saveAs === "string" ? s.saveAs : undefined;
       if (s.await === false) {
         const callId = saveAs ?? `call${index + 1}`;
@@ -398,7 +452,30 @@ export class VectorExecution {
       return;
     }
     if ("emit" in s) {
-      await this.rpc("engine.emit", { events: Array.isArray(s.emit) ? s.emit : [s.emit] });
+      await this.rpc("engine.emit", { events: this.transform(Array.isArray(s.emit) ? s.emit : [s.emit]) });
+      return;
+    }
+    if ("command" in s || "raw" in s) return this.commandStep(s);
+    if ("commandServer" in s) {
+      if (!this.opts.commands) throw new InfraError("commandServer step without a command server");
+      this.opts.commands.control(this.v.id, isObj(s.commandServer) ? s.commandServer : {});
+      return;
+    }
+    if ("background" in s) {
+      await this.rpc("app.lifecycle", { background: s.background === true });
+      return;
+    }
+    if ("tamper" in s) {
+      await this.rpc("overlay.tamper", isObj(s.tamper) ? s.tamper : {});
+      return;
+    }
+    if ("surface" in s) {
+      await this.rpc("overlay.surface", isObj(s.surface) ? s.surface : {});
+      return;
+    }
+    if ("overlayInput" in s) {
+      const r = await this.rpc<Record<string, unknown>>("overlay.input", isObj(s.overlayInput) ? s.overlayInput : {});
+      if (typeof s.saveAs === "string") this.results[s.saveAs] = { status: "fulfilled", value: r };
       return;
     }
     if ("mock" in s) {
@@ -452,6 +529,44 @@ export class VectorExecution {
     throw new Error(`unknown step ${JSON.stringify(s)}`);
   }
 
+  /** command step: fills the envelope defaults, signs it with a test key and queues it on the command server. */
+  private async commandStep(s: Record<string, unknown>): Promise<void> {
+    const server = this.opts.commands;
+    if (!server) throw new InfraError("command step without a command server");
+    const via = (typeof s.via === "string" ? s.via : this.defaultVia()) as CommandTransportType;
+    const n = ++this.commandCount;
+    if (typeof s.raw === "string") {
+      server.push(this.v.id, via, s.raw, true);
+      return;
+    }
+    const given = this.transform(isObj(s.command) ? s.command : {}) as Record<string, unknown>;
+    const harness = isObj(this.doc.harness) ? this.doc.harness : {};
+    const now = typeof harness.now === "string" ? harness.now : new Date().toISOString();
+    const issuedAt = typeof given.issuedAt === "string" ? given.issuedAt : now;
+    const env: Record<string, unknown> = {
+      v: 1,
+      id: `cmd-${n}`,
+      seq: 1000 + n,
+      issuer: "sms.test",
+      issuedAt,
+      expiresAt: new Date(Date.parse(issuedAt) + 86400000).toISOString(),
+      target: { all: true },
+      payload: {},
+      ack: { required: true, levels: ["received", "executed", "displayed", "completed"] },
+      ...given,
+    };
+    for (const k of Array.isArray(s.omit) ? s.omit : []) delete env[String(k)];
+    const sign = s.sign === undefined ? "test-cmd-2026" : s.sign;
+    if (sign !== false) {
+      if (!this.opts.keys) throw new InfraError("command step needs the test keys");
+      const kid = typeof sign === "string" ? sign : isObj(sign) && typeof sign.kid === "string" ? sign.kid : "test-cmd-2026";
+      delete env.sig;
+      env.sig = this.opts.keys.signDetached(env, kid, isObj(sign) && sign.corrupt === true);
+    }
+    server.push(this.v.id, via, JSON.stringify(env));
+    if (typeof s.saveAs === "string") this.results[s.saveAs] = { status: "fulfilled", value: env };
+  }
+
   private async waitFor(cond: Record<string, unknown>, timeoutMs: number, where: string): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     const remaining = (): number => deadline - Date.now();
@@ -494,7 +609,18 @@ export class VectorExecution {
       }
       return;
     }
-    throw new Error(`${where}: waitFor needs event, state, analytics or call`);
+    if (cond.ack !== undefined) {
+      const want = typeof cond.count === "number" ? cond.count : 1;
+      const fromAgent = cond.source === "agent";
+      for (;;) {
+        const list = fromAgent ? await this.agentAcks() : this.opts.commands ? this.opts.commands.acks(this.v.id) : [];
+        const n = list.filter((a) => match(cond.ack, a).length === 0).length;
+        if (n >= want) return;
+        if (remaining() <= 0) throw new Error(`waitFor ack ${JSON.stringify(cond.ack)}: ${n} of ${want} received within ${timeoutMs} ms (${fromAgent ? "agent" : "server"}: ${list.map((a) => `${String(a.cmdId)}:${String(a.status)}`).join(", ") || "none"})`);
+        await sleep(50);
+      }
+    }
+    throw new Error(`${where}: waitFor needs event, state, analytics, call or ack`);
   }
 }
 

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.tamper.cover-pause.001",
+  "title": "§S7.12 web: an element covering the overlay fails the topmost check; after graceMs the pause action applies (6003, overlay_tamper)",
+  "spec": ["S7.12", "S10.3", "S13"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayTamper", "overlayDom", "overlayScheduler", "virtualClock", "analyticsCapture", "scriptedEngine"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "fingerprint": { "tamperPolicy": { "action": "pause", "graceMs": 2000 } } }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-t2",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 30000 },
+          "content": { "text": "SUB-0012345678" },
+          "layout": { "mode": "preset", "preset": "center" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 },
+    { "tamper": { "action": "cover" } },
+    { "advanceMs": 2499 },
+    { "assert": { "errors": [] } },
+    { "advanceMs": 1 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:tamper", "match": { "id": "fp-t2", "check": "not-topmost", "action": "pause" } },
+        { "type": "warning", "match": { "code": 6003, "severity": "recoverable" } },
+        { "type": "statechange", "match": { "to": "paused" } }
+      ]
+    },
+    "errors": [6003],
+    "analytics": [
+      {
+        "event": "overlay_tamper",
+        "data": {
+          "overlay_id": "fp-t2",
+          "instance": 1,
+          "kind": "fingerprint",
+          "check": "not-topmost",
+          "action": "pause",
+          "failure_ms": 2000,
+          "tamper_count": 5
+        },
+        "count": 1
+      }
+    ]
+  },
+  "notes": [
+    "A new element in body is not a mutation of the host or its ancestors, so the first failing check is the 500 ms one at t = 1.5 s; the failure lasts graceMs (2 s) at the check of t = 3.5 s, the fifth failure."
+  ]
+}

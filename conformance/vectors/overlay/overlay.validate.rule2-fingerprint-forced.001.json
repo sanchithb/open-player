@@ -1,0 +1,111 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule2-fingerprint-forced.001",
+  "title": "§S7.4 rule 2: a fingerprint gets layer fingerprint, dismissible and requireAck false; explicit conflicting values are invalid (6004)",
+  "spec": ["S7.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-dismissible",
+          "kind": "fingerprint",
+          "content": { "text": "DEVICE-12345678" },
+          "behavior": { "dismissible": true }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-ack",
+          "kind": "fingerprint",
+          "content": { "text": "DEVICE-12345678" },
+          "behavior": { "requireAck": true }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-layer",
+          "kind": "fingerprint",
+          "content": { "text": "DEVICE-12345678" },
+          "behavior": { "layer": "osd" }
+        }
+      ],
+      "expectError": 6004
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "osd-on-fp-layer",
+          "kind": "osd",
+          "content": { "text": "NOT A FINGERPRINT" },
+          "behavior": { "layer": "fingerprint" }
+        }
+      ],
+      "expectError": 6004,
+      "comment": "the fingerprint layer is only for fingerprints"
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-ok",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "DEVICE-12345678" }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "fp-ok", "kind": "fingerprint", "layer": "fingerprint" } }]
+    },
+    "rects": { "tol": 0.5, "items": [{ "id": "fp-ok", "layer": "fingerprint" }] },
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "fp-dismissible", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "fp-ack", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "fp-layer", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "osd-on-fp-layer", "code": 6004, "reason": "payload-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

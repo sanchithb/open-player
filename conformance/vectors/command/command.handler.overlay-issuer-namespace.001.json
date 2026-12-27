@@ -1,0 +1,76 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.handler.overlay-issuer-namespace.001",
+  "title": "§S12.3: overlay.update, hide and clear reach only the overlays of the same issuer",
+  "spec": ["S12.3", "S7.5"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "commandTransport:websocket", "virtualClock", "ackCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "commandServer": {
+    "keyset": {
+      "keys": [
+        {
+          "kid": "test-cmd-2026",
+          "op": {
+            "purposes": ["command"],
+            "tenants": ["conformance"],
+            "issuers": ["sms.test", "other.test"],
+            "types": ["*", "player.*", "device.*", "config.*", "logs.*"]
+          }
+        }
+      ]
+    }
+  },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }] }
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "overlay.show",
+        "payload": {
+          "id": "shared-id",
+          "kind": "osd",
+          "timing": { "durationMs": 60000 },
+          "content": { "text": "SMS ONE" }
+        }
+      },
+      "via": "websocket"
+    },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 },
+    {
+      "command": { "type": "overlay.hide", "payload": { "id": "shared-id" }, "issuer": "other.test" },
+      "via": "websocket"
+    },
+    { "command": { "type": "overlay.clear", "payload": {}, "issuer": "other.test" }, "via": "websocket" },
+    { "waitFor": { "ack": { "cmdId": "cmd-2", "status": "failed" } }, "timeoutMs": 10000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-3", "status": "executed" } }, "timeoutMs": 10000 },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "acks": [
+      {
+        "source": "server",
+        "match": { "cmdId": "cmd-2", "status": "failed", "reason": "overlay-not-found", "issuer": "other.test" },
+        "count": 1
+      }
+    ],
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "shared-id" } }],
+      "absent": [{ "type": "overlay:hidden", "match": { "id": "shared-id" } }]
+    },
+    "rects": { "mode": "exact", "items": [{ "id": "shared-id" }] }
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.draw-order.001",
+  "title": "§S7.7 rule 12: instances due at the same moment start in layer order (top first), then by id",
+  "spec": ["S7.7", "S7.6"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "t-ticker",
+          "kind": "ticker",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "TICKER" },
+          "motion": { "type": "scroll" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "b-osd",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "OSD B" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "z-emergency",
+          "kind": "emergency",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "ALERT" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "a-osd",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "OSD A" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "m-sprite",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "LOGO" },
+          "behavior": { "layer": "sprite" }
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "exact",
+      "types": ["overlay:shown"],
+      "items": [
+        { "type": "overlay:shown", "match": { "id": "z-emergency" } },
+        { "type": "overlay:shown", "match": { "id": "a-osd" } },
+        { "type": "overlay:shown", "match": { "id": "b-osd" } },
+        { "type": "overlay:shown", "match": { "id": "t-ticker" } },
+        { "type": "overlay:shown", "match": { "id": "m-sprite" } }
+      ]
+    }
+  }
+}

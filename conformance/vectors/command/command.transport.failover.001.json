@@ -1,0 +1,43 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "command.transport.failover.001",
+  "title": "§S12.1: when the primary transport stays down for more than 60 s the next one takes over (6105 once)",
+  "spec": ["S12.1", "S13"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["commandChannel", "virtualClock", "ackCapture", "commandTransport:websocket", "commandTransport:sse"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "commandServer": { "refuse": { "websocket": true } },
+  "config": {
+    "$ref": "configs/commands.json",
+    "commands": { "transports": [{ "type": "websocket", "url": "cmd:ws" }, { "type": "sse", "url": "cmd:sse" }] }
+  },
+  "steps": [
+    { "command": { "type": "ping", "payload": {} }, "via": "sse" },
+    { "sleepMs": 300 },
+    { "advanceMs": 30000 },
+    { "sleepMs": 200 },
+    { "advanceMs": 31000, "comment": "61 s down" },
+    { "sleepMs": 200 },
+    { "advanceMs": 5000 },
+    { "waitFor": { "ack": { "cmdId": "cmd-1", "status": "executed" } }, "timeoutMs": 10000 }
+  ],
+  "expect": {
+    "errors": [6105],
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "warning", "match": { "code": 6105 } },
+        { "type": "command:received", "match": { "id": "cmd-1", "transport": "sse" } }
+      ]
+    }
+  }
+}

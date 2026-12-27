@@ -1,0 +1,89 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.inband.dash-emsg-cbor.001",
+  "title": "§S7.5 DASH emsg (value cbor): the CBOR message data is the overlay command",
+  "spec": ["S7.5", "S7.4"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["inbandOverlays", "scriptedEngine", "virtualClock", "analyticsCapture"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/inband.json" },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "emit": [
+        {
+          "type": "metadata",
+          "source": "emsg",
+          "scheme": "https://openplayer.dev/scheme/overlay/v1",
+          "value": "cbor",
+          "id": "103",
+          "startTime": 4,
+          "payload": {
+            "$cbor64": {
+              "$signed": {
+                "id": "ib-cbor",
+                "kind": "osd",
+                "timing": { "durationMs": 3000 },
+                "content": { "text": "CBOR EMSG" },
+                "meta": { "issuer": "packager.test" }
+              },
+              "kid": "test-ovl-2026"
+            }
+          }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "emit": { "type": "timeupdate", "position": 2 } },
+    { "advanceMs": 0 },
+    { "emit": { "type": "timeupdate", "position": 4 } },
+    { "advanceMs": 0 },
+    { "advanceMs": 3000 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "ib-cbor", "source": "inband-dash" } }],
+      "absent": []
+    },
+    "analytics": [
+      {
+        "event": "overlay_displayed",
+        "sink": "compliance",
+        "data": { "overlay_id": "ib-cbor", "source": "inband-dash", "scope": "content" },
+        "count": 1
+      }
+    ]
+  }
+}

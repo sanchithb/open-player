@@ -62,7 +62,18 @@
             "errorMapping:gstreamer",
             "errorMapping:tizen-avplay",
             "errorMapping:roku",
-            "errorMapping:harmony"
+            "errorMapping:harmony",
+            "appLifecycle",
+            "overlayInput",
+            "overlaySurface",
+            "overlayDom",
+            "overlayTamper",
+            "overlayScheduler",
+            "inbandOverlays",
+            "commandChannel",
+            "commandTransport:websocket",
+            "commandTransport:sse",
+            "commandTransport:poll"
           ]
         }
       }
@@ -106,7 +117,18 @@
             "errorMapping:harmony",
             "keySystem:clearkey",
             "encryptionScheme:clearkey.cbcs",
-            "keySystem:hls-aes-128"
+            "keySystem:hls-aes-128",
+            "appLifecycle",
+            "overlayInput",
+            "overlaySurface",
+            "overlayDom",
+            "overlayTamper",
+            "overlayScheduler",
+            "inbandOverlays",
+            "commandChannel",
+            "commandTransport:websocket",
+            "commandTransport:sse",
+            "commandTransport:poll"
           ]
         }
       }

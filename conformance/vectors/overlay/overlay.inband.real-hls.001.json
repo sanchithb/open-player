@@ -1,0 +1,40 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.inband.real-hls.001",
+  "title": "§S7.5 with a real engine: HLS EXT-X-DATERANGE overlays (CLASS dev.openplayer.overlay) from the reference stream",
+  "spec": ["S7.5", "S5", "S19.3"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["realMedia", "inbandOverlays", "analyticsCapture", "format:hls"],
+  "clock": "real",
+  "config": { "$ref": "configs/inband.json", "playback": { "muted": true }, "streaming": { "stallWatchdogMs": 30000 } },
+  "source": "stream:hls-overlay-daterange",
+  "steps": [
+    { "call": "load", "saveAs": "load1", "timeoutMs": 20000 },
+    { "call": "play", "saveAs": "play1", "timeoutMs": 20000 },
+    { "waitFor": { "event": "overlay:shown", "match": { "id": "ib-hls-dr" } }, "timeoutMs": 40000 },
+    {
+      "waitFor": { "analytics": "command_rejected", "data": { "command_id": "ib-hls-unsigned" } },
+      "timeoutMs": 40000,
+      "comment": "the unsigned overlay is rejected (6001)"
+    }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "ib-hls-dr", "source": "inband-hls" } }],
+      "absent": [
+        { "type": "overlay:shown", "match": { "id": "ib-hls-other" } },
+        { "type": "overlay:shown", "match": { "id": "ib-hls-unsigned" } }
+      ]
+    },
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "inband", "command_id": "ib-hls-unsigned", "code": 6001, "reason": "signature-invalid" },
+        "count": 1
+      }
+    ]
+  }
+}

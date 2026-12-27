@@ -1,0 +1,83 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.validate.rule9-api-signature.001",
+  "title": "§S7.4 rule 9: with overlays.requireSignatureForApi API overlays need a signature by a key with purpose overlay (6001)",
+  "spec": ["S7.4", "S16.2"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "analyticsCapture", "commandChannel"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/inband.json", "overlays": { "requireSignatureForApi": true } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "api-unsigned",
+          "kind": "osd",
+          "timing": { "durationMs": 5000 },
+          "content": { "text": "VALIDATION OK" }
+        }
+      ],
+      "expectError": 6001
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "$signed": {
+            "id": "api-cmd-key",
+            "kind": "osd",
+            "timing": { "durationMs": 5000 },
+            "content": { "text": "VALIDATION OK" }
+          },
+          "kid": "test-cmd-2026"
+        }
+      ],
+      "expectError": 6001,
+      "comment": "test-cmd-2026 has purpose command only"
+    },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "$signed": {
+            "id": "api-signed",
+            "kind": "osd",
+            "timing": { "durationMs": 5000 },
+            "content": { "text": "VALIDATION OK" }
+          },
+          "kid": "test-ovl-2026"
+        }
+      ]
+    },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [{ "type": "overlay:shown", "match": { "id": "api-signed", "source": "api" } }],
+      "absent": [{ "type": "overlay:shown", "match": { "id": "api-unsigned" } }]
+    },
+    "analytics": [
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "api-unsigned", "code": 6001, "reason": "signature-invalid" },
+        "count": 1
+      },
+      {
+        "event": "command_rejected",
+        "data": { "channel": "api", "command_id": "api-cmd-key", "code": 6001, "reason": "key-not-authorised" },
+        "count": 1
+      }
+    ]
+  }
+}

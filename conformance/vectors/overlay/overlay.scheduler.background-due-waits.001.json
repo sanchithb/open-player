@@ -1,0 +1,52 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.scheduler.background-due-waits.001",
+  "title": "§S7.7 rule 10: an instance due while the app is in the background starts when it returns",
+  "spec": ["S7.7"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayScheduler", "virtualClock", "appLifecycle"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": { "$ref": "configs/base.json", "streaming": { "stallWatchdogMs": 3600000 } },
+  "steps": [
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "due",
+          "kind": "osd",
+          "scope": "global",
+          "timing": { "durationMs": 5000, "start": "utc:2026-12-18T10:00:30.000Z" },
+          "content": { "text": "DUE IN BACKGROUND" },
+          "layout": { "mode": "preset", "preset": "top-left" }
+        }
+      ]
+    },
+    { "advanceMs": 20000 },
+    { "background": true },
+    { "advanceMs": 20000, "comment": "t = 40 s: due at 30 s, still waiting" },
+    {
+      "assert": {
+        "events": {
+          "mode": "subsequence",
+          "items": [],
+          "absent": [{ "type": "overlay:shown", "match": { "id": "due" } }]
+        }
+      }
+    },
+    { "background": false },
+    { "advanceMs": 0 }
+  ],
+  "expect": {
+    "events": { "mode": "subsequence", "items": [{ "type": "overlay:shown", "match": { "id": "due", "instance": 1 } }] },
+    "rects": { "mode": "exact", "items": [{ "id": "due" }] }
+  }
+}

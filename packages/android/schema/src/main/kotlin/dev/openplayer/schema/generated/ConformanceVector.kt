@@ -61,6 +61,8 @@ public data class ConformanceVector(
     public val host: HostContext? = null,
     /** Source used by call steps for load without args: "stream:<id>" from conformance/streams.json, or an inline Source (§S2.1). With harness.engine scripted the stream need not exist (a planned stream's placeholder URL is used). */
     public val source: ConformanceVectorSource? = null,
+    /** Keyset and initial behaviour of the runner's command server for this vector (§S12.1). Strings cmd:ws, cmd:sse, cmd:poll, cmd:acks and cmd:keyset anywhere in config, configOverrides, host, call arguments and steps are resolved to the endpoints of this vector's URL space on the command server. */
+    public val commandServer: ConformanceCommandServer? = null,
     /**
      * Network trace applied before the first step (§S19.5): net.profile in the agent, or op-netem.
      *
@@ -188,7 +190,52 @@ public object ConformanceVectorSourceSerializer : KSerializer<ConformanceVectorS
     }
 }
 
-/** One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError) selects its kind; every step may carry comment. */
+/** The runner's per-vector command server (§S12.1, §S16.2): the keyset it serves at cmd:keyset (keys use the public halves of conformance/fixtures/keys; absent: test-cmd-2026 authorised for every type of issuer sms.test and tenant conformance, and test-ovl-2026 for overlays of tenant conformance; signedBy names the root key, default test-root-2026), and the initial behaviour of ConformanceCommandServerControl. */
+@Serializable
+public data class ConformanceCommandServer(
+    /** {keys: [{kid, nbf?, exp?, op}], iat?, signedBy?}. */
+    public val keyset: JsonObject? = null,
+    /** Transports that refuse service from the start. */
+    public val refuse: ConformanceCommandServerRefuse? = null,
+    /** Answers of POST acks in order; the last one repeats (default 200). */
+    public val acks: List<ConformanceAckResponse>? = null,
+    /**
+     * Answer WebSocket ack batches with acked.
+     *
+     * Default: `true`.
+     */
+    public val ackConfirm: Boolean? = null,
+    /**
+     * Answer WebSocket pings with pong.
+     *
+     * Default: `true`.
+     */
+    public val pong: Boolean? = null,
+)
+
+/** Transports that refuse service from the start. */
+@Serializable
+public data class ConformanceCommandServerRefuse(
+    /** Refuse WebSocket connections. */
+    public val websocket: Boolean? = null,
+    /** Answer 503 to SSE requests. */
+    public val sse: Boolean? = null,
+    /** Answer 503 to polls. */
+    public val poll: Boolean? = null,
+)
+
+/** One answer of the command server to POST acks: the status (2xx accepts the batch) and Retry-After, for times requests (absent: every following request). */
+@Serializable
+public data class ConformanceAckResponse(
+    /** HTTP status. */
+    public val status: Long,
+    /** Retry-After header. */
+    public val retryAfterSec: Long? = null,
+    /** Number of requests answered so. */
+    public val times: Long? = null,
+)
+
+/** One step. The member that names the step (call, waitFor, advanceMs, sleepMs, screenshot, key, resize, emit, mock, configure, assert, create, destroy, reset, mapError, command, commandServer, background, tamper, overlayInput, surface) selects its kind; every step may carry comment. */
 public typealias ConformanceStep = JsonElement
 
 /** Expectations; every member present must hold. */
@@ -208,6 +255,10 @@ public data class ConformanceExpectations(
     public val rects: ConformanceRectsExpectation? = null,
     /** Error codes. */
     public val errors: ConformanceErrorsExpectation? = null,
+    /** Command acknowledgements (§S12.4). */
+    public val acks: List<ConformanceAckExpectation>? = null,
+    /** Matcher for the overlay.host result's host member (capability overlayDom). */
+    public val overlayHost: ConformanceMatcher? = null,
     /** Screenshot comparisons by name. */
     public val screenshots: Map<String, ConformanceScreenshotExpectation>? = null,
 )
@@ -459,6 +510,38 @@ public data class ConformanceErrorsSelection(
     public val excludes: List<ErrorCode>? = null,
 )
 
+/** Expected acknowledgements (§S12.4) among those captured by the agent (source agent, capture.acks: every ack the player queued, in order) or received by the runner's command server (source server: every ack of every batch it was sent, in arrival order, with via http or websocket and the batchId). match is a ConformanceMatcher for one ack; count is exact; absent true: none may match; otherwise at least one. */
+@Serializable
+public data class ConformanceAckExpectation(
+    /** Matcher for one ack. */
+    public val match: ConformanceMatcher,
+    /**
+     * Which capture.
+     *
+     * Default: `"agent"`.
+     */
+    public val source: ConformanceAckExpectationSource? = null,
+    /** Exact number of matching acks. */
+    public val count: Long? = null,
+    /** No ack may match. */
+    public val absent: Boolean? = null,
+    /** Statuses (or status:reason) of the matching acks, in order (exact). */
+    public val order: List<String>? = null,
+)
+
+/**
+ * Which capture.
+ *
+ * Default: `"agent"`.
+ */
+@Serializable
+public enum class ConformanceAckExpectationSource(public val value: String) {
+    @SerialName("agent")
+    AGENT("agent"),
+    @SerialName("server")
+    SERVER("server");
+}
+
 /** Golden comparison of a screenshot (§S19.4): SSIM on the luma channel against conformance/expected/<platform>/<vector id>/<name>.png. Not evaluated (reported as skipped) when the agent lacks the screenshot capability. */
 @Serializable
 public data class ConformanceScreenshotExpectation(
@@ -566,7 +649,7 @@ public data class ConformanceCallStep(
     public val comment: String? = null,
 )
 
-/** What waitFor waits for; exactly one of event, state, analytics and call. event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled. */
+/** What waitFor waits for; exactly one of event, state, analytics, call and ack. ack: at least count (default 1) acknowledgements matching the ack matcher were received by the runner's command server (source server, the default) or captured by the agent (source agent, capture.acks). event: the next player event of that type matching match, after the event consumed by the previous waitFor (events emitted earlier in the vector still count, so a waitFor never misses an event emitted during a previous step). state: capture.state reports this state. analytics: a captured analytics event of that name whose data matches data (capture.analytics is polled every 50 ms). call: the deferred call saved under that name has settled. */
 @Serializable
 public data class ConformanceWaitCondition(
     /** Player event type. */
@@ -581,7 +664,34 @@ public data class ConformanceWaitCondition(
     public val data: ConformanceMatcher? = null,
     /** saveAs of a call step with await false. */
     public val call: ConformanceSaveName? = null,
+    /** Matcher for one acknowledgement {cmdId, issuer, seq, deviceId, status, reason, ts, details} (§S12.4). */
+    public val ack: ConformanceMatcher? = null,
+    /**
+     * Where ack looks: the runner's command server or capture.acks.
+     *
+     * Default: `"server"`.
+     */
+    public val source: ConformanceWaitConditionSource? = null,
+    /**
+     * Number of matching acknowledgements to wait for.
+     *
+     * Default: `1`.
+     */
+    public val count: Long? = null,
 )
+
+/**
+ * Where ack looks: the runner's command server or capture.acks.
+ *
+ * Default: `"server"`.
+ */
+@Serializable
+public enum class ConformanceWaitConditionSource(public val value: String) {
+    @SerialName("server")
+    SERVER("server"),
+    @SerialName("agent")
+    AGENT("agent");
+}
 
 /** Waits (in real time, up to timeoutMs) for a condition. The virtual clock does not move while waiting: advance it with advanceMs first. */
 @Serializable
@@ -788,6 +898,129 @@ public data class ConformanceMapErrorStep(
     public val mapError: HarnessErrorsMapParams,
     /** Save the outcome. */
     public val saveAs: ConformanceSaveName,
+    /** Free text. */
+    public val comment: String? = null,
+)
+
+/** Pushes one command through the runner's command server (§S12.1, conformance/README.md "Command server") on the transport via: websocket and sse deliver it to the connected client (or to the next one that connects), poll answers it on the next poll. The runner fills absent envelope members — v 1, id cmd-<n>, seq 1000 + n (n counts the vector's command steps from 1), issuer sms.test, issuedAt harness.now, expiresAt issuedAt + 24 h, target {all: true}, payload {}, ack {required: true, levels: [received, executed, displayed, completed]} — removes the members listed in omit, then signs JCS(envelope without sig) with the test key sign. Command and commandServer steps placed before the first player step run before player.create. raw sends a text message as it is instead (unparseable messages). The step returns once the command is queued. */
+@Serializable
+public data class ConformanceCommandStep(
+    /** Envelope members (§S12.2); absent members are filled as described above. */
+    public val command: JsonObject? = null,
+    /** A message delivered as it is, instead of an envelope. */
+    public val raw: String? = null,
+    /** Transport; default: the type of the vector's first commands.transports entry. */
+    public val via: ConformanceCommandStepVia? = null,
+    /** kid of a test key of conformance/fixtures/keys (default test-cmd-2026), false for no signature, or {kid, corrupt: true} for a signature that does not verify. */
+    public val sign: JsonElement? = null,
+    /** Envelope members removed after the defaults are filled (schema-invalid envelopes). */
+    public val omit: List<String>? = null,
+    /** Saves the envelope as sent under value. */
+    public val saveAs: ConformanceSaveName? = null,
+    /** Free text. */
+    public val comment: String? = null,
+)
+
+/** Transport; default: the type of the vector's first commands.transports entry. */
+@Serializable
+public enum class ConformanceCommandStepVia(public val value: String) {
+    @SerialName("websocket")
+    WEBSOCKET("websocket"),
+    @SerialName("sse")
+    SSE("sse"),
+    @SerialName("poll")
+    POLL("poll");
+}
+
+/** Changes the behaviour of the runner's command server from now on. */
+@Serializable
+public data class ConformanceCommandServerStep(
+    /** The change. */
+    public val commandServer: ConformanceCommandServerControl,
+    /** Free text. */
+    public val comment: String? = null,
+)
+
+/** Command-server behaviour: disconnect closes the connected clients of a transport; refuse makes a transport refuse connections and requests (WebSocket upgrades fail, sse and poll answer 503) until set back to false; error sends a WebSocket error message (§S12.1 codes) and closes; acks replaces the answers to ack POSTs; ackConfirm and pong turn WebSocket acked and pong replies on or off. */
+@Serializable
+public data class ConformanceCommandServerControl(
+    /** Close the clients of this transport now. */
+    public val disconnect: ConformanceCommandServerControlDisconnect? = null,
+    /** Transports that refuse service. */
+    public val refuse: ConformanceCommandServerControlRefuse? = null,
+    /** WebSocket error sent to the connected clients, which are then closed. */
+    public val error: ConformanceCommandServerControlError? = null,
+    /** Answers of POST acks in order; the last one repeats. */
+    public val acks: List<ConformanceAckResponse>? = null,
+    /** Answer WebSocket ack batches with acked (default true). */
+    public val ackConfirm: Boolean? = null,
+    /** Answer WebSocket pings with pong (default true). */
+    public val pong: Boolean? = null,
+)
+
+/** Close the clients of this transport now. */
+@Serializable
+public enum class ConformanceCommandServerControlDisconnect(public val value: String) {
+    @SerialName("websocket")
+    WEBSOCKET("websocket"),
+    @SerialName("sse")
+    SSE("sse");
+}
+
+/** Transports that refuse service. */
+@Serializable
+public data class ConformanceCommandServerControlRefuse(
+    /** Refuse WebSocket connections. */
+    public val websocket: Boolean? = null,
+    /** Answer 503 to SSE requests. */
+    public val sse: Boolean? = null,
+    /** Answer 503 to polls. */
+    public val poll: Boolean? = null,
+)
+
+/** WebSocket error sent to the connected clients, which are then closed. */
+@Serializable
+public data class ConformanceCommandServerControlError(
+    /** Error code. */
+    public val code: CommandWsErrorCode,
+    /** Retry delay. */
+    public val retryAfterSec: Long? = null,
+)
+
+/** app.lifecycle: the app goes to the background (true) or returns (false) (§S7.7 rule 10). */
+@Serializable
+public data class ConformanceBackgroundStep(
+    /** In the background. */
+    public val background: Boolean,
+    /** Free text. */
+    public val comment: String? = null,
+)
+
+/** overlay.tamper: tampers with the overlay host (§S7.12). */
+@Serializable
+public data class ConformanceTamperStep(
+    /** The tamper. */
+    public val tamper: HarnessOverlayTamperParams,
+    /** Free text. */
+    public val comment: String? = null,
+)
+
+/** overlay.input: a viewer acknowledges or dismisses an overlay (§S7.1); the HarnessOverlayInputResult is saved under saveAs as value. */
+@Serializable
+public data class ConformanceOverlayInputStep(
+    /** The action. */
+    public val overlayInput: HarnessOverlayInputParams,
+    /** Save the outcome. */
+    public val saveAs: ConformanceSaveName? = null,
+    /** Free text. */
+    public val comment: String? = null,
+)
+
+/** overlay.surface: playback enters or leaves a surface overlays cannot be drawn on (§S7.15). */
+@Serializable
+public data class ConformanceSurfaceStep(
+    /** The surface change. */
+    public val surface: HarnessOverlaySurfaceParams,
     /** Free text. */
     public val comment: String? = null,
 )

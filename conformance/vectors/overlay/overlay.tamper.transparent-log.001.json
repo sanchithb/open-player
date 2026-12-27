@@ -1,0 +1,76 @@
+{
+  "$schema": "https://openplayer.dev/schemas/conformance-vector/v1.json",
+  "id": "overlay.tamper.transparent-log.001",
+  "title": "§S7.12 web: an almost transparent ancestor fails the opacity check; action log reports it and playback continues",
+  "spec": ["S7.12"],
+  "specVersion": "1.0",
+  "tiers": [1, 2],
+  "platforms": "all",
+  "requires": ["overlayTamper", "overlayDom", "overlayScheduler", "virtualClock", "analyticsCapture", "scriptedEngine"],
+  "clock": "virtual",
+  "harness": {
+    "engine": "scripted",
+    "now": "2026-12-18T10:00:00.000Z",
+    "deviceId": "conformance-device-0001",
+    "view": { "width": 1920, "height": 1080 },
+    "fixedTextMetrics": true
+  },
+  "config": {
+    "$ref": "configs/base.json",
+    "streaming": { "stallWatchdogMs": 3600000 },
+    "overlays": { "fingerprint": { "tamperPolicy": { "action": "log", "graceMs": 2000 } } }
+  },
+  "source": { "url": "https://media.example.com/vod/bbb/manifest.mpd", "type": "dash", "contentId": "bbb" },
+  "steps": [
+    { "call": "load", "await": false },
+    { "call": "play", "await": false },
+    {
+      "emit": [
+        { "type": "manifestloaded", "format": "dash", "isLive": false, "durationSec": 596.48 },
+        {
+          "type": "tracks",
+          "video": [{ "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 }],
+          "audio": [{ "id": "a-en", "language": "en" }],
+          "text": []
+        },
+        {
+          "type": "variantchange",
+          "from": null,
+          "to": { "id": "v1080", "width": 1920, "height": 1080, "bitrateKbps": 6000 },
+          "reason": "startup"
+        },
+        { "type": "firstframe" }
+      ],
+      "comment": "t = 0: first frame"
+    },
+    { "waitFor": { "event": "firstframe" }, "timeoutMs": 10000 },
+    {
+      "call": "overlays.show",
+      "args": [
+        {
+          "id": "fp-t4",
+          "kind": "fingerprint",
+          "timing": { "durationMs": 30000 },
+          "content": { "text": "SUB-0012345678" },
+          "layout": { "mode": "preset", "preset": "center" }
+        }
+      ]
+    },
+    { "advanceMs": 0 },
+    { "advanceMs": 1000 },
+    { "tamper": { "action": "transparent-ancestor" } },
+    { "advanceMs": 2500 },
+    { "tamper": { "action": "clear" } }
+  ],
+  "expect": {
+    "events": {
+      "mode": "subsequence",
+      "items": [
+        { "type": "overlay:tamper", "match": { "check": "opacity", "action": "log" } },
+        { "type": "warning", "match": { "code": 6003, "severity": "warning" } }
+      ],
+      "absent": [{ "type": "statechange", "match": { "to": "paused" } }]
+    },
+    "state": { "state": "playing" }
+  }
+}

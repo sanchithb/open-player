@@ -338,13 +338,14 @@ describe("error pipeline (§S13)", () => {
 });
 
 describe("sub-APIs, diagnostics and config (§S2.1)", () => {
-  it("sub-APIs outside P1/P2 reject or throw 9002 with their phase; ui is null", async () => {
+  it("sub-APIs outside P1–P3 reject or throw 9002 with their phase; ui is null", async () => {
     const r = await rig();
     expect(r.player.drm.getKeySystem()).toBeNull();
     expect(r.player.drm.getSecurityLevel()).toBeNull();
     expect(await codeOf(r.player.drm.listOfflineLicenses())).toBe(9002);
     expect(await codeOf(r.player.drm.removeOfflineLicense("x"))).toBe(9002);
-    expect(await codeOf(r.player.commands.connect())).toBe(9002);
+    expect(await codeOf(r.player.commands.connect())).toBe("resolved");
+    expect(r.player.commands.status()).toMatchObject({ enabled: false, connected: false, pendingAcks: 0 });
     expect(thrownCode(() => r.player.timeline.addMarker({}))).toBe(9002);
     expect(await codeOf(r.player.thumbnails.get(1))).toBe(9002);
     expect(await codeOf(r.player.ads.skip())).toBe(9002);
@@ -352,7 +353,7 @@ describe("sub-APIs, diagnostics and config (§S2.1)", () => {
     expect(thrownCode(() => r.player.captions.getStyle())).toBe(9002);
     expect(await codeOf(r.player.liveTv.zap("next"))).toBe(9002);
     expect(await codeOf(r.player.offline.list())).toBe(9002);
-    expect(await codeOf(r.player.overlays.update("x", {}))).toBe(9002);
+    expect(await codeOf(r.player.overlays.update("x", {}))).toBe(6004);
     expect(thrownCode(() => r.player.diagnostics.setStatsOverlay(true))).toBe(9002);
     expect(r.player.ui).toBeNull();
     expect(r.types((t) => t === "warning" || t === "error")).toEqual([]);
