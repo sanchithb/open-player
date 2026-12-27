@@ -77,7 +77,10 @@ jobs:
 
   windows:
     name: Swift build, tests and Swift agent run (Windows, swift.org toolchain)
-    runs-on: windows-latest
+    # windows-2022 (Visual Studio 2022): on windows-latest (windows-2025-vs2026, MSVC 14.52) the C++ standard library
+    # requires Clang 22 (error STL1000), while Swift 6.4.4 ships Clang 21, so swift-crypto's BoringSSL C++ sources do not
+    # compile. Move to windows-latest once the pinned Swift toolchain ships Clang 22 or later.
+    runs-on: windows-2022
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
