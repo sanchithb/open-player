@@ -2,8 +2,9 @@
 # TASKFILE_DIR, so the file can also be included from the root Taskfile (apple: ./packages/apple/Taskfile.yml).
 # Needs a Swift 6 toolchain on PATH: Xcode 26 on macOS, the swift.org toolchain on Windows (whose installer also sets
 # SDKROOT) and Linux. OpenPlayerAVFoundation and the AVFoundation agent compile only where AVFoundation exists (macOS,
-# iOS, tvOS, visionOS); elsewhere they are empty. Linux and Windows build OpenPlayerCore with swift-crypto (Ed25519,
-# P-256) where Apple platforms use CryptoKit.
+# iOS, tvOS, visionOS); elsewhere they are empty, and e2e:avfoundation (real media, macOS only) also needs FFmpeg with
+# libx264 the first time, to generate the reference streams. Linux and Windows build OpenPlayerCore with swift-crypto
+# (Ed25519, P-256) where Apple platforms use CryptoKit.
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: "3"
 
