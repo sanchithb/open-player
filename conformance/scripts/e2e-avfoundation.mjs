@@ -353,6 +353,8 @@ if (github) {
 
 if (report) {
   const s = report.summary;
-  console.log(`e2e-avfoundation: ${s.passed} passed, ${s.failed} failed, ${s["not-applicable"]} not-applicable, ${s.error} error → ${rel(reportFile)}${bad.length ? `; diagnostics → ${rel(diagnosticsFile)}` : ""}`);
+  const where = report.agent ? `${report.agent.model} (${report.agent.osVersion ?? "?"}): ` : "";
+  const crashed = crashes.length ? `; ${crashes.length} agent crash(es)` : "";
+  console.log(`e2e-avfoundation: ${where}${s.passed} passed, ${s.failed} failed, ${s["not-applicable"]} not-applicable, ${s.error} error${crashed} → ${rel(reportFile)}${bad.length ? `; diagnostics → ${rel(diagnosticsFile)}` : ""}`);
 }
 process.exit(exitCode);
