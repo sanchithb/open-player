@@ -911,8 +911,11 @@ export async function generate({ outDir = DEFAULT_STREAMS_DIR, force = false, on
 
   const version = await ffmpegVersion();
   const keys = loadKeys(keysFile);
-  const font = await findFont();
-  if (!font) log("warning: no font found for drawtext (set OP_TEST_STREAMS_FONT); the video will show only testsrc2's own timestamp");
+  // The overlay needs the drawtext filter, which FFmpeg builds without libfreetype lack (Homebrew's ffmpeg formula).
+  const drawtext = /\bdrawtext\b/.test((await run("ffmpeg", ["-hide_banner", "-filters"])).stdout);
+  const font = drawtext ? await findFont() : null;
+  if (!drawtext) log("warning: ffmpeg has no drawtext filter (built without libfreetype); the video will show only testsrc2's own timestamp");
+  else if (!font) log("warning: no font found for drawtext (set OP_TEST_STREAMS_FONT); the video will show only testsrc2's own timestamp");
   const src = await sourceHash(keysFile);
   const workDir = path.join(outDir, ".work");
   await mkdir(workDir, { recursive: true });

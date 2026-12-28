@@ -28,7 +28,7 @@ Then open, for example, `http://127.0.0.1:8700/streams/dash-clear-vod/manifest.m
 **Requirements.**
 - Node 22.
 - FFmpeg 6 or later, with `libx264`, the `dash`, `hls` and `mp4` muxers, and `ffprobe`, all on `PATH`. This tool was developed with FFmpeg 9.0.2. FFmpeg's own encryption options are not used: FFmpeg 8.0.1 (Ubuntu's package, used in CI) writes CENC video whose subsample sizes do not add up to the sample size, which Chromium rejects (`Incorrect CENC subsample size`) and Firefox fails on from the second segment.
-- A TrueType font for the burned-in overlay. The generator finds Consolas or Arial on Windows, Menlo or Arial on macOS, and DejaVu Sans Mono, Liberation Mono or FreeMono on Linux. Set `OP_TEST_STREAMS_FONT=<file>` to choose another one. Without a font the overlay is skipped and only testsrc2's own small timestamp is visible.
+- A TrueType font for the burned-in overlay. The generator finds Consolas or Arial on Windows, Menlo or Arial on macOS, and DejaVu Sans Mono, Liberation Mono or FreeMono on Linux. Set `OP_TEST_STREAMS_FONT=<file>` to choose another one. Without a font, or with an FFmpeg built without the `drawtext` filter (libfreetype; Homebrew's `ffmpeg` formula, used by the macOS CI job), the overlay is skipped and only testsrc2's own small timestamp is visible.
 
 All six playable streams of G1 were checked in Chromium 156 with Shaka Player 5.3.10:
 - They load, play and seek.
