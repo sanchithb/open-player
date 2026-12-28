@@ -311,6 +311,13 @@ if (github) {
   const totals = s ? `${s.passed} passed, ${s.failed} failed, ${s["not-applicable"]} not applicable, ${s.error} error` : "the run did not complete";
   const passed = report ? report.vectors.filter((v) => v.verdict === "passed").map((v) => v.id) : [];
   annotate("notice", "AVFoundation agent run", `${head}\n${totals}\npassed: ${passed.join(" ")}`);
+  // The engine trace of passed real-media vectors (the ones whose output has [avplayer] lines), to see how AVPlayer
+  // behaved without the job log: at most eight, since GitHub keeps ten notices per step.
+  const played = report ? report.vectors.filter((v) => v.verdict === "passed" && byVector.get(v.id)?.lines.some((l) => l.text.startsWith("[avplayer] "))) : [];
+  for (const v of played.slice(0, 8)) {
+    const own = byVector.get(v.id);
+    annotate("notice", `${v.id} (engine trace)`, condense(own.lines, own.from, 45, 200, keyLine).join("\n"));
+  }
   for (const v of bad.slice(0, bad.length > 10 ? 9 : 10)) {
     const own = byVector.get(v.id);
     const key = own ? condense(own.lines, own.from, 30, 220, keyLine) : [];
