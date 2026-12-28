@@ -106,8 +106,13 @@ jobs:
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
         run: |
           command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
-          ffmpeg -hide_banner -version | head -n 1
-          node tools/test-streams/generate.mjs --quiet
+          echo "::notice title=FFmpeg::$(ffmpeg -hide_banner -version | head -n 1); drawtext filter: $(ffmpeg -hide_banner -filters 2>/dev/null | grep -c ' drawtext ')"
+          if ! node tools/test-streams/generate.mjs --quiet > "$RUNNER_TEMP/streams.log" 2>&1; then
+            cat "$RUNNER_TEMP/streams.log"
+            echo "::error title=stream generation::$(tail -n 25 "$RUNNER_TEMP/streams.log" | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/streams.log"
       - name: End-to-end conformance run with real media (AVFoundation agent)
         if: ${{ !cancelled() && steps.streams.outcome == 'success' }}
         run: node conformance/scripts/e2e-avfoundation.mjs --no-generate --report conformance/reports/avfoundation-macos.json --junit conformance/reports/avfoundation-macos.junit.xml
