@@ -33,6 +33,7 @@ task -d conformance e2e          # every vector against the Node reference agent
 task -d conformance e2e:web      # every vector in Chromium, Firefox and WebKit through the web agent (see "Running the web agent")
 task android:e2e:jvm             # every vector against the JVM reference agent (Kotlin port)
 task apple:e2e                   # every vector against the Swift reference agent (Swift port, needs a Swift toolchain)
+task apple:e2e:avfoundation      # every vector against the AVFoundation agent with real media (macOS; see "The AVFoundation agent")
 node conformance/scripts/e2e.mjs --build --only overlay.layout.preset.001   # one vector, building first
 ```
 
@@ -269,7 +270,27 @@ node conformance/scripts/e2e-swift.mjs --only errors.api.rejection-session.001 -
 task apple:test                                               # the Swift unit tests
 ```
 
-The script needs `swift` on PATH; on Windows it also finds the per-user install of the swift.org toolchain (`%LOCALAPPDATA%\Programs\Swift`) and sets `PATH` and `SDKROOT` for it. `task apple:e2e` writes `conformance/reports/swift.json` and `swift.junit.xml`; options: `--vectors <glob>`, `--only <id,id>`, `--report <json>`, `--junit <xml>`, `--port <n>` (runner port, default a free one), `--configuration debug|release`, `--swift <path>` (or `SWIFT`), `--build` (also rebuilds the runner), `--no-build`, `--verbose`. On a Mac, the product agent with the AVPlayer engine (`OpenPlayerAVFoundation`) runs with `swift run --package-path packages/apple openplayer-conformance-agent-avfoundation --runner ws://127.0.0.1:7700/agent --media http://127.0.0.1:8700`. It has not run yet, and it gets its own capability matrix once it has.
+The script needs `swift` on PATH; on Windows it also finds the per-user install of the swift.org toolchain (`%LOCALAPPDATA%\Programs\Swift`) and sets `PATH` and `SDKROOT` for it. `task apple:e2e` writes `conformance/reports/swift.json` and `swift.junit.xml`; options: `--vectors <glob>`, `--only <id,id>`, `--report <json>`, `--junit <xml>`, `--port <n>` (runner port, default a free one), `--configuration debug|release`, `--swift <path>` (or `SWIFT`), `--build` (also rebuilds the runner), `--no-build`, `--verbose`. The product agent with the AVPlayer engine is described next.
+
+## The AVFoundation agent
+
+`packages/apple` also holds the conformance agent of the Apple product package (`OpenPlayerKit`: `OpenPlayerCore` with the AVPlayer engine of `OpenPlayerAVFoundation`, APPLE-1): the executable `openplayer-conformance-agent-avfoundation`, macOS only. It shares the harness target with the Swift reference agent and adds the AVPlayer engine, an AppKit window and the media origin. It reports kind `product`, package `OpenPlayer/OpenPlayerKit`, platform `macos`, family `apple`, form factor `desktop`, the Mac's `hw.model` as model (`VirtualMac2,1` on GitHub's runners), engines `["avplayer", "scripted"]`, and is matched to `capabilities/apple-avfoundation.json`.
+
+```sh
+task apple:e2e:avfoundation                                   # builds the agent, generates missing streams, runs every vector with real media
+node conformance/scripts/e2e-avfoundation.mjs --only playback.startup.hls-vod.001 --verbose
+```
+
+`scripts/e2e-avfoundation.mjs [--build | --no-build] [--no-generate] [--vectors <glob>] [--only <id,id>] [--port <n>] [--media-port <n>] [--report <file>] [--junit <file>] [--diagnostics <file>] [--configuration debug|release] [--swift <path>] [--agent-timeout <ms>] [--verbose]` runs `swift build --product openplayer-conformance-agent-avfoundation` in `packages/apple` (and builds the runner when its output is missing, or always with `--build`; `--no-build` builds nothing and fails when an output is missing), generates the reference streams when `streams/generated/manifest.json` is missing (FFmpeg with libx264; `--no-generate` fails instead), starts the runner with the media server embedded on free ports, and starts the agent with `--runner`, `--media` (the media server's base URL), `--repo`, `--once` and `--verbose`. An agent that exits abnormally during the run is started again, up to three times; the vector it was running ends in `error` and is repeated. The agent's output (events, log records and the AVPlayer engine's trace, lines starting with `[avplayer]`) is assigned to the vector that was running; for every failed vector, `--diagnostics` (default `conformance/reports/avfoundation.diagnostics.txt`) receives the failures and that output. When `GITHUB_ACTIONS` is set, the script also writes annotations (an `::error` per failed vector with its failures and the engine trace, a `::warning` per failed vector with the agent's output, a `::notice` with the totals and the passed vectors) and a job summary. Reports: `conformance/reports/avfoundation.json` and `avfoundation.junit.xml`. Exit code: the runner's, 2 for set-up problems. The `apple` workflow runs it in its macOS job, with FFmpeg from Homebrew.
+
+Agent behaviour:
+
+- It is an accessory AppKit application (no Dock icon) with one window; it holds a user-initiated, latency-critical activity so that App Nap does not throttle it while real media plays in real time.
+- `player.create` without `harness.engine` gives a real-media player: the AVPlayer engine and a `PlayerLayerView` (a layer-hosting `NSView` whose layer is the `AVPlayerLayer`) of the harness view size in the window, with the video gravity of `view.scaling` (`contain` → `resizeAspect`, `cover` → `resizeAspectFill`, `fill` → `resize`); `view.resize` resizes that view. `harness.engine: "scripted"` gives the scripted engine and the harness display, exactly as in the Swift reference agent.
+- The players' network service answers `net.mock` routes; a request no route answers goes to the real network only when it is for the media server (`--media`), otherwise it fails with a network error. AVPlayer loads playlists, segments and files itself, so the runner sees those requests in the media server's log.
+- `screenshot`, `input.key` and `net.profile` answer `-32601`.
+
+Not applicable, with the reasons in `capabilities/apple-avfoundation.json`: DASH and W3C ClearKey (`format:dash`, `keySystem:clearkey`, `encryptionScheme:clearkey.cbcs`; the sample-buffer engine of APPLE-8), HLS AES-128 keys through the licence pipeline (`keySystem:hls-aes-128`; AVPlayer fetches keys itself, and routing them through a custom-scheme resource loader is APPLE-2), `networkHooks` and `requestTimings` (AVPlayer has neither), screenshots and key input, and the WEB-3 overlay and command capabilities.
 
 ## The Android agent
 
