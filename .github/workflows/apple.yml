@@ -1,21 +1,25 @@
 # Apple (APPLE-1): the Swift package in packages/apple — OpenPlayerSchema, OpenPlayerCore (the Swift port of the reference
 # core), OpenPlayerAVFoundation (the AVPlayer engine), the conformance harness and the conformance agents.
 # - macos: swift build and swift test with the latest stable Xcode (the only job that compiles OpenPlayerAVFoundation
-#   and the AVFoundation agent), then every conformance vector against the Swift reference agent
-#   (conformance/scripts/e2e-swift.mjs). One job only: macOS runners are slow and scarce.
-# - windows: the same with the swift.org toolchain for Windows (the toolchain APPLE-1 was developed with); Linux and
-#   Windows build OpenPlayerCore with swift-crypto where Apple platforms use CryptoKit.
-# A run fails unless every applicable vector passes. Reports (JSON and JUnit) are uploaded as artifacts.
+#   and the AVFoundation agent; compiler errors become annotations), every conformance vector against the Swift
+#   reference agent (conformance/scripts/e2e-swift.mjs), then every vector against the AVFoundation agent with real
+#   media from the local media server (conformance/scripts/e2e-avfoundation.mjs; the reference streams are generated
+#   with FFmpeg from Homebrew). One job only: macOS runners are slow and scarce.
+# - windows: the same with the swift.org toolchain for Windows (the toolchain APPLE-1 was developed with), without the
+#   AVFoundation run; Linux and Windows build OpenPlayerCore with swift-crypto where Apple platforms use CryptoKit.
+# A run fails unless every applicable vector passes. Reports (JSON, JUnit, and the AVFoundation run's diagnostics) are
+# uploaded as artifacts; the AVFoundation run also writes annotations and a job summary.
 # Actions are pinned by full commit SHA (the same pins as the other workflows); the comment gives the tag.
 name: apple
 
 on:
   push:
-    branches: [main]
+    branches: [main, apple-real-media]
     paths:
       - "packages/apple/**"
       - "schemas/**"
       - "conformance/**"
+      - "tools/test-streams/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/apple.yml"
@@ -24,6 +28,7 @@ on:
       - "packages/apple/**"
       - "schemas/**"
       - "conformance/**"
+      - "tools/test-streams/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/apple.yml"
@@ -38,9 +43,10 @@ concurrency:
 
 jobs:
   macos:
+    # The job keeps its name (status checks may refer to it); it also runs the AVFoundation agent.
     name: Swift build, tests and Swift agent run (macOS, Xcode)
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,23 +55,62 @@ jobs:
         with:
           xcode-version: latest-stable
       - run: swift --version
+      # Compiler errors (file:line:col: error: message) become annotations, at most ten: the AVFoundation code compiles
+      # nowhere else.
       - name: swift build (every target, AVFoundation included)
+        id: build
         working-directory: packages/apple
-        run: swift build
+        run: |
+          set -o pipefail
+          if ! swift build 2>&1 | tee "$RUNNER_TEMP/swift-build.log"; then
+            awk -v ws="$GITHUB_WORKSPACE/" '
+              substr($0, 1, length(ws)) == ws && match($0, /:[0-9]+:[0-9]+: error: /) {
+                file = substr($0, length(ws) + 1, RSTART - length(ws) - 1)
+                split(substr($0, RSTART + 1, RLENGTH - 1), pos, ":")
+                msg = substr($0, RSTART + RLENGTH)
+                gsub(/%/, "%25", msg)
+                key = file ":" pos[1] ":" pos[2] ":" msg
+                if (!(key in seen) && n < 10) { seen[key] = 1; n++; printf "::error file=%s,line=%s,col=%s::%s\n", file, pos[1], pos[2], msg }
+              }
+              END { if (n == 0) print "::error title=swift build::swift build failed without a located compiler error (see the log)" }
+            ' "$RUNNER_TEMP/swift-build.log"
+            exit 1
+          fi
       - name: swift test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: packages/apple
         run: swift test
       # pnpm version comes from "packageManager" in package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Build the runner
-        run: pnpm --filter @openplayer/conformance-runner build
+      - name: Install the Node dependencies and build the runner
+        id: runner
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @openplayer/conformance-runner build
       - name: End-to-end conformance run (Swift reference agent)
+        if: ${{ !cancelled() && steps.runner.outcome == 'success' }}
         run: node conformance/scripts/e2e-swift.mjs --report conformance/reports/swift-macos.json --junit conformance/reports/swift-macos.junit.xml
+      - name: Install FFmpeg (Homebrew) and generate the reference streams
+        id: streams
+        if: ${{ !cancelled() && steps.runner.outcome == 'success' }}
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+        run: |
+          command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          ffmpeg -hide_banner -version | head -n 1
+          node tools/test-streams/generate.mjs --quiet
+      - name: End-to-end conformance run with real media (AVFoundation agent)
+        if: ${{ !cancelled() && steps.streams.outcome == 'success' }}
+        run: node conformance/scripts/e2e-avfoundation.mjs --no-generate --report conformance/reports/avfoundation-macos.json --junit conformance/reports/avfoundation-macos.junit.xml
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

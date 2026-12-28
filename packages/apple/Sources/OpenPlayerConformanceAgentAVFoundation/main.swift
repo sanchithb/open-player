@@ -6,7 +6,8 @@
 //                                             [--once] [--verbose]
 //
 // macOS only: it runs an AppKit application (an accessory app with one window holding the player views), whose main run
-// loop serves the main actor and Core Animation. Elsewhere it exits with status 2.
+// loop serves the main actor and Core Animation. Elsewhere it exits with status 2. --verbose also prints the AVPlayer
+// engine's trace (lines starting with [avplayer]: item and time-control status, layer readiness, access and error logs).
 import Foundation
 import OpenPlayerConformanceHarness
 
@@ -18,7 +19,7 @@ guard let options = AgentOptions.parse(CommandLine.arguments) else { exit(0) }
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 Task { @MainActor in
-    let platform = AVFoundationAgentPlatform(bundleDir: options.bundleDir, mediaOrigin: options.mediaOrigin)
+    let platform = AVFoundationAgentPlatform(bundleDir: options.bundleDir, mediaOrigin: options.mediaOrigin, verbose: options.verbose)
     await AgentRunner.run(platform: platform, options: options, http: platform.http)
 }
 app.run()

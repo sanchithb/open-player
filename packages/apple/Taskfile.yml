@@ -38,6 +38,15 @@ tasks:
     cmds:
       - node conformance/scripts/e2e-swift.mjs --vectors "{{.VECTORS}}" --report conformance/reports/swift.json --junit conformance/reports/swift.junit.xml {{.CLI_ARGS}}
 
+  e2e:avfoundation:
+    desc: Run every conformance vector against the AVFoundation agent with real media (macOS only; exit 0 only when every applicable vector passes)
+    # The script builds the agent (SwiftPM skips unchanged sources), generates the reference streams when they are
+    # missing (ffmpeg with libx264) and runs the media server inside the runner; options after --, e.g.
+    # task apple:e2e:avfoundation -- --only playback.startup.hls-vod.001 --verbose.
+    dir: "{{.TASKFILE_DIR}}/../.."
+    cmds:
+      - node conformance/scripts/e2e-avfoundation.mjs --vectors "{{.VECTORS}}" --report conformance/reports/avfoundation.json --junit conformance/reports/avfoundation.junit.xml {{.CLI_ARGS}}
+
   agent:
     desc: Run the Swift reference agent against a runner on this host (RUNNER_PORT, default 7700; reconnects until stopped)
     dir: "{{.TASKFILE_DIR}}"

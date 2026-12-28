@@ -9,10 +9,16 @@ public struct AVPlayerEngineOptions: Sendable {
     public var timeUpdateIntervalMs: Double
     /// AVPlayer.automaticallyWaitsToMinimizeStalling.
     public var automaticallyWaitsToMinimizeStalling: Bool
+    /// Diagnostics: receives a line for every AVFoundation callback the engine handles (item status, time-control status
+    /// and its reason, layer readiness, access- and error-log entries, seeks, the end) whatever the logger's level. The
+    /// conformance agent prints them with `--verbose`; nil (the default) costs nothing.
+    public var trace: (@MainActor @Sendable (String) -> Void)?
 
-    public init(timeUpdateIntervalMs: Double = 250, automaticallyWaitsToMinimizeStalling: Bool = true) {
+    public init(timeUpdateIntervalMs: Double = 250, automaticallyWaitsToMinimizeStalling: Bool = true,
+                trace: (@MainActor @Sendable (String) -> Void)? = nil) {
         self.timeUpdateIntervalMs = timeUpdateIntervalMs
         self.automaticallyWaitsToMinimizeStalling = automaticallyWaitsToMinimizeStalling
+        self.trace = trace
     }
 }
 
@@ -168,6 +174,36 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
 
     private func log(_ level: String, _ message: String) { services?.log(level, "avplayer: \(message)", nil) }
 
+    /// A diagnostics line (``AVPlayerEngineOptions/trace``); the message is built only when a trace is installed.
+    private func trace(_ message: @autoclosure () -> String) {
+        guard let t = options.trace else { return }
+        t(message())
+    }
+
+    /// Seconds for traces: three decimals, "nil" for an unknown time.
+    private static func secs(_ t: CMTime?) -> String {
+        guard let s = t?.finiteSeconds else { return "nil" }
+        return String(format: "%.3f", s)
+    }
+
+    private static func statusName(_ s: AVPlayerItem.Status) -> String {
+        switch s {
+        case .readyToPlay: return "readyToPlay"
+        case .failed: return "failed"
+        case .unknown: return "unknown"
+        @unknown default: return "status-\(s.rawValue)"
+        }
+    }
+
+    private static func controlName(_ s: AVPlayer.TimeControlStatus) -> String {
+        switch s {
+        case .playing: return "playing"
+        case .paused: return "paused"
+        case .waitingToPlayAtSpecifiedRate: return "waiting"
+        @unknown default: return "status-\(s.rawValue)"
+        }
+    }
+
     private func current(_ generation: Int) -> LoadState? {
         guard let st = loadState, st.generation == generation else { return nil }
         return st
@@ -187,6 +223,10 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
             layer = l
         }
         layer?.player = p
+        if options.trace != nil {
+            let size = layer?.bounds.size
+            trace("attach: player layer \(size.map { "\($0.width)x\($0.height)" } ?? "none")")
+        }
         observePlayer(p)
         unsubscribeView = services.platform.display?.onViewResize { [weak self] _ in self?.applyCaps() }
     }
@@ -215,6 +255,12 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
         guard let url = URL(string: req.url) else { throw EngineError(2002, "AVPlayer cannot open \(req.url): not a URL") }
         teardownLoad()
         emitter.begin(req.generation)
+        if options.trace != nil {
+            let start: String = req.startPosition.map { String($0) } ?? "nil"
+            let forward: String = req.buffer.forwardGoalSec.map { String($0) } ?? "nil"
+            let capsText = JSON.object(req.abr.toJSON(explicitNulls: false)).stringify()
+            trace("load gen=\(req.generation) format=\(req.format) url=\(req.url) start=\(start) muted=\(req.muted) forwardBuffer=\(forward) caps=\(capsText)")
+        }
         if !req.headers.isEmpty {
             svc.log("info", "avplayer: \(req.headers.count) request header(s) not applied (AVPlayer has no network hooks)", nil)
         }
@@ -303,6 +349,10 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
 
     private func onItemStatus(_ gen: Int) {
         guard let st = current(gen) else { return }
+        if options.trace != nil {
+            let errorText: String = st.item.error.map { AVFoundationErrors.messageOf($0, nil) } ?? "none"
+            trace("item status \(Self.statusName(st.item.status)) gen=\(gen) duration=\(Self.secs(st.item.duration)) error=\(errorText)")
+        }
         switch st.item.status {
         case .readyToPlay: onReady(st)
         case .failed: fail(st, st.item.error)
@@ -330,6 +380,12 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
 
     private func onSelectionGroup(_ gen: Int, _ audible: Bool, _ group: AVMediaSelectionGroup?) {
         guard let st = current(gen) else { return }
+        if options.trace != nil {
+            let kind = audible ? "audible" : "legible"
+            let names: [String] = group?.options.map { $0.displayName } ?? []
+            let detail: String = group == nil ? "none" : "\(names.count) option(s): " + names.joined(separator: ", ")
+            trace("\(kind) group: \(detail)")
+        }
         if audible { st.audioGroup = group } else { st.textGroup = group }
         st.groupsPending -= 1
         if st.groupsPending > 0 { return }
@@ -351,6 +407,10 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
 
     private func finishLoad(_ gen: Int) {
         guard let st = current(gen), let pending = st.pending else { return }
+        if options.trace != nil {
+            let duration: String = st.durationSec.map { String($0) } ?? "nil"
+            trace("load complete gen=\(gen) isLive=\(st.isLive) duration=\(duration) position=\(Self.secs(player?.currentTime()))")
+        }
         st.pending = nil
         pending.complete(EngineLoadResult(format: st.format, isLive: st.isLive, durationSec: st.durationSec, tracks: st.lastTracks))
     }
@@ -365,6 +425,11 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
         let code = mapping?.code ?? AVFoundationErrors.fallbackCode
         let err = EngineError(code, AVFoundationErrors.messageOf(error, failure), platformCode: input.platformCode, httpStatus: input.httpStatus,
                               url: failure?.url ?? (requestType == "manifest" ? st.url : nil), requestType: requestType, fatal: true)
+        if options.trace != nil {
+            let status: String = input.httpStatus.map { String($0) } ?? "nil"
+            let reqType: String = requestType ?? "nil"
+            trace("fail code=\(code) platformCode=\(input.platformCode) httpStatus=\(status) requestType=\(reqType) pendingLoad=\(st.pending != nil): \(err.message)")
+        }
         if let pending = st.pending {
             st.pending = nil
             pending.fail(err)
@@ -375,6 +440,11 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
 
     private func onFailedToPlayToEnd(_ gen: Int, _ error: NSError?) {
         guard let st = current(gen) else { return }
+        if options.trace != nil {
+            var reason: Error? = st.item.error
+            if let error { reason = error }
+            trace("failed to play to end: \(AVFoundationErrors.messageOf(reason, nil))")
+        }
         if let error {
             fail(st, error)
         } else {
@@ -384,6 +454,7 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
 
     private func onPlayedToEnd(_ gen: Int) {
         guard let st = current(gen), let p = player else { return }
+        trace("played to end at \(Self.secs(p.currentTime()))")
         let pos = p.currentTime().finiteSeconds ?? st.durationSec ?? 0
         if st.awaitingSeeked {
             st.awaitingSeeked = false
@@ -412,13 +483,18 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
     }
 
     private func onTimeControlStatus() {
-        guard let p = player, let st = loadState, st.ready else { return }
+        guard let p = player, let st = loadState else { return }
+        if options.trace != nil {
+            let reason: String = p.reasonForWaitingToPlay?.rawValue ?? "nil"
+            trace("timeControlStatus \(Self.controlName(p.timeControlStatus)) reason=\(reason) rate=\(p.rate) position=\(Self.secs(p.currentTime())) ready=\(st.ready)")
+        }
+        guard st.ready else { return }
         switch p.timeControlStatus {
         case .playing:
             st.waiting = false
             st.ended = false
             emit(.playing())
-            if st.firstFrame.onPlaying() { emit(.firstFrame(monoTs: now())) }
+            if st.firstFrame.onPlaying() { emitFirstFrame(p, "playing") }
         case .waitingToPlayAtSpecifiedRate:
             if p.reasonForWaitingToPlay == .noItemToPlay { return }
             emitWaiting(st, p)
@@ -438,7 +514,9 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
     }
 
     private func onRate() {
-        guard loadState != nil, let p = player, p.rate > 0 else { return }
+        guard loadState != nil, let p = player else { return }
+        trace("rate \(p.rate) at \(Self.secs(p.currentTime()))")
+        guard p.rate > 0 else { return }
         let r = Double(p.rate)
         if r == lastReportedRate { return }
         lastReportedRate = r
@@ -446,13 +524,22 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
     }
 
     private func onStalled(_ gen: Int) {
-        guard let st = current(gen), let p = player, st.ready else { return }
+        guard let st = current(gen), let p = player else { return }
+        trace("playback stalled at \(Self.secs(p.currentTime())) ready=\(st.ready)")
+        guard st.ready else { return }
         emitWaiting(st, p)
     }
 
     private func onReadyForDisplay(_ gen: Int) {
-        guard let st = current(gen), let l = layer, l.isReadyForDisplay, let p = player else { return }
-        if st.firstFrame.onRendered(isPlaying: p.timeControlStatus == .playing) { emit(.firstFrame(monoTs: now())) }
+        guard let st = current(gen), let l = layer, let p = player else { return }
+        trace("layer readyForDisplay=\(l.isReadyForDisplay) timeControlStatus=\(Self.controlName(p.timeControlStatus)) position=\(Self.secs(p.currentTime()))")
+        guard l.isReadyForDisplay else { return }
+        if st.firstFrame.onRendered(isPlaying: p.timeControlStatus == .playing) { emitFirstFrame(p, "readyForDisplay") }
+    }
+
+    private func emitFirstFrame(_ p: AVPlayer, _ via: String) {
+        trace("firstframe (\(via)) at \(Self.secs(p.currentTime()))")
+        emit(.firstFrame(monoTs: now()))
     }
 
     private func onPeriodicTime() {
@@ -478,12 +565,22 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
 
     private func onAccessLogEntry(_ gen: Int) {
         guard let st = current(gen) else { return }
+        if options.trace != nil, let e = st.item.accessLog()?.events.last {
+            let uri: String = e.uri ?? "nil"
+            let size = st.item.presentationSize
+            trace("access log: indicated=\(e.indicatedBitrate) observed=\(e.observedBitrate) uri=\(uri) stalls=\(e.numberOfStalls) dropped=\(e.numberOfDroppedVideoFrames) size=\(size.width)x\(size.height)")
+        }
         for event in st.logs.onNewEntry(st.item.accessLog(), presentationSize: st.item.presentationSize) { emit(event) }
         if st.ready { emitTracks(st, force: false) }
     }
 
     private func onErrorLogEntry(_ gen: Int) {
         guard let st = current(gen) else { return }
+        if options.trace != nil, let e = st.item.errorLog()?.events.last {
+            let comment: String = e.errorComment ?? "nil"
+            let uri: String = e.uri ?? "nil"
+            trace("error log: status=\(e.errorStatusCode) domain=\(e.errorDomain) comment=\(comment) uri=\(uri)")
+        }
         if let event = st.logs.onNewError(st.item.errorLog(), sourceUrl: st.url, now: now()) { emit(event) }
     }
 
@@ -563,6 +660,7 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
     /// play() after the end restarts from the beginning (as the reference's native engine does).
     private func startPlayback() {
         guard let p = player else { return }
+        trace("play at \(Self.secs(p.currentTime())) ended=\(loadState?.ended ?? false)")
         pauseRequested = false
         if let st = loadState, st.ended {
             st.ended = false
@@ -578,6 +676,7 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
     }
 
     public func pause() {
+        trace("pause at \(Self.secs(player?.currentTime()))")
         pauseRequested = true
         player?.pause()
     }
@@ -590,6 +689,7 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
         st.seekSerial += 1
         let serial = st.seekSerial
         let gen = st.generation
+        trace("seek \(serial) to \(t) (\(mode)) from \(Self.secs(p.currentTime()))")
         emit(.seeking(to: t))
         beginSeek(p, t, mode == "fast" ? .positiveInfinity : .zero, gen, serial)
     }
@@ -603,6 +703,7 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
     }
 
     private func onSeekCompleted(_ gen: Int, _ serial: Int, _ finished: Bool) {
+        trace("seek \(serial) completed finished=\(finished) at \(Self.secs(player?.currentTime()))")
         guard let st = current(gen), st.seekSerial == serial, st.awaitingSeeked, finished, let p = player else { return }
         st.awaitingSeeked = false
         let pos = p.currentTime().finiteSeconds ?? 0
@@ -776,6 +877,7 @@ public final class AVPlayerEngine: EngineAdapter, RecoverableEngine {
 
     public func unload() async throws {
         let had = loadState != nil
+        if had { trace("unload gen=\(loadState?.generation ?? -1) at \(Self.secs(player?.currentTime()))") }
         teardownLoad()
         if had { player?.replaceCurrentItem(with: nil) }
     }

@@ -8,7 +8,9 @@ import OpenPlayerCore
 
 /// The AVFoundation product agent's platform (§S19.2, APPLE-1): platform macos, family apple, form factor desktop, the
 /// Mac's model and OS; product engine AVPlayer (real media, §S19.3) next to the harness's scripted engine; the §S5 flags
-/// of the AVPlayer engine; one player view per real-media player in the agent's window.
+/// of the AVPlayer engine; one player view per real-media player in the agent's window. The agent holds a
+/// user-initiated, latency-critical activity, so App Nap does not throttle its timers while real media plays in real
+/// time; with `verbose` the AVPlayer engine's trace goes to standard error.
 @MainActor
 final class AVFoundationAgentPlatform: AgentPlatform {
     /// The product package this agent proves (the OpenPlayerKit Swift package).
@@ -28,9 +30,18 @@ final class AVFoundationAgentPlatform: AgentPlatform {
     let http: MockHttp
     private let window: NSWindow
     private let bundleDir: URL?
+    private let engineOptions: AVPlayerEngineOptions
+    /// The App Nap opt-out, held for the agent's lifetime.
+    private let activity: NSObjectProtocol
 
-    init(bundleDir: URL?, mediaOrigin: String?) {
+    init(bundleDir: URL?, mediaOrigin: String?, verbose: Bool) {
         self.bundleDir = bundleDir
+        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "OpenPlayer conformance agent: real-time playback")
+        var trace: (@MainActor @Sendable (String) -> Void)?
+        if verbose {
+            trace = { message in agentLog("[avplayer] \(message)") }
+        }
+        engineOptions = AVPlayerEngineOptions(trace: trace)
         let v = ProcessInfo.processInfo.operatingSystemVersion
         let os = "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
         let hardware = Self.hardwareModel()
@@ -50,7 +61,7 @@ final class AVFoundationAgentPlatform: AgentPlatform {
         window.orderFrontRegardless()
     }
 
-    func engines(_ engine: String?) -> [EngineFactory] { [AVPlayerEngineFactory()] }
+    func engines(_ engine: String?) -> [EngineFactory] { [AVPlayerEngineFactory(options: engineOptions)] }
 
     func productDisplay(_ view: HarnessViewSpec) async throws -> ProductDisplay? {
         guard let content = window.contentView else { return nil }
